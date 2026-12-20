@@ -2,7 +2,7 @@
 
 **简体中文** | [English](README.md)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**，开箱内置 PICO Space Pro 头显模块卡片图标，并提供**零依赖 Windows 一键安装与安全回滚包**。
@@ -184,6 +184,6 @@ VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件�
 
 ## 开源协议与免责声明
 
-本项目代码基于 [MIT License](LICENSE) 开源。
+本项目代码基于 **[MIT + NO CLAUDE License（`MITNC-1.0`）](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）发布——对除 Anthropic, PBC 及其受限关联实体/管线以外的所有人提供 MIT 风格的宽松授权（注：`MITNC-1.0` 为衍生自 MIT 的源码可用协议 / source-available license，并非 OSI 认证的开源协议）。
 
 本项目为独立社区开源项目，与 PICO、ByteDance 或 VRCFaceTracking 官方无任何隶属、背书或赞助关系。PICO 与 PICO Space Pro 的产品名称及头显外观图像归 PICO / ByteDance 所有，本项目仅将其用于 VRCFaceTracking 非商业社区设备识别展示。

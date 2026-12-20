@@ -18,4 +18,4 @@
 ## Engineering Invariants
 - **VRCFT 6 pupil convention**: write `0f` when no real pupil diameter is measured on VRCFT `>= 6.0`, and neutral `3.5f` (configurable) on VRCFT `5.x`.
 - **Strict ownership boundary**: never overwrite or zero SDK eye or expression channels outside `(ownsEye, ownsFace)` and active external tongue ownership.
-- **MIT cleanliness**: keep all committed code, assets, documentation, and commit messages original, technical, and free of third-party proprietary assets or private environment details.
+- **License cleanliness (`MITNC-1.0` / `LicenseRef-MITNC-1.0`)**: keep all committed code, assets, documentation, and commit messages original, technical, and free of third-party proprietary assets or private environment details.

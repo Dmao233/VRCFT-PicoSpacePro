@@ -2,7 +2,7 @@
 
 [简体中文](README_zh.md) | **English**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
@@ -184,6 +184,6 @@ Every face and headset fit has slightly different rest offsets. You can generate
 
 ## License & Disclaimer
 
-Source code is licensed under the [MIT License](LICENSE).
+Source code is licensed under the **[MIT + NO CLAUDE License (`MITNC-1.0`)](LICENSE)** (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`) — MIT-style permissive terms for everyone except Anthropic, PBC and its excluded affiliates/pipelines. Note that `MITNC-1.0` is a source-available license derived from MIT, not an OSI-approved open-source license.
 
 This is an independent open-source community project and is not affiliated with, endorsed by, or sponsored by PICO, ByteDance, or VRCFaceTracking. PICO and PICO Space Pro product names and headset artwork are trademarks/property of PICO / ByteDance; used solely for non-commercial community device identification in VRCFaceTracking.

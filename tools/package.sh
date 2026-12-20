@@ -6,6 +6,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_PATH="${REPO_ROOT}/src/VRCFT.PicoSpacePro/VRCFT.PicoSpacePro.csproj"
 ARTIFACTS_DIR="${REPO_ROOT}/artifacts"
 MODULE_JSON="${REPO_ROOT}/module.json"
+LICENSE_FILE="${REPO_ROOT}/LICENSE"
 EXAMPLE_CONFIG="${REPO_ROOT}/config/PicoSpaceProConfig.example.json"
 INSTALLER_DIR="${REPO_ROOT}/tools/installer"
 
@@ -55,6 +56,7 @@ package_tfm() {
   cp "${dll_path}" "${stage_dir}/PicoSpaceProModule.dll"
   cp "${MODULE_JSON}" "${stage_dir}/module.json"
   cp "${EXAMPLE_CONFIG}" "${stage_dir}/PicoSpaceProConfig.example.json"
+  cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
 
   make_zip "${stage_dir}" "${zip_path}"
   rm -rf "${stage_dir}"
@@ -73,6 +75,7 @@ package_oneclick() {
   cp "${INSTALLER_DIR}/install.ps1" "${stage_dir}/"
   cp "${INSTALLER_DIR}/uninstall.ps1" "${stage_dir}/"
   cp "${EXAMPLE_CONFIG}" "${stage_dir}/PicoSpaceProConfig.example.json"
+  cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
   cp "${INSTALLER_DIR}/Sample_For_Calibration.bat" "${stage_dir}/calibration/"
   cp "${REPO_ROOT}/tools/psp_face_probe.py" "${stage_dir}/calibration/"
 
@@ -85,6 +88,7 @@ package_oneclick() {
     cp "${dll_path}" "${stage_dir}/payload/${tfm}/PicoSpaceProModule.dll"
     cp "${MODULE_JSON}" "${stage_dir}/payload/${tfm}/module.json"
     cp "${EXAMPLE_CONFIG}" "${stage_dir}/payload/${tfm}/PicoSpaceProConfig.example.json"
+    cp "${LICENSE_FILE}" "${stage_dir}/payload/${tfm}/LICENSE"
   done
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
@@ -116,6 +120,8 @@ package_oneclick() {
 4. To uninstall and optionally restore your previous PICO module, double-click Uninstall_Rollback.bat.
 5. Live hot-reload config: %APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json (no restart required).
 6. Optional calibration contribution: run calibration\Sample_For_Calibration.bat and email the generated summary.json + report.md (numeric weights only, no images/audio/IP) to gucenfang@icloud.com.
+
+License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.
 EOF
 
   make_zip "${stage_dir}" "${zip_path}"
