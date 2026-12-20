@@ -1,0 +1,12 @@
+bin/
+obj/
+artifacts/
+.sdk/
+captures/
+LEDGER.md
+__pycache__/
+*.pyc
+*.user
+*.suo
+*.vs/
+.DS_Store

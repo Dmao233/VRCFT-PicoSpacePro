@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VRCFT.PicoSpacePro", "src\VRCFT.PicoSpacePro\VRCFT.PicoSpacePro.csproj", "{A48C29F5-61A2-4B73-9C4D-1B9E2E8F5101}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspReplayCalibrator", "tools\PspReplayCalibrator\PspReplayCalibrator.csproj", "{B73D4A18-2F0E-49C6-8E11-4A7C3D9B6202}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VRCFT.PicoSpacePro.Tests", "tests\VRCFT.PicoSpacePro.Tests\VRCFT.PicoSpacePro.Tests.csproj", "{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A48C29F5-61A2-4B73-9C4D-1B9E2E8F5101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A48C29F5-61A2-4B73-9C4D-1B9E2E8F5101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A48C29F5-61A2-4B73-9C4D-1B9E2E8F5101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A48C29F5-61A2-4B73-9C4D-1B9E2E8F5101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B73D4A18-2F0E-49C6-8E11-4A7C3D9B6202}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B73D4A18-2F0E-49C6-8E11-4A7C3D9B6202}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B73D4A18-2F0E-49C6-8E11-4A7C3D9B6202}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B73D4A18-2F0E-49C6-8E11-4A7C3D9B6202}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
