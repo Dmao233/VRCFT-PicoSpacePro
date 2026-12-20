@@ -3,7 +3,7 @@
   "ModuleName": "PICO Space Pro",
   "DllFileName": "PicoSpaceProModule.dll",
   "AuthorName": "VRCFT-PicoSpacePro Contributors",
-  "Version": "1.0.0",
+  "Version": "1.0.1",
   "ModulePageUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro",
   "DownloadUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip",
   "ModuleDescription": "Dedicated VRCFaceTracking eye and face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x) with PSP-tuned calibration, non-linear curves, adaptive One-Euro filtering, continuous tongue shaping, and live JSON hot-reload.",

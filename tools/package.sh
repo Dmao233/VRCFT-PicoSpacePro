@@ -7,12 +7,35 @@ PROJECT_PATH="${REPO_ROOT}/src/VRCFT.PicoSpacePro/VRCFT.PicoSpacePro.csproj"
 ARTIFACTS_DIR="${REPO_ROOT}/artifacts"
 MODULE_JSON="${REPO_ROOT}/module.json"
 EXAMPLE_CONFIG="${REPO_ROOT}/config/PicoSpaceProConfig.example.json"
+INSTALLER_DIR="${REPO_ROOT}/tools/installer"
 
 echo "[package] Building VRCFT.PicoSpacePro (Release, net10.0 + net7.0)..."
 dotnet build "${PROJECT_PATH}" -c Release --nologo
 
 rm -rf "${ARTIFACTS_DIR}"
 mkdir -p "${ARTIFACTS_DIR}"
+
+make_zip() {
+  local src_dir="$1"
+  local zip_path="$2"
+  (
+    cd "${src_dir}"
+    if command -v zip >/dev/null 2>&1; then
+      zip -q -r "${zip_path}" .
+    else
+      python3 - "${zip_path}" <<'PY'
+import os, sys, zipfile
+zip_path = sys.argv[1]
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+    for root, _, files in os.walk("."):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            rel = os.path.relpath(full, ".")
+            zf.write(full, rel)
+PY
+    fi
+  )
+}
 
 package_tfm() {
   local tfm="$1"
@@ -33,22 +56,76 @@ package_tfm() {
   cp "${MODULE_JSON}" "${stage_dir}/module.json"
   cp "${EXAMPLE_CONFIG}" "${stage_dir}/PicoSpaceProConfig.example.json"
 
-  (
-    cd "${stage_dir}"
-    if command -v zip >/dev/null 2>&1; then
-      zip -q -r "${zip_path}" PicoSpaceProModule.dll module.json PicoSpaceProConfig.example.json
-    else
-      python3 -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED); [z.write(f) for f in sys.argv[2:]]; z.close()" \
-        "${zip_path}" PicoSpaceProModule.dll module.json PicoSpaceProConfig.example.json
-    fi
-  )
-
+  make_zip "${stage_dir}" "${zip_path}"
   rm -rf "${stage_dir}"
   echo "[package] Created ${zip_path} (${label})"
 }
 
+package_oneclick() {
+  local stage_dir="${ARTIFACTS_DIR}/stage-oneclick"
+  local zip_path="${ARTIFACTS_DIR}/VRCFT-PicoSpacePro-Windows-OneClick.zip"
+
+  rm -rf "${stage_dir}"
+  mkdir -p "${stage_dir}/payload/net10.0" "${stage_dir}/payload/net7.0" "${stage_dir}/calibration"
+
+  cp "${INSTALLER_DIR}/Install_OneClick.bat" "${stage_dir}/"
+  cp "${INSTALLER_DIR}/Uninstall_Rollback.bat" "${stage_dir}/"
+  cp "${INSTALLER_DIR}/install.ps1" "${stage_dir}/"
+  cp "${INSTALLER_DIR}/uninstall.ps1" "${stage_dir}/"
+  cp "${EXAMPLE_CONFIG}" "${stage_dir}/PicoSpaceProConfig.example.json"
+  cp "${INSTALLER_DIR}/Sample_For_Calibration.bat" "${stage_dir}/calibration/"
+  cp "${REPO_ROOT}/tools/psp_face_probe.py" "${stage_dir}/calibration/"
+
+  for tfm in net10.0 net7.0; do
+    local dll_path="${REPO_ROOT}/src/VRCFT.PicoSpacePro/bin/Release/${tfm}/PicoSpaceProModule.dll"
+    if [[ ! -f "${dll_path}" ]]; then
+      echo "[package] ERROR: Missing built assembly at ${dll_path}" >&2
+      exit 1
+    fi
+    cp "${dll_path}" "${stage_dir}/payload/${tfm}/PicoSpaceProModule.dll"
+    cp "${MODULE_JSON}" "${stage_dir}/payload/${tfm}/module.json"
+    cp "${EXAMPLE_CONFIG}" "${stage_dir}/payload/${tfm}/PicoSpaceProConfig.example.json"
+  done
+
+  cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
+================================================================
+  VRCFT-PicoSpacePro v1.0.1 - Windows One-Click Quickstart
+  PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
+================================================================
+
+[简体中文]
+1. 请先将整个压缩包完整解压到一个普通文件夹（不要在压缩软件内直接双击运行）。
+2. 双击运行 Install_OneClick.bat：
+   - 自动检测并提示关闭正在运行的 VRCFaceTracking；
+   - 自动识别 VRCFT 6.0 (net10.0) 或 5.2.x (net7.0)；
+   - 安全备份旧版 PICO 模块（Pico4SAFT / UnifiedPicoModule，绝不删除，且不影响 VirtualDesktop）；
+   - 自动写入默认实时热重载配置，并检查 PICO Connect 面捕协议 (mode=1, protocol=2)。
+3. 连接 PICO Space Pro -> 启动 SteamVR -> 打开 VRCFaceTracking，确认 PICO Space Pro 卡片亮绿灯。
+4. 如需卸载并恢复旧 PICO 模块，双击 Uninstall_Rollback.bat 即可。
+5. 实时调参配置文件：%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json（保存即热重载）。
+6. 可选社区校准数据贡献：运行 calibration\Sample_For_Calibration.bat 并将生成的 summary.json + report.md（仅含数值权重，无图像/音频/IP）发送至 gucenfang@icloud.com。
+
+[English]
+1. Extract this entire ZIP to a regular folder first (do not run directly inside a ZIP viewer).
+2. Double-click Install_OneClick.bat:
+   - Detects running VRCFaceTracking processes and prompts to stop them cleanly;
+   - Auto-detects VRCFT 6.0 / 5.4.5+ (net10.0) vs VRCFT 5.2.x (net7.0);
+   - Safely moves conflicting legacy PICO modules (Pico4SAFT / UnifiedPicoModule) to Backup (never deletes, never touches VirtualDesktop);
+   - Installs the module (with built-in PICO Space Pro headset icon), seeds live JSON config, and ensures PICO Connect settings (faceTrackingMode=1, faceTrackingTransferProtocol=2).
+3. Connect PICO Space Pro via PICO Connect -> Launch SteamVR -> Open VRCFaceTracking and verify Eye & Face are active.
+4. To uninstall and optionally restore your previous PICO module, double-click Uninstall_Rollback.bat.
+5. Live hot-reload config: %APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json (no restart required).
+6. Optional calibration contribution: run calibration\Sample_For_Calibration.bat and email the generated summary.json + report.md (numeric weights only, no images/audio/IP) to gucenfang@icloud.com.
+EOF
+
+  make_zip "${stage_dir}" "${zip_path}"
+  rm -rf "${stage_dir}"
+  echo "[package] Created ${zip_path} (Windows One-Click Bundle)"
+}
+
 package_tfm "net10.0" "VRCFT 6.0 / 5.4.5+"
 package_tfm "net7.0" "VRCFT 5.2.x"
+package_oneclick
 
 echo "[package] Done:"
 ls -lh "${ARTIFACTS_DIR}"/*.zip

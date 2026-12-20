@@ -522,7 +522,13 @@ def cmd_sample(args: argparse.Namespace) -> int:
         print(f"总包数: {summary['total_packets']} | 帧率: {summary['avg_hz']} Hz | 包长: {summary['lengths']}")
         print(f"静息零点漂移通道数: {len(summary['neutral_drift'])} | 全程为0通道数: {len(summary['dead_channels'])} | 极弱通道数: {len(summary['weak_channels'])}")
         print(f"完整体检报告: {md_path}")
+        print(f"结构化摘要:   {json_path}")
         print(f"原始回放录包: {jsonl_path}")
+        print("\n[社区校准数据征集 / Community Calibration Contribution (Optional)]")
+        print("  欢迎将上述 summary.json 与 report.md（以及可选压缩的 .jsonl）发送至：gucenfang@icloud.com")
+        print("  You may optionally email the generated summary.json + report.md (and optional zipped .jsonl) to: gucenfang@icloud.com")
+        print("  说明：文件仅包含 52+20 数值表情权重与脱敏时间标签，不含任何图像/音视频/IP/设备信息，仅用于改进本模块默认预设。")
+        print("  Privacy: numeric blendshapes only (no images/audio/IP/machine info), used solely for calibrating this open-source module.")
         return 0
     finally:
         for _, s in socks:

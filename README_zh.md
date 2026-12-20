@@ -3,14 +3,49 @@
 **简体中文** | [English](README.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
-专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**。
+专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**，开箱内置 PICO Space Pro 头显模块卡片图标，并提供**零依赖 Windows 一键安装与安全回滚包**。
+
+---
+
+## 快速上手（4 步完成安装与实时调参）
+
+![VRCFT-PicoSpacePro 4 步快速上手与实时调参指南](docs/images/quickstart-workflow.png)
+
+### 方式一：Windows 一键安装包（推荐，零 Python 依赖）
+
+1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) 下载 **`VRCFT-PicoSpacePro-Windows-OneClick.zip`**。
+2. **先完整解压**到一个普通文件夹（请勿在压缩软件预览窗口里直接双击）。
+3. 双击运行 **`Install_OneClick.bat`**，脚本会自动完成以下全部操作：
+   - 检测并提示安全关闭正在运行的 `VRCFaceTracking` 进程，避免 DLL 占用；
+   - 自动扫描 Steam / AppData / Program Files 中的 `VRCFaceTracking.runtimeconfig.json`，自动识别 **VRCFT 6.0 / 5.4.5+ (`net10.0`)** 或 **VRCFT 5.2.x (`net7.0`)**（支持手动菜单选择）；
+   - 安全扫描 `%APPDATA%\VRCFaceTracking\CustomLibs` 下冲突的旧版 PICO 模块（`Pico4SAFT` / `UnifiedPicoModule`），**移入 `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<时间>\` 备份（绝不删除，且绝不触碰 VirtualDesktop）**；
+   - 安装 `v1.0.1` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
+   - 自动检查并备份 PICO Connect / PICO Connect TMP 的 `settings.json`，确保 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`。
+4. 连接 PICO Space Pro -> **启动 SteamVR** -> 打开 **VRCFaceTracking**，确认主页 **PICO Space Pro** 卡片的 Eye & Face 亮绿灯即可使用。
+
+### 方式二：在 VRCFaceTracking 内手动导入 ZIP
+
+如果你更习惯手动安装，可在 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) 下载对应版本的独立模块包：
+- **VRCFaceTracking 6.0 / 5.4.5+（Steam 版 / `.NET 10`）**：`VRCFT-PicoSpacePro-net10.0.zip`
+- **VRCFaceTracking 5.2.x（`.NET 7`）**：`VRCFT-PicoSpacePro-net7.0.zip`
+
+打开 VRCFaceTracking -> **Module Registry** -> **从 `.zip` 安装模块**（或直接解压到 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`），并确保已卸载或禁用旧版 PICO 模块后重启 VRCFT。
+
+### 卸载与一键回滚
+
+如需卸载本模块或恢复之前备份的旧版 PICO 模块：
+- 双击一键包中的 **`Uninstall_Rollback.bat`**（或在终端运行 `tools/installer/uninstall.ps1`）。
+- 脚本会移除 `VRCFT-PicoSpacePro` 目录，自动定位 `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_*` 中最近一次备份并询问是否一键还原回 `CustomLibs`，默认保留你的个人配置文件 `PicoSpaceProConfig.json`。
 
 ---
 
 ## 为什么要为 PICO Space Pro 单独定制模块？
 
-基于真机 **PICO Space Pro + PICO Connect 20.6.7 TMP**（`StreamingHeader16`，UDP `29765`，~90 Hz）的 10 阶段实采分析，我们定位了通用 PICO 模块未处理的 5 类系统性问题：
+![PICO Space Pro 实采校准前后对比与 TongueShaper 波形](docs/images/before-after-calibration.png)
+
+基于真机 **PICO Space Pro + PICO Connect 20.6.7 TMP**（`StreamingHeader16`，UDP `29765`，~90 Hz）的 3,156 帧（10 阶段）实采分析，通用 PICO 模块存在 5 类未校正的系统性特征：
 
 | 真机实采特征 | VRChat 中的原生表现 | `VRCFT-PicoSpacePro` 的处理方式 |
 | :--- | :--- | :--- |
@@ -18,92 +53,105 @@
 | **恒定 `EyeBlink` 静息底噪（`0.1235`）** | 正常睁眼时人物呈半闭眼/困倦状态 | 重映射 `[BlinkOpenThreshold, BlinkClosedThreshold]`：静息睁眼度恢复 **`1.000`**，闭眼干净归 **`0.000`** |
 | **垂直视线严重偏弱**（`EyeLookUp` 峰值仅 `0.345`，扣除 `0.104` 底噪后净幅仅 `0.24`） | 抬头看上方时眼球几乎不动 | 先扣除四向视线静息零点，再独立配置水平/向上/向下增益（向上峰值 `+0.302 -> +0.699`） |
 | **左右峰值不对称与弱通道**（如 `EyeWideL=0.798` vs `R=0.567`、`MouthSmileL=0.526` vs `R=0.659`、`MouthFunnel=0.243`） | 微笑歪嘴、挑眉高低不齐、嘟嘴/鼓腮无力 | 分通道非线性 Gamma/Gain 曲线 + 软左右对称混合（内置 `MaxDeltaForBlend` 保护，不抹平单眼眨眼/刻意歪嘴） |
-| **`TongueOut` 近二值阶跃**（`0.004 -> 0.958 -> 1.0`，316 帧中仅 11 帧落在 `[0.2, 0.8)`） | 吐舌瞬间弹入弹出，短丢帧时频繁闪烁 | 非对称上升/下降平滑包络 + 短丢帧 Hold 保持窗口（平滑过渡帧 `11 -> 29`） |
+| **`TongueOut` 近二值阶跃**（`0.004 -> 0.958 -> 1.0`，316 帧中仅 11 帧落在 `[0.2, 0.8)`） | 吐舌瞬间弹入弹出，短丢帧时频繁闪烁 | 非对称上升/下降平滑包络 + 短丢帧 Hold 保持窗口（平滑过渡帧 **`11 -> 29`**） |
 
 ---
 
-## 核心特性
+## 端到端信号处理架构
+
+![VRCFT-PicoSpacePro 端到端信号处理管线架构](docs/images/pipeline-architecture.png)
 
 - **原生 PICO Connect 20.x 协议支持**：
-  - `StreamingHeader16`（UDP `29765`，908+ / 912 字节包，`byte[2] == 2` 面捕头，兼容纳秒时间戳去重，不因 `validity` 全零丢帧）
+  - `StreamingHeader16`（UDP `29765`，908+ / 912 字节包，`byte[2] == 2` 面捕头，纳秒时间戳去重，兼容 `validity` 全零帧）
   - `StreamingBodyOnly`（UDP `29763`，892 字节直出包）
-  - 内置 `MARCO\0` -> `POLO` 心跳应答，默认开启本机回环（`127.0.0.1`）安全限制
-- **可组合的 PSP 信号处理管线**：
-  1. 静息零点校准 + 死区重缩放 + 分通道非线性曲线（`Offset` / `Deadzone` / `Gain` / `Gamma` / `Min` / `Max`）
-  2. 软左右对称混合（带单侧大幅动作保护）
-  3. 耦合保护规则（张嘴抑制误皱嘴、大笑抑制误抿唇、闭眼保护眯眼、皱眉分离眉心上抬）
-  4. 自适应 **One-Euro** 低通滤波（支持按通道绕过，保持眨眼干脆）
-  5. 连续 `TongueOut` 包络整形 + 抗闪烁 Hold 保持
-  6. **严格遵守 VRCFT 6 瞳孔约定**：VRCFT `>= 6.0` 无实测瞳孔时写入 `0f`（避免错误缩瞳），VRCFT `5.x` 写入中性 `3.5f`
-  7. **严格遵守 SDK 通道所有权边界**：绝不修改或清零不属于当前模块 `(ownsEye, ownsFace)` 的通道
-- **JSON 实时热重载**：VRChat 镜子前直接编辑 `PicoSpaceProConfig.json` 即可在 ~200 ms 内实时生效，无需重启 VRCFaceTracking（JSON 写错时自动保留上一份有效配置）。
-- **预留外部方向舌头扩展口**：可选回环 UDP 接收器（默认关闭，监听 `127.0.0.1:45682`），支持 `TJR1`（64B）/ `TJR2`（80B）协议叠加 `TongueOut/Left/Right/Up/Down/Roll` 及扩展舌形。
-- **离线抓包与自动校准工具链**：只读抓包脚本（`tools/psp_face_probe.py`）+ 离线回放与一键配置生成器（`tools/PspReplayCalibrator`）。
-
----
-
-## 安装方式
-
-1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) 下载对应 VRCFaceTracking 版本的压缩包：
-   - **VRCFaceTracking 6.0 / 5.4.5+（Steam 版 / `.NET 10`）**：`VRCFT-PicoSpacePro-net10.0.zip`
-   - **VRCFaceTracking 5.2.x（`.NET 7`）**：`VRCFT-PicoSpacePro-net7.0.zip`
-2. 打开 VRCFaceTracking -> **Module Registry** -> **从 `.zip` 安装模块**（或直接解压至 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`）。
-3. 重启 VRCFaceTracking，主页模块卡片将显示为 **PICO Space Pro**。
-
----
-
-## PICO Connect 20.x 配置说明
-
-在 PICO Connect 设置（或其配置文件）中：
-- 设置 **`faceTrackingMode = 1`**（完整眼面捕数据流）。
-- 设置 **`faceTrackingTransferProtocol = 2`**（UDP `29765` `StreamingHeader16` 协议）。
-
-> **注意（Windows 版 PICO Connect TMP 20.6.7）：** 请**不要**将 `faceTrackingMode` 设为 `2`——Windows 端 PICO Connect TMP 20.6.7 会自动将 `2` 重置回 `0`（关闭面捕）。请保持 `faceTrackingMode = 1`。
+  - 内置 `MARCO\0` -> `POLO` 心跳应答，默认启用本机回环（`127.0.0.1`）安全限制
+- **6 阶段可组合 PSP 信号处理管线**：
+  1. 静息零点校准 + 死区重缩放
+  2. 分通道非线性 `Gain` / `Gamma` 响应曲线
+  3. 软左右对称混合（带 `MaxDeltaForBlend` 单侧动作保护）+ 表情耦合防串扰规则
+  4. 眼睑开合度重映射 + 水平/向上/向下独立视线增益
+  5. 自适应 **One-Euro** 低通滤波（支持按通道绕过，保持眨眼干脆）
+  6. 连续 `TongueOut` 包络整形（55 ms 上升 / 90 ms 保持 / 130 ms 回落）+ 可选外部方向舌头 `TJR1`/`TJR2` UDP 扩展口（`127.0.0.1:45682`，默认关闭）
+- **严格宿主兼容性与所有权边界**：
+  - **VRCFT 6 瞳孔约定**：VRCFT `>= 6.0` 无实测瞳孔时写入 `0f`（避免误缩瞳），VRCFT `5.x` 写入中性 `3.5f`；
+  - 绝不覆写或清零不属于当前模块 `(ownsEye, ownsFace)` 的通道。
 
 ---
 
 ## 实时 JSON 热重载调参
 
-将 [`config/PicoSpaceProConfig.example.json`](config/PicoSpaceProConfig.example.json) 复制为以下任一路径：
-- `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`
-- 或 `PicoSpaceProModule.dll` 同目录下的 `PicoSpaceProConfig.json`
+一键安装会自动在 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` 创建默认配置（手动安装可复制 [`config/PicoSpaceProConfig.example.json`](config/PicoSpaceProConfig.example.json) 至该路径或 `PicoSpaceProModule.dll` 同目录）。
 
-VRCFaceTracking 运行期间直接修改并保存文件即可自动热加载。内置预设：
+VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件即可在 ~200 ms 内生效，无需重启 VRCFT（若 JSON 语法写错会自动保留上一份有效配置）。内置预设：
 - `"PspDefault"` — 基于真机实采拟合的 PICO Space Pro 默认调校
-- `"RawNeutral"` — 无增益、无滤波的原始直通模式，用于 A/B 对比
+- `"RawNeutral"` — 无增益、无滤波的原始直通模式，便于 A/B 对比
 
----
+### 个人专属 2 分钟自动校准
 
-## 个人专属校准流程
-
-每个人的脸型与头显佩戴角度略有差异，2 分钟即可生成个人专属配置：
+每个人的脸型与头显佩戴角度略有差异，也可以录制自己的 10 阶段表情一键生成专属配置：
 
 1. **录制 10 阶段标准表情样本**（录制前暂时关闭 VRCFaceTracking 以释放 UDP `29765`）：
    ```bash
-   python tools/psp_face_probe.py sample --out captures/my_psp_sample.jsonl
+   python tools/psp_face_probe.py sample --out captures
    ```
-2. **离线回放并自动生成专属 `PicoSpaceProConfig.json`**：
+2. **离线回放并生成专属 `PicoSpaceProConfig.json`**：
    ```bash
-   dotnet run --project tools/PspReplayCalibrator -- captures/my_psp_sample.jsonl \
+   dotnet run --project tools/PspReplayCalibrator -- captures/sample_<timestamp>.jsonl \
      --preset PspDefault \
      --out-config PicoSpaceProConfig.json \
      --out-report captures/my_psp_report.md
    ```
-3. 将生成的 `PicoSpaceProConfig.json` 放入 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（即时生效）。
+3. 将生成的 `PicoSpaceProConfig.json` 覆盖至 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` 即可实时生效。
 
 ---
 
-## 可选：提取本机 PICO Connect 头显图标
+## 社区校准数据征集（帮助改进默认预设）
 
-为确保本仓库 100% 遵守 MIT 开源协议，内置模块图标（`src/VRCFT.PicoSpacePro/Assets/space-pro-hmd.png`）为原创极简 VR 头显剪影。
+> **说明**：当前初始默认预设 `PspDefault` 基于单人实采样本拟合而成。由于每个人的脸型、五官比例与头显佩戴角度不同，我们诚邀更多 **PICO Space Pro** 玩家自愿提交匿名数值采样数据，帮助我们统计多人群体分布并持续优化默认预设与信号管线。
 
-如果你想在 VRCFaceTracking 卡片上显示本机已安装的 PICO Connect 自带头显图，可在 Windows 上运行：
+### 隐私承诺
+- 采样脚本 `tools/psp_face_probe.py` **仅记录 52+20 维纯数值表情权重与脱敏时间/协议头标签**（仅保留 `loopback` / `peer` 标记），**绝不包含任何 IP 地址、照片、视频、音频、用户名或本机设备信息**。
+- 提交的采样数据**仅用于校准与改进本开源模块的默认预设与信号处理算法**，绝不二次分发或用于任何其他用途。
 
-```bash
-python tools/extract-pico-connect-icon.py
-```
+### 3 步提交方式
+1. 暂时关闭 **VRCFaceTracking**，连接 PICO Space Pro 并确保 **SteamVR** 正在运行。
+2. 双击一键包中的 **`calibration\Sample_For_Calibration.bat`**（或在源码目录运行 `python tools/psp_face_probe.py sample`），按提示完成约 1 分钟的 10 步标准表情采样。
+3. 将生成的 **`sample_*.report.md`** + **`sample_*.summary.json`**（如方便可附带压缩后的 `sample_*.jsonl`）发送至维护者邮箱：
+   - **投稿邮箱**：`gucenfang@icloud.com`
+   - **建议邮件标题**：`[PSP Calibration] <PICO Connect 版本> / <可选备注>`
+   - 或直接通过本仓库的 [GitHub Issues](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) 附件提交。
 
-脚本会只读解析本机 `app.asar` 并提取头显 PNG 到 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`，模块启动时会自动优先加载该本地图标。
+---
+
+## 常见问题排查（FAQ）
+
+<details>
+<summary><b>1. VRCFaceTracking 里模块已加载，但眼动/面捕没有数值变化？</b></summary>
+
+- **请确认已启动 SteamVR**：PICO Connect 20.x 只有在 SteamVR 运行且串流会话激活时，才会向本地 UDP `29765` 发送面捕数据包；仅连接 PICO Connect 桌面而不开 SteamVR 时不会有数据流。
+- 检查 PICO Connect 设置中是否已开启面部追踪（VRCFT 兼容模式）。
+</details>
+
+<details>
+<summary><b>2. 为什么 PICO Connect 的 <code>faceTrackingMode</code> 必须设为 <code>1</code> 而不是 <code>2</code>？</b></summary>
+
+- 在 Windows 版 **PICO Connect TMP 20.6.7** 上，将 `lab.faceTrackingMode` 设为 `2` 会被客户端自动重置回 `0`（完全关闭面捕）。
+- 请保持 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`（一键安装脚本会自动为你校验并修正）。
+</details>
+
+<details>
+<summary><b>3. UDP 29765 端口占用 / 与旧版 PICO 模块冲突怎么办？</b></summary>
+
+- 不要同时启用 `Pico4SAFT`、`UnifiedPicoModule` 与 `VRCFT-PicoSpacePro`，它们都会监听 UDP `29765` 并互相抢占端口。
+- 使用 `Install_OneClick.bat` 会自动将旧版 PICO 模块安全移入备份目录（不影响 `VirtualDesktop`）；若手动安装，请先在 VRCFT 中卸载或移出旧版 PICO 模块。
+</details>
+
+<details>
+<summary><b>4. 如何自定义模块卡片图标？</b></summary>
+
+- `v1.0.1` 已开箱内置 PICO Space Pro 头显透明图标，无需额外操作。
+- 若你想替换为自定义图标，将任意 PNG 放置于 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`，模块启动时会自动优先加载该本地文件。
+</details>
 
 ---
 
@@ -125,7 +173,7 @@ python tools/extract-pico-connect-icon.py
        VRCFaceTracking.Core.dll
        VRCFaceTracking.SDK.dll
    ```
-3. 执行双目标构建、测试与打包：
+3. 执行双目标构建、测试与三包打包（输出 `net10.0.zip`、`net7.0.zip` 与 `Windows-OneClick.zip`）：
    ```bash
    dotnet build VRCFT-PicoSpacePro.sln -c Release
    dotnet test VRCFT-PicoSpacePro.sln -c Release --no-build
@@ -136,6 +184,6 @@ python tools/extract-pico-connect-icon.py
 
 ## 开源协议与免责声明
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目代码基于 [MIT License](LICENSE) 开源。
 
-本项目为独立社区开源项目，与 PICO、ByteDance 或 VRCFaceTracking 官方无任何隶属、背书或赞助关系。
+本项目为独立社区开源项目，与 PICO、ByteDance 或 VRCFaceTracking 官方无任何隶属、背书或赞助关系。PICO 与 PICO Space Pro 的产品名称及头显外观图像归 PICO / ByteDance 所有，本项目仅将其用于 VRCFaceTracking 非商业社区设备识别展示。

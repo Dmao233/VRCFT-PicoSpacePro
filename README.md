@@ -3,14 +3,49 @@
 [简体中文](README_zh.md) | **English**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
-Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, supporting both **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)** multi-target builds.
+Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
+
+---
+
+## Quickstart (4-Step Setup & Live Mirror Tuning)
+
+![VRCFT-PicoSpacePro 4-Step Quickstart & Live Tuning Guide](docs/images/quickstart-workflow.png)
+
+### Method 1: Windows One-Click Installer (Recommended, Zero Python Required)
+
+1. Download **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases).
+2. **Extract the entire ZIP** to a normal folder first (do not double-click scripts inside a ZIP preview window).
+3. Double-click **`Install_OneClick.bat`**. The PowerShell 5.1+ installer automatically:
+   - Detects running `VRCFaceTracking` processes and prompts to stop them cleanly so DLLs are unlocked;
+   - Scans Steam / AppData / Program Files for `VRCFaceTracking.runtimeconfig.json` to auto-detect **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** (with an interactive fallback menu);
+   - Safely scans `%APPDATA%\VRCFaceTracking\CustomLibs` for conflicting legacy PICO modules (`Pico4SAFT` / `UnifiedPicoModule`) and **moves them into `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<timestamp>\`** (never deletes, never touches VirtualDesktop);
+   - Installs `v1.0.1` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
+   - Backs up and verifies `%APPDATA%\PICO Connect\settings.json` and `%APPDATA%\PICO Connect TMP\settings.json`, ensuring `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2`.
+4. Connect PICO Space Pro via PICO Connect -> **Launch SteamVR** -> Open **VRCFaceTracking** and verify the **PICO Space Pro** card shows Eye & Face active.
+
+### Method 2: Manual ZIP Import Inside VRCFaceTracking
+
+If you prefer manual installation, download the standalone ZIP matching your VRCFaceTracking host from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases):
+- **VRCFaceTracking 6.0 / 5.4.5+ (Steam / `.NET 10`)**: `VRCFT-PicoSpacePro-net10.0.zip`
+- **VRCFaceTracking 5.2.x (`.NET 7`)**: `VRCFT-PicoSpacePro-net7.0.zip`
+
+Open VRCFaceTracking -> **Module Registry** -> **Install Module from `.zip`** (or extract into `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`), ensure any legacy PICO module is removed/disabled, and restart VRCFaceTracking.
+
+### Uninstall & One-Click Rollback
+
+To cleanly remove `VRCFT-PicoSpacePro` and optionally restore your previous backed-up PICO module:
+- Double-click **`Uninstall_Rollback.bat`** inside the One-Click folder (or run `tools/installer/uninstall.ps1`).
+- It removes our module directory, locates the latest `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_*` backup to offer one-click restoration back to `CustomLibs`, and preserves your `PicoSpaceProConfig.json` unless you opt to delete it.
 
 ---
 
 ## Why a Dedicated PICO Space Pro Module?
 
-Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`StreamingHeader16`, UDP `29765`, ~90 Hz) revealed five systematic hardware/SDK characteristics that generic PICO modules leave uncorrected:
+![PICO Space Pro Real-Device Calibration Benchmark and TongueShaper Waveform](docs/images/before-after-calibration.png)
+
+Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`StreamingHeader16`, UDP `29765`, ~90 Hz, 3,156 frames across 10 expression stages) revealed five systematic hardware/SDK characteristics left uncorrected by generic PICO modules:
 
 | Empirical Finding (Real PSP Capture) | Raw Symptom in VRChat | How `VRCFT-PicoSpacePro` Solves It |
 | :--- | :--- | :--- |
@@ -18,92 +53,105 @@ Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`
 | **Constant `EyeBlink` floor (`0.1235` at rest)** | Avatar appears sleepy / half-closed eyes even when looking normally | Remaps `[BlinkOpenThreshold, BlinkClosedThreshold]` so neutral openness = **`1.000`** and full blink closes cleanly to **`0.000`** |
 | **Muted vertical eye gaze** (`EyeLookUp` peaks at `0.345` above a `0.104` floor — only `0.24` net range) | Looking up barely moves avatar eyes | Removes gaze rest offsets and applies independent horizontal / upward / downward gains (`+0.302 -> +0.699` upward peak) |
 | **Left/Right asymmetry & muted channels** (e.g., `EyeWideL=0.798` vs `R=0.567`, `MouthSmileL=0.526` vs `R=0.659`, `MouthFunnel=0.243`) | Crooked smiles, uneven eyebrows, weak cheeks/funnel | Per-channel gamma/gain curves + soft L/R symmetry blending with asymmetry protection for intentional winks/smirks |
-| **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (`11 -> 29` smooth transition frames) |
+| **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (**`11 -> 29`** smooth transition frames) |
 
 ---
 
-## Features
+## End-to-End Signal Processing Architecture
+
+![VRCFT-PicoSpacePro End-to-End Signal Processing Pipeline](docs/images/pipeline-architecture.png)
 
 - **Native PICO Connect 20.x Protocol Support**:
   - `StreamingHeader16` (UDP `29765`, 908+ / 912-byte datagrams, `byte[2] == 2` face tracking header, nanosecond timestamp deduplication, zero-validity tolerance)
   - `StreamingBodyOnly` (UDP `29763`, 892-byte legacy/direct body)
   - Built-in `MARCO\0` -> `POLO` heartbeat responder and local loopback (`127.0.0.1`) safety by default
-- **Composable PSP Signal-Processing Pipeline**:
-  1. Neutral offset & deadzone rescaling + per-channel non-linear response curves (`Offset`, `Deadzone`, `Gain`, `Gamma`, `Min`, `Max`)
-  2. Soft left/right symmetry blending with `MaxDeltaForBlend` protection for intentional single-side expressions
-  3. Coupling guards (frown/jaw attenuation, smile/roll suppression, squint/blink protection, brow inner/down separation)
-  4. Adaptive **One-Euro** low-pass filter (per-channel bypassable for crisp blinks)
-  5. Continuous `TongueOut` envelope shaper + dropout hold/hysteresis
-  6. **Strict VRCFT 6 Pupil Convention**: writes `0f` on VRCFT `>= 6.0` (no unmeasured pupil constriction) and neutral `3.5f` on VRCFT `5.x`
-  7. **Strict SDK Ownership Boundary**: never overwrites or zeroes unowned eye/face channels
-- **Live JSON Hot-Reload**: edit `PicoSpaceProConfig.json` in front of a VRChat mirror without restarting VRCFaceTracking (invalid JSON safely keeps the last known good config).
-- **Opt-In External Directional Tongue Extension**: reserved loopback UDP receiver (`127.0.0.1:45682`, disabled by default) supporting `TJR1` (64B) / `TJR2` (80B) packets for `TongueOut/Left/Right/Up/Down/Roll` and extended shapes.
-- **Offline Capture & Auto-Calibration Suite**: read-only UDP capture probe (`tools/psp_face_probe.py`) + offline replay & preset generator (`tools/PspReplayCalibrator`).
-
----
-
-## Installation
-
-1. Download the release bundle matching your VRCFaceTracking version from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases):
-   - **VRCFaceTracking 6.0 / 5.4.5+ (Steam / `.NET 10`)**: `VRCFT-PicoSpacePro-net10.0.zip`
-   - **VRCFaceTracking 5.2.x (`.NET 7`)**: `VRCFT-PicoSpacePro-net7.0.zip`
-2. Open VRCFaceTracking -> **Module Registry** -> **Install Module from `.zip`** (or extract into `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`).
-3. Restart VRCFaceTracking. The module appears as **PICO Space Pro**.
-
----
-
-## PICO Connect 20.x Setup Notes
-
-In your PICO Connect settings (or config JSON):
-- Set **`faceTrackingMode = 1`** (full face + eye blendshape streaming).
-- Set **`faceTrackingTransferProtocol = 2`** (`StreamingHeader16` over UDP `29765`).
-
-> **Important (PICO Connect TMP 20.6.7 on Windows):** Do **not** set `faceTrackingMode = 2` on Windows PICO Connect TMP 20.6.7 — the client automatically resets `faceTrackingMode = 2` back to `0` (disabled). Use `faceTrackingMode = 1`.
+- **Composable 6-Stage PSP Signal-Processing Pipeline**:
+  1. Neutral offset & deadzone rescaling
+  2. Per-channel non-linear `Gain` / `Gamma` response curves
+  3. Soft left/right symmetry blending (with `MaxDeltaForBlend` wink/smirk protection) + expression coupling guards
+  4. Eye openness blink remap + independent horizontal / upward / downward gaze gains
+  5. Adaptive **One-Euro** low-pass filter (per-channel bypassable for crisp blinks)
+  6. Continuous `TongueOut` envelope shaper (55 ms rise / 90 ms hold / 130 ms fall) + opt-in external directional tongue `TJR1`/`TJR2` UDP hook (`127.0.0.1:45682`, disabled by default)
+- **Strict Host Conventions & Ownership Boundaries**:
+  - **VRCFT 6 Pupil Convention**: writes `0f` on VRCFT `>= 6.0` (preventing false pupil constriction) and neutral `3.5f` on VRCFT `5.x`;
+  - Never overwrites or zeroes unowned eye/face channels outside `(ownsEye, ownsFace)`.
 
 ---
 
 ## Live JSON Hot-Reload Tuning
 
-Copy [`config/PicoSpaceProConfig.example.json`](config/PicoSpaceProConfig.example.json) to either:
-- `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`, or
-- `PicoSpaceProConfig.json` next to `PicoSpaceProModule.dll`.
+The One-Click installer seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` automatically (for manual installs, copy [`config/PicoSpaceProConfig.example.json`](config/PicoSpaceProConfig.example.json) there or alongside `PicoSpaceProModule.dll`).
 
-Save any change while VRCFaceTracking is running; the module debounces and hot-reloads the configuration automatically within ~200 ms. Built-in presets:
+Save any change while standing in front of a VRChat mirror; the module debounces and hot-reloads within ~200 ms with zero restart (invalid JSON safely keeps the last known good config). Built-in presets:
 - `"PspDefault"` — empirically tuned defaults for PICO Space Pro
 - `"RawNeutral"` — unboosted, unfiltered pass-through for A/B comparison
 
----
-
-## Personal Calibration Workflow
+### Personal 2-Minute Auto-Calibration
 
 Every face and headset fit has slightly different rest offsets. You can generate a personalized `PicoSpaceProConfig.json` in 2 minutes:
 
 1. **Record a 10-stage capture** with the read-only probe (close VRCFaceTracking temporarily so UDP `29765` is free):
    ```bash
-   python tools/psp_face_probe.py sample --out captures/my_psp_sample.jsonl
+   python tools/psp_face_probe.py sample --out captures
    ```
 2. **Replay and generate a calibrated config**:
    ```bash
-   dotnet run --project tools/PspReplayCalibrator -- captures/my_psp_sample.jsonl \
+   dotnet run --project tools/PspReplayCalibrator -- captures/sample_<timestamp>.jsonl \
      --preset PspDefault \
      --out-config PicoSpaceProConfig.json \
      --out-report captures/my_psp_report.md
    ```
-3. Copy the generated `PicoSpaceProConfig.json` into `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (changes apply live).
+3. Copy the generated `PicoSpaceProConfig.json` into `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (applies live).
 
 ---
 
-## Optional: Local Headset Icon Extraction
+## Community Calibration Data Contribution
 
-To keep this repository 100% MIT-licensed, the bundled module card icon (`src/VRCFT.PicoSpacePro/Assets/space-pro-hmd.png`) is an original minimalist VR headset silhouette.
+> **Note:** The initial `PspDefault` preset was fitted on a single user's headset capture and may vary across different face shapes and headset fits. We welcome **PICO Space Pro** users to optionally contribute anonymized numeric captures to help generalize `PspDefault` and refine the signal-processing pipeline.
 
-If you prefer to display the headset artwork from your own local Windows PICO Connect installation, run:
+### Privacy Commitment
+- `tools/psp_face_probe.py` records **ONLY numeric 52+20 blendshape weights and sanitized timing/header metadata** (`loopback` / `peer` tags only — **NO IP addresses, NO images/video, NO audio, NO username or machine info**).
+- Submitted captures are used **solely for calibrating and improving this open-source module's default presets and signal-processing pipeline**, never redistributed or used for any other purpose.
 
-```bash
-python tools/extract-pico-connect-icon.py
-```
+### How to Contribute (3 Steps)
+1. Temporarily close **VRCFaceTracking**, connect your PICO Space Pro, and ensure **SteamVR** is running.
+2. Double-click **`calibration\Sample_For_Calibration.bat`** inside the One-Click bundle (or run `python tools/psp_face_probe.py sample` from the repo) and follow the ~1-minute 10-stage expression prompts.
+3. Send the generated **`sample_*.report.md`** + **`sample_*.summary.json`** (and optionally zipped `sample_*.jsonl`) to the maintainer:
+   - **Submission Email**: `gucenfang@icloud.com`
+   - **Suggested Subject**: `[PSP Calibration] <PICO Connect version> / <Optional note>`
+   - Or attach them via a [GitHub Issue](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) if you prefer.
 
-This extracts the PNG from your local `app.asar` into `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`, which the module automatically prefers over the embedded icon.
+---
+
+## Troubleshooting FAQ
+
+<details>
+<summary><b>1. Module loads in VRCFaceTracking, but eye/face values stay flat?</b></summary>
+
+- **SteamVR must be running**: PICO Connect 20.x only streams UDP `29765` face-tracking packets while an active SteamVR session is running. Connecting PICO Connect without launching SteamVR produces no UDP stream.
+- Verify Face Tracking (VRCFT Compatibility Mode) is enabled in PICO Connect settings.
+</details>
+
+<details>
+<summary><b>2. Why must <code>faceTrackingMode</code> be <code>1</code> instead of <code>2</code>?</b></summary>
+
+- On Windows **PICO Connect TMP 20.6.7**, setting `lab.faceTrackingMode = 2` causes the client to automatically reset it back to `0` (disabled).
+- Always use `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2` (configured automatically by `Install_OneClick.bat`).
+</details>
+
+<details>
+<summary><b>3. UDP 29765 port conflict / legacy PICO module conflict?</b></summary>
+
+- Do not run `Pico4SAFT` or `UnifiedPicoModule` alongside `VRCFT-PicoSpacePro`, as they bind the same UDP `29765` port.
+- `Install_OneClick.bat` automatically moves conflicting legacy PICO modules into `%APPDATA%\VRCFaceTracking\Backup\` without touching `VirtualDesktop`.
+</details>
+
+<details>
+<summary><b>4. Can I customize the module card icon?</b></summary>
+
+- `v1.0.1` bundles the PICO Space Pro headset icon out of the box.
+- To override it with your own custom PNG, place any image at `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`; the module automatically prefers disk overrides at startup.
+</details>
 
 ---
 
@@ -125,7 +173,7 @@ This extracts the PNG from your local `app.asar` into `%APPDATA%\VRCFaceTracking
        VRCFaceTracking.Core.dll
        VRCFaceTracking.SDK.dll
    ```
-3. Build, test, and package both `net10.0` and `net7.0` bundles:
+3. Build, test, and package all 3 release archives (`net10.0.zip`, `net7.0.zip`, and `Windows-OneClick.zip`):
    ```bash
    dotnet build VRCFT-PicoSpacePro.sln -c Release
    dotnet test VRCFT-PicoSpacePro.sln -c Release --no-build
@@ -136,6 +184,6 @@ This extracts the PNG from your local `app.asar` into `%APPDATA%\VRCFaceTracking
 
 ## License & Disclaimer
 
-Licensed under the [MIT License](LICENSE).
+Source code is licensed under the [MIT License](LICENSE).
 
-This is an independent open-source community project and is not affiliated with, endorsed by, or sponsored by PICO, ByteDance, or VRCFaceTracking.
+This is an independent open-source community project and is not affiliated with, endorsed by, or sponsored by PICO, ByteDance, or VRCFaceTracking. PICO and PICO Space Pro product names and headset artwork are trademarks/property of PICO / ByteDance; used solely for non-commercial community device identification in VRCFaceTracking.
