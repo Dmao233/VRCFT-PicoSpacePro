@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 PROJECT_PATH="${REPO_ROOT}/src/VRCFT.PicoSpacePro/VRCFT.PicoSpacePro.csproj"
+STUDIO_PROJECT_PATH="${REPO_ROOT}/tools/PspCalibrationStudio/PspCalibrationStudio.csproj"
 TESTS_PROJECT_PATH="${REPO_ROOT}/tests/VRCFT.PicoSpacePro.Tests/VRCFT.PicoSpacePro.Tests.csproj"
 ARTIFACTS_DIR="${REPO_ROOT}/artifacts"
 MODULE_JSON="${REPO_ROOT}/module.json"
@@ -162,7 +163,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.2.0 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.3.0 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -200,9 +201,97 @@ EOF
   echo "[package] Created ${zip_path} (Windows One-Click Bundle)"
 }
 
+package_calibration_studio() {
+  local publish_dir="${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64"
+  local exe_path="${publish_dir}/PspCalibrationStudio.exe"
+  local stage_dir="${ARTIFACTS_DIR}/stage-studio"
+  local zip_path="${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64.zip"
+
+  echo "[package] Publishing standalone PspCalibrationStudio.exe (net10.0-windows, win-x64 single-file)..."
+  rm -rf "${publish_dir}" "${stage_dir}"
+  dotnet publish "${STUDIO_PROJECT_PATH}" \
+    -c Release \
+    -r win-x64 \
+    --self-contained true \
+    -p:PublishSingleFile=true \
+    -p:IncludeNativeLibrariesForSelfExtract=true \
+    -p:EnableCompressionInSingleFile=true \
+    -p:DebugType=none \
+    -p:DebugSymbols=false \
+    -o "${publish_dir}" \
+    --nologo
+
+  if [[ ! -f "${exe_path}" ]]; then
+    echo "[package] ERROR: Missing published executable at ${exe_path}" >&2
+    exit 1
+  fi
+
+  python3 - "${exe_path}" <<'PY'
+import os, struct, sys
+
+exe_path = sys.argv[1]
+size = os.path.getsize(exe_path)
+if size < 10_000_000:
+    raise SystemExit(f"[package] ERROR: Unexpectedly small single-file exe ({size} bytes): {exe_path}")
+
+with open(exe_path, "rb") as f:
+    header = f.read(64)
+    if header[:2] != b"MZ":
+        raise SystemExit(f"[package] ERROR: Invalid DOS MZ header in {exe_path}")
+    pe_offset = struct.unpack_from("<I", header, 0x3C)[0]
+    f.seek(pe_offset)
+    pe_sig = f.read(4)
+    if pe_sig != b"PE\x00\x00":
+        raise SystemExit(f"[package] ERROR: Invalid PE signature in {exe_path}")
+    machine, = struct.unpack("<H", f.read(2))
+    if machine != 0x8664:
+        raise SystemExit(f"[package] ERROR: Expected x86-64 PE32+ (0x8664), got {hex(machine)}")
+    f.seek(pe_offset + 24)
+    opt_magic, = struct.unpack("<H", f.read(2))
+    if opt_magic != 0x20B:
+        raise SystemExit(f"[package] ERROR: Expected PE32+ optional header (0x20B), got {hex(opt_magic)}")
+
+print(f"[package] Verified valid Windows PE32+ x64 executable: {exe_path} ({size / (1024 * 1024):.1f} MB)")
+PY
+
+  mkdir -p "${stage_dir}"
+  cp "${exe_path}" "${stage_dir}/PspCalibrationStudio.exe"
+  cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
+
+  cat > "${stage_dir}/README_Calibrator.txt" <<'EOF'
+================================================================
+  PICO Space Pro Calibration Studio v1.3.0 (Standalone .exe)
+  PICO Space Pro 独立零依赖眼动/面捕校准采样工具
+================================================================
+
+[简体中文]
+1. 无需安装 .NET 或 Python，直接双击运行 PspCalibrationStudio.exe。
+2. 连接 PICO Space Pro 并启动 SteamVR；若 VRCFaceTracking 正在运行，点击窗口右上角红色「关闭 VRCFT / Stop VRCFT」按钮，应用将在 1 秒内自动接管 UDP 29765。
+3. 确认左侧实时 2D 眼动/眼睑视图与右侧 8 通道实时条跳动正常，点击「开始 1 分钟采样 / Start Capture」，按 10 步双语引导完成录制（支持单步重录与取消）。
+4. 完成后自动在同目录 captures\ 下生成 psp_calibration_<时间戳>.zip（内含 100% 兼容 PspReplayCalibrator 的 .jsonl / .summary.json / .report.md）。
+5. 隐私承诺：仅记录 52+20 维纯数值与脱敏时间标签，绝不含图像、视频、音频、IP 或本机信息。
+6. 社区校准投稿邮箱：gucenfang@icloud.com
+
+[English]
+1. Standalone zero-dependency Windows x64 app (no .NET or Python required) — double-click PspCalibrationStudio.exe.
+2. Connect PICO Space Pro and launch SteamVR. If VRCFaceTracking is running, click the red "Stop VRCFT" button in the header; UDP 29765 rebinds automatically within 1 second.
+3. Verify the live 2D Eye-Gaze & Eyelid canvas and 8-channel bars respond, then click "Start Capture" for the ~1-minute 10-stage guided session (with Redo Step and Cancel).
+4. On completion, the app auto-packs captures\psp_calibration_<timestamp>.zip containing PspReplayCalibrator-compatible .jsonl, .summary.json, and .report.md.
+5. Privacy: numeric 52+20 blendshape weights & sanitized timing metadata only — NO images, video, audio, IP, or machine info.
+6. Optional community calibration submissions: gucenfang@icloud.com
+
+License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.
+EOF
+
+  make_zip "${stage_dir}" "${zip_path}"
+  rm -rf "${stage_dir}"
+  echo "[package] Created ${zip_path} (Standalone Windows Desktop App)"
+}
+
 package_tfm "net10.0" "VRCFT 6.0 / 5.4.5+"
 package_tfm "net7.0" "VRCFT 5.2.x"
 package_oneclick
+package_calibration_studio
 
 echo "[package] Done:"
-ls -lh "${ARTIFACTS_DIR}"/*.zip
+ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"

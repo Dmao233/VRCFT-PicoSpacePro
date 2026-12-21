@@ -8,6 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspReplayCalibrator", "tool
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VRCFT.PicoSpacePro.Tests", "tests\VRCFT.PicoSpacePro.Tests\VRCFT.PicoSpacePro.Tests.csproj", "{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspCalibrationStudio.Core", "tools\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj", "{D12F6C38-9E4B-4A73-C166-7F9A5D2B8404}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspCalibrationStudio", "tools\PspCalibrationStudio\PspCalibrationStudio.csproj", "{E23A7D49-AF5C-4B84-D277-8A0B6E3C9505}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,5 +30,13 @@ Global
 		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{C91E5B27-8D3A-4F62-B055-6E8F4C1A7303}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D12F6C38-9E4B-4A73-C166-7F9A5D2B8404}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D12F6C38-9E4B-4A73-C166-7F9A5D2B8404}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D12F6C38-9E4B-4A73-C166-7F9A5D2B8404}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D12F6C38-9E4B-4A73-C166-7F9A5D2B8404}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E23A7D49-AF5C-4B84-D277-8A0B6E3C9505}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E23A7D49-AF5C-4B84-D277-8A0B6E3C9505}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E23A7D49-AF5C-4B84-D277-8A0B6E3C9505}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E23A7D49-AF5C-4B84-D277-8A0B6E3C9505}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

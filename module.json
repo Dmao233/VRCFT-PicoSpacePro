@@ -3,7 +3,7 @@
   "ModuleName": "PICO Space Pro",
   "DllFileName": "PicoSpaceProModule.dll",
   "AuthorName": "Dmao233",
-  "Version": "1.2.0",
+  "Version": "1.3.0",
   "ModulePageUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro",
   "DownloadUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip",
   "ModuleDescription": "Dedicated VRCFaceTracking eye & face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x), featuring a dual-state critically-damped eye engine, conjugate gaze, wink collapse latch, mouth L/R differential, continuous tongue shaping, and live JSON hot-reload.\n\n专为 PICO Space Pro（PICO OS 6 / PICO Connect 20.x）打造的 VRCFaceTracking 眼动与面捕模块，搭载双态临界阻尼眼动引擎、共轭视线、单眨眼防塌陷锁存、左右口型差分、连续舌形塑形及 JSON 实时热重载。",

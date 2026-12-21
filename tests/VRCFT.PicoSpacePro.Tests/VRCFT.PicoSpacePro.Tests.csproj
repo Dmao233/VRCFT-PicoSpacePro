@@ -30,5 +30,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\VRCFT.PicoSpacePro\VRCFT.PicoSpacePro.csproj" SetTargetFramework="TargetFramework=net10.0" />
     <ProjectReference Include="..\..\tools\PspReplayCalibrator\PspReplayCalibrator.csproj" />
+    <ProjectReference Include="..\..\tools\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj" />
   </ItemGroup>
 </Project>

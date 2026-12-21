@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <AssemblyName>PspCalibrationStudio</AssemblyName>
+    <RootNamespace>VRCFT.PicoSpacePro.CalibrationStudio</RootNamespace>
+    <ApplicationIcon>Assets\app_icon.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StartupObject>VRCFT.PicoSpacePro.CalibrationStudio.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app_icon_512.png" LogicalName="PspCalibrationStudio.Assets.app_icon_512.png" />
+    <EmbeddedResource Include="Assets\app_icon.ico" LogicalName="PspCalibrationStudio.Assets.app_icon.ico" />
+    <EmbeddedResource Include="UI\MainWindow.xaml" LogicalName="PspCalibrationStudio.UI.MainWindow.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj" />
+  </ItemGroup>
+</Project>
