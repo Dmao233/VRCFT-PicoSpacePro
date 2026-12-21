@@ -8,9 +8,9 @@
     <Authors>Dmao233</Authors>
     <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 (MIT + NO CLAUDE) -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.1.1</Version>
+    <AssemblyVersion>1.1.1.0</AssemblyVersion>
+    <FileVersion>1.1.1.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

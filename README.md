@@ -3,7 +3,7 @@
 [简体中文](README_zh.md) | **English**
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.1.0](https://img.shields.io/badge/Release-v1.1.0-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.1.1](https://img.shields.io/badge/Release-v1.1.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
 
@@ -18,18 +18,20 @@ Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracki
 1. Download **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases).
 2. **Extract the entire ZIP** to a normal folder first (do not double-click scripts inside a ZIP preview window).
 3. Double-click **`Install_OneClick.bat`**. The PowerShell 5.1+ installer automatically:
-   - Detects running `VRCFaceTracking` processes and prompts to stop them cleanly so DLLs are unlocked;
-   - Scans Steam / AppData / Program Files for `VRCFaceTracking.runtimeconfig.json` to auto-detect **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** (with an interactive fallback menu);
+   - Detects running `VRCFaceTracking` processes (recording the executable folder before stopping them cleanly so DLLs are unlocked);
+   - Auto-detects **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** by scanning the running process folder, custom drive-root installs (e.g. `C:\VRCFaceTracking`, `D:\VRCFaceTracking`), Steam libraries, AppData/Program Files, shortcuts, SteamVR `appconfig.json`, and `%APPDATA%\VRCFaceTracking\Logs\` (also detects Microsoft Store MSIX data folders; never silently defaults to `net10.0` when ambiguous or undetected);
    - Safely scans `%APPDATA%\VRCFaceTracking\CustomLibs` for conflicting legacy PICO modules (`Pico4SAFT` / `UnifiedPicoModule`) and **moves them into `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<timestamp>\`** (never deletes, never touches VirtualDesktop);
-   - Installs `v1.1.0` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
+   - Installs `v1.1.1` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
    - Backs up and verifies `%APPDATA%\PICO Connect\settings.json` and `%APPDATA%\PICO Connect TMP\settings.json`, ensuring `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2`.
 4. Connect PICO Space Pro via PICO Connect -> **Launch SteamVR** -> Open **VRCFaceTracking** and verify the **PICO Space Pro** card shows Eye & Face active.
 
 ### Method 2: Manual ZIP Import Inside VRCFaceTracking
 
-If you prefer manual installation, download the standalone ZIP matching your VRCFaceTracking host from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases):
-- **VRCFaceTracking 6.0 / 5.4.5+ (Steam / `.NET 10`)**: `VRCFT-PicoSpacePro-net10.0.zip`
-- **VRCFaceTracking 5.2.x (`.NET 7`)**: `VRCFT-PicoSpacePro-net7.0.zip`
+If you prefer manual installation, download the standalone ZIP **strictly matching your VRCFaceTracking host version** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases):
+- **VRCFaceTracking 6.0 / 5.4.5+ (Steam / `.NET 10`)** -> `VRCFT-PicoSpacePro-net10.0.zip`
+- **VRCFaceTracking 5.2.x (Legacy / `.NET 7`)** -> `VRCFT-PicoSpacePro-net7.0.zip`
+
+> **Important:** Installing `net10.0.zip` on **VRCFT 5.2.x** will fail with `No Modules Loaded` and `Could not load file or assembly 'System.Runtime, Version=10.0.0.0'`. Always pick `net7.0.zip` for VRCFT 5.2.x (starting in `v1.1.1`, each ZIP's `module.json` `DownloadUrl` points strictly to its own TFM so auto-update never crosses TFMs).
 
 Open VRCFaceTracking -> **Module Registry** -> **Install Module from `.zip`** (or extract into `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`), ensure any legacy PICO module is removed/disabled, and restart VRCFaceTracking.
 
@@ -54,6 +56,12 @@ Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`
 | **Muted vertical eye gaze** (`EyeLookUp` peaks at `0.345` above a `0.104` floor — only `0.24` net range) | Looking up barely moves avatar eyes | Cancels opposing-pair common-mode floor differentially (with optional `GazeRestOffsetX/Y`, `GazeDeadzone=0.003`) and applies independent horizontal / upward / downward gains (`+0.302 -> +0.750` upward peak) |
 | **Left/Right asymmetry & muted channels** (e.g., `EyeWideL=0.798` vs `R=0.567`, `MouthSmileL=0.526` vs `R=0.659`, `MouthFunnel=0.243`) | Crooked smiles, uneven eyebrows, weak cheeks/funnel | Per-channel gamma/gain curves + soft L/R symmetry blending with asymmetry protection for intentional winks/smirks |
 | **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (**`11 -> 29`** smooth transition frames) |
+
+### What's New in `v1.1.1` (VRCFT 5.2.x / `net7.0` Packaging & Installer Reliability)
+
+- **Fixed Cross-TFM Auto-Update Bug (`module.json` `DownloadUrl`)**: `VRCFT-PicoSpacePro-net7.0.zip` and `payload/net7.0/module.json` now point strictly to `VRCFT-PicoSpacePro-net7.0.zip` (while `net10.0` bundles point to `net10.0.zip`), preventing VRCFT 5.2.x's built-in updater from overwriting a `net7.0` installation with `net10.0`.
+- **Hardened `install.ps1` Host Detection**: Captures running `VRCFaceTracking` process paths before closing them, scans fixed drive-root installs (`C:\VRCFaceTracking`, `D:\VRCFaceTracking`, etc.), shortcuts, SteamVR `appconfig.json`, Microsoft Store MSIX data directories, and `%APPDATA%\VRCFaceTracking\Logs\` (`VRCFT Version X.Y.Z`), and **never silently defaults to `net10.0`** when detection is missing or ambiguous.
+- **Automated `net7.0` AssemblyReference Audit Gate**: Added permanent unit-test and packaging verification ensuring `net7.0` `PicoSpaceProModule.dll` never leaks `System.Runtime, Version=10.0.0.0` or any `.NET 8+` `System.*` reference.
 
 ### What's New in `v1.1.0` (Flagship Eye Engine & PICO Firmware Quirks Guard)
 
@@ -136,6 +144,13 @@ Every face and headset fit has slightly different rest offsets. You can generate
 ## Troubleshooting FAQ
 
 <details>
+<summary><b>0. VRCFT 5.2.x shows <code>No Modules Loaded</code> and logs <code>Could not load file or assembly 'System.Runtime, Version=10.0.0.0'</code>?</b></summary>
+
+- This means the **`net10.0`** bundle (for VRCFT 6.0 / 5.4.5+) was installed into a **VRCFT 5.2.x (`.NET 7`)** host (or an older `v1.1.0` `net7.0` install was overwritten by auto-update).
+- **Fix**: Download **`v1.1.1+`**, run `Install_OneClick.bat` and select **`[2] VRCFT 5.2.x (net7.0)`** (or manually install `VRCFT-PicoSpacePro-net7.0.zip`), then restart VRCFaceTracking.
+</details>
+
+<details>
 <summary><b>1. Module loads in VRCFaceTracking, but eye/face values stay flat?</b></summary>
 
 - **SteamVR must be running**: PICO Connect 20.x only streams UDP `29765` face-tracking packets while an active SteamVR session is running. Connecting PICO Connect without launching SteamVR produces no UDP stream.
@@ -159,7 +174,7 @@ Every face and headset fit has slightly different rest offsets. You can generate
 <details>
 <summary><b>4. Can I customize the module card icon?</b></summary>
 
-- `v1.1.0` bundles the PICO Space Pro headset icon out of the box.
+- `v1.1.0+` bundles the PICO Space Pro headset icon out of the box.
 - To override it with your own custom PNG, place any image at `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`; the module automatically prefers disk overrides at startup.
 </details>
 

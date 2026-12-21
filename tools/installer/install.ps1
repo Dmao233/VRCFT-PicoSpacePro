@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.1.0 Windows One-Click Installer & Replacement Tool
+    VRCFT-PicoSpacePro v1.1.1 Windows One-Click Installer & Replacement Tool
     PICO Space Pro 专版 VRCFaceTracking 一键安装 / 安全替换脚本 (零外部依赖)
 #>
 [CmdletBinding()]
@@ -21,20 +21,22 @@ try {
 } catch { }
 
 $ModuleId = "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"
-$ModuleVersion = "1.1.0"
+$ModuleVersion = "1.1.1"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppData = $env:APPDATA
 if ([string]::IsNullOrWhiteSpace($AppData)) {
     throw "APPDATA environment variable is not set."
 }
 
-$VrcftAppData = Join-Path $AppData "VRCFaceTracking"
+$StandardVrcftAppData = Join-Path $AppData "VRCFaceTracking"
+$VrcftAppData = $StandardVrcftAppData
 $CustomLibsDir = Join-Path $VrcftAppData "CustomLibs"
 $TargetModuleDir = Join-Path $CustomLibsDir $ModuleId
 $LiveConfigPath = Join-Path $VrcftAppData "PicoSpaceProConfig.json"
 $BackupRoot = Join-Path $VrcftAppData "Backup"
 $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $ReplacedBackupDir = Join-Path $BackupRoot ("ReplacedPicoModules_" + $Timestamp)
+$RunningHostDirs = New-Object System.Collections.Generic.List[string]
 
 $KnownConflictIds = @(
     "4d885bd8-e97f-4e0d-be40-55c8503e0620", # Pico4SAFT
@@ -44,6 +46,16 @@ $KnownConflictDlls = @(
     "Pico4SAFTExtTrackingModule.dll",
     "UnifiedPicoModule.dll"
 )
+
+function Set-VrcftDataRoot {
+    param([string]$RootPath)
+    $script:VrcftAppData = $RootPath
+    $script:CustomLibsDir = Join-Path $RootPath "CustomLibs"
+    $script:TargetModuleDir = Join-Path $script:CustomLibsDir $ModuleId
+    $script:LiveConfigPath = Join-Path $RootPath "PicoSpaceProConfig.json"
+    $script:BackupRoot = Join-Path $RootPath "Backup"
+    $script:ReplacedBackupDir = Join-Path $script:BackupRoot ("ReplacedPicoModules_" + $Timestamp)
+}
 
 function Write-Banner {
     Write-Host ""
@@ -101,14 +113,102 @@ function Write-Utf8NoBom {
     [System.IO.File]::WriteAllText($Path, $Content, $enc)
 }
 
+function Get-MsixVrcftAppDataPaths {
+    $results = New-Object System.Collections.Generic.List[string]
+    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        return $results
+    }
+    $packagesDir = Join-Path $env:LOCALAPPDATA "Packages"
+    if (-not (Test-Path $packagesDir)) {
+        return $results
+    }
+    try {
+        $pkgDirs = Get-ChildItem -Path $packagesDir -Directory -Filter "96ba052f-0948-44d8-86c4-a0212e4ae047_*" -ErrorAction SilentlyContinue
+        foreach ($pkg in $pkgDirs) {
+            $roamingVrcft = Join-Path $pkg.FullName "LocalCache\Roaming\VRCFaceTracking"
+            if (Test-Path $roamingVrcft) {
+                $results.Add($roamingVrcft)
+            }
+        }
+    } catch { }
+    return $results
+}
+
+function Select-VrcftDataRoot {
+    $msixPaths = Get-MsixVrcftAppDataPaths
+    if ($msixPaths.Count -eq 0) {
+        Set-VrcftDataRoot -RootPath $StandardVrcftAppData
+        return
+    }
+
+    $msixPath = $msixPaths[0]
+    $hasStandard = Test-Path $StandardVrcftAppData
+    Write-Warn "检测到 Microsoft Store (MSIX) 版 VRCFaceTracking 数据目录 / Detected Microsoft Store (MSIX) VRCFT data folder:"
+    Write-Info "  MSIX: $msixPath"
+
+    if (-not $hasStandard) {
+        Write-Info "未检测到标准 %APPDATA%\VRCFaceTracking，将使用 MSIX 目录 / Standard AppData folder not found; using MSIX path."
+        Set-VrcftDataRoot -RootPath $msixPath
+        return
+    }
+
+    Write-Info "  标准 / Standard: $StandardVrcftAppData"
+    if ($Force) {
+        Write-Info "非交互模式 (-Force)，保持标准目录 / Non-interactive mode, keeping standard AppData folder."
+        Set-VrcftDataRoot -RootPath $StandardVrcftAppData
+        return
+    }
+
+    Write-Host ""
+    Write-Host "  请选择模块安装数据目录 / Select VRCFaceTracking data directory:" -ForegroundColor White
+    Write-Host "    [1] 标准目录 / Standard (%APPDATA%\VRCFaceTracking) — Steam / 独立版 / 便携版" -ForegroundColor Cyan
+    Write-Host "    [2] Microsoft Store (MSIX) Roaming 目录 ($msixPath)" -ForegroundColor Gray
+    while ($true) {
+        $pick = Read-Host "  输入选项 [1/2] (默认 / Default: 1)"
+        if ([string]::IsNullOrWhiteSpace($pick) -or $pick.Trim() -eq "1") {
+            Set-VrcftDataRoot -RootPath $StandardVrcftAppData
+            return
+        }
+        if ($pick.Trim() -eq "2") {
+            Set-VrcftDataRoot -RootPath $msixPath
+            return
+        }
+        Write-Host "  请输入 1 或 2 / Please enter 1 or 2" -ForegroundColor DarkYellow
+    }
+}
+
 function Stop-VrcftProcesses {
     Write-Step "1/6" "检查正在运行的 VRCFaceTracking 进程 / Checking running VRCFaceTracking..."
     $procNames = @("VRCFaceTracking", "VRCFaceTracking.ModuleProcess")
     $running = @()
+    $script:RunningHostDirs.Clear()
+
     foreach ($name in $procNames) {
         $found = Get-Process -Name $name -ErrorAction SilentlyContinue
         if ($found) {
             $running += $found
+            foreach ($p in $found) {
+                $exePath = $null
+                try {
+                    if ($p.MainModule -and -not [string]::IsNullOrWhiteSpace($p.MainModule.FileName)) {
+                        $exePath = $p.MainModule.FileName
+                    }
+                } catch { }
+                if ([string]::IsNullOrWhiteSpace($exePath)) {
+                    try {
+                        $cim = Get-CimInstance -ClassName Win32_Process -Filter ("ProcessId = " + $p.Id) -ErrorAction SilentlyContinue
+                        if ($cim -and -not [string]::IsNullOrWhiteSpace($cim.ExecutablePath)) {
+                            $exePath = $cim.ExecutablePath
+                        }
+                    } catch { }
+                }
+                if (-not [string]::IsNullOrWhiteSpace($exePath)) {
+                    $exeDir = Split-Path -Parent $exePath
+                    if (-not [string]::IsNullOrWhiteSpace($exeDir) -and (-not $script:RunningHostDirs.Contains($exeDir))) {
+                        $script:RunningHostDirs.Add($exeDir)
+                    }
+                }
+            }
         }
     }
 
@@ -119,6 +219,9 @@ function Stop-VrcftProcesses {
 
     $desc = ($running | ForEach-Object { "$($_.ProcessName) (PID $($_.Id))" }) -join ", "
     Write-Warn "检测到正在运行 / Running processes detected: $desc"
+    if ($script:RunningHostDirs.Count -gt 0) {
+        Write-Info ("已记录进程目录用于版本识别 / Captured host dir(s): " + ($script:RunningHostDirs -join "; "))
+    }
     Write-Info "必须先关闭 VRCFaceTracking 才能安全替换 DLL 文件 / VRCFT must be closed to unlock DLL files."
 
     if (-not (Read-YesNo -Prompt "  是否现在关闭这些进程？/ Close these processes now?" -DefaultYes $true)) {
@@ -184,55 +287,258 @@ function Get-SteamLibraryPaths {
     return $libs
 }
 
-function Detect-VrcftTargetFramework {
-    $candidates = New-Object System.Collections.Generic.List[string]
-
-    foreach ($lib in (Get-SteamLibraryPaths)) {
-        $candidates.Add((Join-Path $lib "steamapps\common\VRCFaceTracking\VRCFaceTracking.runtimeconfig.json"))
+function Get-ShortcutVrcftDirs {
+    $dirs = New-Object System.Collections.Generic.List[string]
+    $shortcutRoots = @()
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+        $shortcutRoots += (Join-Path $env:USERPROFILE "Desktop")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:PUBLIC)) {
+        $shortcutRoots += (Join-Path $env:PUBLIC "Desktop")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:APPDATA)) {
+        $shortcutRoots += (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramData)) {
+        $shortcutRoots += (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs")
     }
 
-    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-        $candidates.Add((Join-Path $env:LOCALAPPDATA "Programs\VRCFaceTracking\VRCFaceTracking.runtimeconfig.json"))
-        $candidates.Add((Join-Path $env:LOCALAPPDATA "VRCFaceTracking\VRCFaceTracking.runtimeconfig.json"))
-    }
-    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
-        $candidates.Add((Join-Path $env:ProgramFiles "VRCFaceTracking\VRCFaceTracking.runtimeconfig.json"))
-    }
-    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
-        $candidates.Add((Join-Path ${env:ProgramFiles(x86)} "VRCFaceTracking\VRCFaceTracking.runtimeconfig.json"))
+    $wsh = $null
+    try {
+        $wsh = New-Object -ComObject WScript.Shell
+    } catch {
+        return $dirs
     }
 
-    foreach ($cfgPath in ($candidates | Select-Object -Unique)) {
-        if (-not (Test-Path $cfgPath)) { continue }
+    foreach ($root in ($shortcutRoots | Select-Object -Unique)) {
+        if (-not (Test-Path $root)) { continue }
         try {
-            $raw = Get-Content -Path $cfgPath -Raw -Encoding UTF8
-            $json = $raw | ConvertFrom-Json
-            $tfm = $null
-            $fwVer = $null
+            $lnks = Get-ChildItem -Path $root -Filter "*VRCFaceTracking*.lnk" -Recurse -ErrorAction SilentlyContinue
+            foreach ($lnk in $lnks) {
+                try {
+                    $sc = $wsh.CreateShortcut($lnk.FullName)
+                    if ($sc -and -not [string]::IsNullOrWhiteSpace($sc.TargetPath)) {
+                        $tDir = Split-Path -Parent $sc.TargetPath
+                        if (-not [string]::IsNullOrWhiteSpace($tDir) -and (Test-Path $tDir) -and (-not $dirs.Contains($tDir))) {
+                            $dirs.Add($tDir)
+                        }
+                    }
+                } catch { }
+            }
+        } catch { }
+    }
+    return $dirs
+}
 
-            if ($json.runtimeOptions) {
-                if ($json.runtimeOptions.tfm) {
-                    $tfm = [string]$json.runtimeOptions.tfm
-                }
-                if ($json.runtimeOptions.framework -and $json.runtimeOptions.framework.version) {
-                    $fwVer = [string]$json.runtimeOptions.framework.version
-                } elseif ($json.runtimeOptions.frameworks) {
-                    foreach ($fw in $json.runtimeOptions.frameworks) {
-                        if ($fw.name -eq "Microsoft.NETCore.App" -and $fw.version) {
-                            $fwVer = [string]$fw.version
-                            break
+function Get-SteamVrAppConfigVrcftDirs {
+    $dirs = New-Object System.Collections.Generic.List[string]
+    foreach ($lib in (Get-SteamLibraryPaths)) {
+        $appCfg = Join-Path $lib "config\appconfig.json"
+        if (-not (Test-Path $appCfg)) { continue }
+        try {
+            $raw = Get-Content -Path $appCfg -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+            $json = $raw | ConvertFrom-Json
+            if ($json -and $json.manifest_paths) {
+                foreach ($mp in $json.manifest_paths) {
+                    if ($mp -match 'VRCFaceTracking') {
+                        $mDir = Split-Path -Parent ([string]$mp)
+                        if (-not [string]::IsNullOrWhiteSpace($mDir) -and (Test-Path $mDir) -and (-not $dirs.Contains($mDir))) {
+                            $dirs.Add($mDir)
                         }
                     }
                 }
             }
+        } catch { }
+    }
+    return $dirs
+}
 
-            if ($tfm -match 'net7\.0' -or $fwVer -match '^7\.') {
-                return @{ Tfm = "net7.0"; Source = $cfgPath; Detail = "tfm=$tfm, version=$fwVer" }
+function Parse-RuntimeConfigTfm {
+    param([string]$ConfigPath)
+    if (-not (Test-Path $ConfigPath)) { return $null }
+    try {
+        $raw = Get-Content -Path $ConfigPath -Raw -Encoding UTF8
+        $json = $raw | ConvertFrom-Json
+        $tfm = $null
+        $fwVer = $null
+
+        if ($json.runtimeOptions) {
+            if ($json.runtimeOptions.tfm) {
+                $tfm = [string]$json.runtimeOptions.tfm
             }
-            if ($tfm -match 'net(8|9|10)\.0' -or $fwVer -match '^(8|9|10)\.') {
-                return @{ Tfm = "net10.0"; Source = $cfgPath; Detail = "tfm=$tfm, version=$fwVer" }
+            if ($json.runtimeOptions.framework -and $json.runtimeOptions.framework.version) {
+                $fwVer = [string]$json.runtimeOptions.framework.version
+            } elseif ($json.runtimeOptions.frameworks) {
+                foreach ($fw in $json.runtimeOptions.frameworks) {
+                    if ($fw.name -eq "Microsoft.NETCore.App" -and $fw.version) {
+                        $fwVer = [string]$fw.version
+                        break
+                    }
+                }
+            }
+        }
+
+        if ($tfm -match 'net7\.0' -or $fwVer -match '^7\.') {
+            return @{ Tfm = "net7.0"; Source = $ConfigPath; Detail = "runtimeconfig (tfm=$tfm, version=$fwVer)" }
+        }
+        if ($tfm -match 'net(8|9|10)\.0' -or $fwVer -match '^(8|9|10)\.') {
+            return @{ Tfm = "net10.0"; Source = $ConfigPath; Detail = "runtimeconfig (tfm=$tfm, version=$fwVer)" }
+        }
+    } catch { }
+    return $null
+}
+
+function Detect-VrcftFromLogs {
+    $logRoots = New-Object System.Collections.Generic.List[string]
+    $logRoots.Add((Join-Path $VrcftAppData "Logs"))
+    if ($VrcftAppData -ine $StandardVrcftAppData) {
+        $logRoots.Add((Join-Path $StandardVrcftAppData "Logs"))
+    }
+    foreach ($mp in (Get-MsixVrcftAppDataPaths)) {
+        $mpLog = Join-Path $mp "Logs"
+        if (-not $logRoots.Contains($mpLog)) {
+            $logRoots.Add($mpLog)
+        }
+    }
+
+    $logFiles = @()
+    foreach ($lr in ($logRoots | Select-Object -Unique)) {
+        if (-not (Test-Path $lr)) { continue }
+        $files = Get-ChildItem -Path $lr -File -ErrorAction SilentlyContinue |
+            Sort-Object -Property LastWriteTime -Descending |
+            Select-Object -First 5
+        if ($files) {
+            $logFiles += $files
+        }
+    }
+
+    $sortedLogs = $logFiles | Sort-Object -Property LastWriteTime -Descending
+    foreach ($lf in $sortedLogs) {
+        try {
+            $lines = Get-Content -Path $lf.FullName -TotalCount 120 -ErrorAction SilentlyContinue
+            foreach ($line in $lines) {
+                if ($line -match 'VRCFT Version\s+(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?') {
+                    $major = [int]$Matches[1]
+                    $minor = [int]$Matches[2]
+                    $verStr = $Matches[0]
+                    if ($major -eq 5 -and $minor -le 3) {
+                        return @{ Tfm = "net7.0"; Source = $lf.FullName; Detail = "log ($verStr)" }
+                    }
+                    if ($major -ge 6 -or ($major -eq 5 -and $minor -ge 4)) {
+                        return @{ Tfm = "net10.0"; Source = $lf.FullName; Detail = "log ($verStr)" }
+                    }
+                }
             }
         } catch { }
+    }
+    return $null
+}
+
+function Detect-VrcftTargetFramework {
+    $candidateDirs = New-Object System.Collections.Generic.List[string]
+    $addDir = {
+        param([string]$DirPath)
+        if ([string]::IsNullOrWhiteSpace($DirPath)) { return }
+        $norm = $DirPath.TrimEnd('\')
+        if (-not [string]::IsNullOrWhiteSpace($norm) -and (-not $candidateDirs.Contains($norm))) {
+            $candidateDirs.Add($norm)
+        }
+    }
+
+    # 1. Running VRCFaceTracking process directory (highest priority)
+    foreach ($rd in $script:RunningHostDirs) {
+        & $addDir $rd
+    }
+
+    # 2. Fixed drive roots (e.g. C:\VRCFaceTracking, D:\VRCFaceTracking, E:\..., F:\...)
+    $driveRoots = @()
+    try {
+        $fixedDrives = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
+        foreach ($drv in $fixedDrives) {
+            $driveRoots += $drv.RootDirectory.FullName.TrimEnd('\')
+        }
+    } catch { }
+    if ($driveRoots.Count -eq 0) {
+        $driveRoots = @("C:", "D:", "E:", "F:")
+    }
+    foreach ($drv in ($driveRoots | Select-Object -Unique)) {
+        & $addDir (Join-Path ($drv + "\") "VRCFaceTracking")
+        & $addDir (Join-Path ($drv + "\") "VRCFT")
+        & $addDir (Join-Path ($drv + "\") "Apps\VRCFaceTracking")
+        & $addDir (Join-Path ($drv + "\") "Tools\VRCFaceTracking")
+    }
+
+    # 3. Steam libraries
+    foreach ($lib in (Get-SteamLibraryPaths)) {
+        & $addDir (Join-Path $lib "steamapps\common\VRCFaceTracking")
+    }
+
+    # 4. Standard Windows install & user folders
+    if (-not [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
+        & $addDir (Join-Path $env:LOCALAPPDATA "Programs\VRCFaceTracking")
+        & $addDir (Join-Path $env:LOCALAPPDATA "VRCFaceTracking")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
+        & $addDir (Join-Path $env:ProgramFiles "VRCFaceTracking")
+    }
+    if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
+        & $addDir (Join-Path ${env:ProgramFiles(x86)} "VRCFaceTracking")
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:USERPROFILE)) {
+        & $addDir (Join-Path $env:USERPROFILE "Desktop\VRCFaceTracking")
+        & $addDir (Join-Path $env:USERPROFILE "Downloads\VRCFaceTracking")
+    }
+
+    # 5. SteamVR appconfig.json & Desktop/Start Menu shortcuts
+    foreach ($sd in (Get-SteamVrAppConfigVrcftDirs)) {
+        & $addDir $sd
+    }
+    foreach ($ld in (Get-ShortcutVrcftDirs)) {
+        & $addDir $ld
+    }
+
+    # Inspect all existing runtimeconfig.json candidates
+    $foundEntries = New-Object System.Collections.Generic.List[hashtable]
+    foreach ($dir in $candidateDirs) {
+        $cfgPath = Join-Path $dir "VRCFaceTracking.runtimeconfig.json"
+        $parsed = Parse-RuntimeConfigTfm -ConfigPath $cfgPath
+        if ($parsed) {
+            $foundEntries.Add($parsed)
+        }
+    }
+
+    if ($foundEntries.Count -gt 0) {
+        $distinctTfms = @($foundEntries | ForEach-Object { $_.Tfm } | Select-Object -Unique)
+        if ($distinctTfms.Count -eq 1) {
+            return @{
+                Tfm = $foundEntries[0].Tfm
+                Source = $foundEntries[0].Source
+                Detail = $foundEntries[0].Detail
+                Ambiguous = $false
+                Candidates = $foundEntries
+            }
+        }
+
+        # Multiple installations with conflicting TFMs found
+        return @{
+            Tfm = $null
+            Source = $null
+            Detail = "Multiple VRCFT installations with different runtimes detected"
+            Ambiguous = $true
+            Candidates = $foundEntries
+        }
+    }
+
+    # 6. Fallback: Parse latest VRCFT log ("VRCFT Version X.Y.Z")
+    $fromLog = Detect-VrcftFromLogs
+    if ($fromLog) {
+        return @{
+            Tfm = $fromLog.Tfm
+            Source = $fromLog.Source
+            Detail = $fromLog.Detail
+            Ambiguous = $false
+            Candidates = @($fromLog)
+        }
     }
 
     return $null
@@ -246,36 +552,62 @@ function Select-TargetFramework {
     }
 
     $detected = Detect-VrcftTargetFramework
-    $defaultTfm = "net10.0"
-    if ($detected) {
-        $defaultTfm = $detected.Tfm
-        Write-Ok "自动检测到 / Auto-detected: $($detected.Tfm) ($($detected.Detail))"
+    $detectedTfm = $null
+
+    if ($detected -and (-not $detected.Ambiguous) -and (-not [string]::IsNullOrWhiteSpace($detected.Tfm))) {
+        $detectedTfm = $detected.Tfm
+        Write-Ok "自动检测到 / Auto-detected: $detectedTfm ($($detected.Detail))"
         Write-Info "来源 / Source: $($detected.Source)"
+    } elseif ($detected -and $detected.Ambiguous) {
+        Write-Warn "检测到多个不同版本的 VRCFaceTracking 安装，无法自动唯一判定 / Multiple VRCFT installations with different runtimes detected:"
+        foreach ($cand in $detected.Candidates) {
+            Write-Info ("  - " + $cand.Tfm + " : " + $cand.Source + " (" + $cand.Detail + ")")
+        }
     } else {
-        Write-Warn "未自动定位到 VRCFaceTracking.runtimeconfig.json，将使用交互选择 / Could not auto-detect runtimeconfig.json."
+        Write-Warn "未自动定位到 VRCFaceTracking 安装目录或运行日志 / Could not auto-detect VRCFaceTracking version."
+        Write-Info "请查看 VRCFaceTracking 主界面或日志中的版本号：5.2.x 必须选 [2] net7.0，6.0 / 5.4.5+ 选 [1] net10.0。"
+        Write-Info "Check VRCFT version in UI or logs: pick [2] net7.0 for VRCFT 5.2.x, or [1] net10.0 for VRCFT 6.0 / 5.4.5+."
     }
 
     if ($Force) {
-        Write-Info "非交互模式 (-Force)，采用 / Using: $defaultTfm"
-        return $defaultTfm
+        if (-not [string]::IsNullOrWhiteSpace($detectedTfm)) {
+            Write-Info "非交互模式 (-Force)，采用自动检测结果 / Using detected target: $detectedTfm"
+            return $detectedTfm
+        }
+        throw "非交互模式 (-Force) 无法自动唯一确定 VRCFT 版本，请显式传入 -Target net7.0（VRCFT 5.2.x）或 -Target net10.0（VRCFT 6.0 / 5.4.5+）。/ Cannot auto-detect unique VRCFT runtime in -Force mode; pass -Target net7.0 or -Target net10.0 explicitly."
     }
 
-    $defaultChoice = if ($defaultTfm -eq "net7.0") { "2" } else { "1" }
     Write-Host ""
     Write-Host "  请选择目标版本 / Select VRCFaceTracking target:" -ForegroundColor White
-    Write-Host "    [1] VRCFT 6.0 / 5.4.5+ (net10.0, 推荐 / Recommended)" -ForegroundColor Cyan
-    Write-Host "    [2] VRCFT 5.2.x        (net7.0, Legacy)" -ForegroundColor Gray
-    $choice = Read-Host "  输入选项并回车 / Enter choice [默认 / Default: $defaultChoice]"
-    if ([string]::IsNullOrWhiteSpace($choice)) {
-        $choice = $defaultChoice
+    Write-Host "    [1] VRCFT 6.0 / 5.4.5+ (net10.0, Steam / .NET 10)" -ForegroundColor Cyan
+    Write-Host "    [2] VRCFT 5.2.x        (net7.0,  Legacy / .NET 7)" -ForegroundColor Yellow
+
+    if (-not [string]::IsNullOrWhiteSpace($detectedTfm)) {
+        $defaultChoice = if ($detectedTfm -eq "net7.0") { "2" } else { "1" }
+        while ($true) {
+            $choice = Read-Host "  输入选项并回车 / Enter choice [默认 / Default: $defaultChoice ($detectedTfm)]"
+            if ([string]::IsNullOrWhiteSpace($choice)) {
+                return $detectedTfm
+            }
+            switch ($choice.Trim()) {
+                "1" { return "net10.0" }
+                "2" { return "net7.0" }
+                default {
+                    Write-Warn "无效选项 '$choice'，请输入 1 或 2 / Invalid choice, please enter 1 or 2."
+                }
+            }
+        }
     }
 
-    switch ($choice.Trim()) {
-        "1" { return "net10.0" }
-        "2" { return "net7.0" }
-        default {
-            Write-Warn "无效选项 '$choice'，使用默认值 / Invalid choice, falling back to $defaultTfm"
-            return $defaultTfm
+    # Ambiguous or not found: NEVER silently default to net10.0; require explicit selection
+    while ($true) {
+        $choice = Read-Host "  请明确输入 1 (net10.0) 或 2 (net7.0) 并回车 / Please enter 1 (net10.0) or 2 (net7.0)"
+        switch ($choice.Trim()) {
+            "1" { return "net10.0" }
+            "2" { return "net7.0" }
+            default {
+                Write-Warn "未自动检测到版本，必须明确输入 1 或 2（5.2.x 选 2，6.0/5.4.5+ 选 1）/ Please explicitly enter 1 or 2."
+            }
         }
     }
 }
@@ -500,6 +832,7 @@ function Configure-PicoConnectSettings {
 try {
     Write-Banner
     Stop-VrcftProcesses
+    Select-VrcftDataRoot
     $selectedTfm = Select-TargetFramework
     $backupPath = Backup-ConflictingPicoModules
     $exampleCfg = Install-ModuleFiles -SelectedTfm $selectedTfm

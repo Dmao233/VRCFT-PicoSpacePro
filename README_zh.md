@@ -3,7 +3,7 @@
 **简体中文** | [English](README.md)
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.1.0](https://img.shields.io/badge/Release-v1.1.0-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.1.1](https://img.shields.io/badge/Release-v1.1.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**，开箱内置 PICO Space Pro 头显模块卡片图标，并提供**零依赖 Windows 一键安装与安全回滚包**。
 
@@ -18,18 +18,20 @@
 1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) 下载 **`VRCFT-PicoSpacePro-Windows-OneClick.zip`**。
 2. **先完整解压**到一个普通文件夹（请勿在压缩软件预览窗口里直接双击）。
 3. 双击运行 **`Install_OneClick.bat`**，脚本会自动完成以下全部操作：
-   - 检测并提示安全关闭正在运行的 `VRCFaceTracking` 进程，避免 DLL 占用；
-   - 自动扫描 Steam / AppData / Program Files 中的 `VRCFaceTracking.runtimeconfig.json`，自动识别 **VRCFT 6.0 / 5.4.5+ (`net10.0`)** 或 **VRCFT 5.2.x (`net7.0`)**（支持手动菜单选择）；
+   - 检测并提示安全关闭正在运行的 `VRCFaceTracking` 进程（关闭前先记录进程路径以精准识别版本），避免 DLL 占用；
+   - 自动扫描运行中进程目录、各盘符根目录自定义安装（如 `C:\VRCFaceTracking`、`D:\VRCFaceTracking`）、Steam 库、AppData / Program Files、快捷方式、SteamVR `appconfig.json` 与 `%APPDATA%\VRCFaceTracking\Logs\` 日志版本，精准识别 **VRCFT 6.0 / 5.4.5+ (`net10.0`)** 或 **VRCFT 5.2.x (`net7.0`)**（同时支持检测 Microsoft Store MSIX 数据目录；未检测到或多版本冲突时绝不盲选 `net10.0`）；
    - 安全扫描 `%APPDATA%\VRCFaceTracking\CustomLibs` 下冲突的旧版 PICO 模块（`Pico4SAFT` / `UnifiedPicoModule`），**移入 `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<时间>\` 备份（绝不删除，且绝不触碰 VirtualDesktop）**；
-   - 安装 `v1.1.0` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
+   - 安装 `v1.1.1` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
    - 自动检查并备份 PICO Connect / PICO Connect TMP 的 `settings.json`，确保 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`。
 4. 连接 PICO Space Pro -> **启动 SteamVR** -> 打开 **VRCFaceTracking**，确认主页 **PICO Space Pro** 卡片的 Eye & Face 亮绿灯即可使用。
 
 ### 方式二：在 VRCFaceTracking 内手动导入 ZIP
 
-如果你更习惯手动安装，可在 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) 下载对应版本的独立模块包：
-- **VRCFaceTracking 6.0 / 5.4.5+（Steam 版 / `.NET 10`）**：`VRCFT-PicoSpacePro-net10.0.zip`
-- **VRCFaceTracking 5.2.x（`.NET 7`）**：`VRCFT-PicoSpacePro-net7.0.zip`
+如果你更习惯手动安装，请在 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) **严格按你的 VRCFaceTracking 版本**下载对应的独立模块包：
+- **VRCFaceTracking 6.0 / 5.4.5+（Steam 版 / `.NET 10`）** -> `VRCFT-PicoSpacePro-net10.0.zip`
+- **VRCFaceTracking 5.2.x（旧版 / `.NET 7`）** -> `VRCFT-PicoSpacePro-net7.0.zip`
+
+> **重要提示**：在 **VRCFT 5.2.x** 上误装 `net10.0.zip` 会导致首页显示 `No Modules Loaded` 且日志报错 `Could not load file or assembly 'System.Runtime, Version=10.0.0.0'`。VRCFT 5.2.x 用户请务必选择 `net7.0.zip`（自 `v1.1.1` 起，两个版本的 `module.json` `DownloadUrl` 已严格隔离到各自 TFM，不再发生跨版本自动更新覆盖）。
 
 打开 VRCFaceTracking -> **Module Registry** -> **从 `.zip` 安装模块**（或直接解压到 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\`），并确保已卸载或禁用旧版 PICO 模块后重启 VRCFT。
 
@@ -54,6 +56,12 @@
 | **垂直视线严重偏弱**（`EyeLookUp` 峰值仅 `0.345`，扣除 `0.104` 底噪后净幅仅 `0.24`） | 抬头看上方时眼球几乎不动 | 拮抗通道直接差分抵消共模底噪（支持差分 `GazeRestOffsetX/Y` 与极轻 `GazeDeadzone=0.003`），再施加水平/向上/向下独立增益（向上峰值 `+0.302 -> +0.750`） |
 | **左右峰值不对称与弱通道**（如 `EyeWideL=0.798` vs `R=0.567`、`MouthSmileL=0.526` vs `R=0.659`、`MouthFunnel=0.243`） | 微笑歪嘴、挑眉高低不齐、嘟嘴/鼓腮无力 | 分通道非线性 Gamma/Gain 曲线 + 软左右对称混合（内置 `MaxDeltaForBlend` 保护，不抹平单眼眨眼/刻意歪嘴） |
 | **`TongueOut` 近二值阶跃**（`0.004 -> 0.958 -> 1.0`，316 帧中仅 11 帧落在 `[0.2, 0.8)`） | 吐舌瞬间弹入弹出，短丢帧时频繁闪烁 | 非对称上升/下降平滑包络 + 短丢帧 Hold 保持窗口（平滑过渡帧 **`11 -> 29`**） |
+
+### `v1.1.1` 修复：VRCFT 5.2.x（`net7.0`）打包隔离与安装器宿主探测加固
+
+- **修复跨 TFM 自动更新覆盖问题（`module.json` `DownloadUrl`）**：`VRCFT-PicoSpacePro-net7.0.zip` 与一键包 `payload/net7.0/module.json` 现严格指向 `VRCFT-PicoSpacePro-net7.0.zip`（`net10.0` 包指向 `net10.0.zip`），避免 VRCFT 5.2.x 启动自动更新时误拉取 `net10.0` 覆盖导致无法加载。
+- **加固 `install.ps1` 宿主版本探测**：关闭进程前自动记录 `VRCFaceTracking` 进程路径，新增全盘符根目录自定义路径（如 `C:\VRCFaceTracking`、`D:\VRCFaceTracking`）、快捷方式、SteamVR `appconfig.json`、Microsoft Store MSIX 数据目录及 `%APPDATA%\VRCFaceTracking\Logs\` 日志版本解析；无法唯一识别时**绝不静默默认选 `net10.0`**。
+- **永久自动化 `net7.0` 程序集引用守卫**：新增单元测试与打包期元数据校验门禁，确保 `net7.0` 产物永不泄漏 `System.Runtime, Version=10.0.0.0` 或任何 `.NET 8+` `System.*` 引用。
 
 ### `v1.1.0` 旗舰眼动引擎与 PICO 固件缺陷防护升级
 
@@ -136,6 +144,13 @@ VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件�
 ## 常见问题排查（FAQ）
 
 <details>
+<summary><b>0. VRCFT 5.2.x 主页显示 <code>No Modules Loaded</code>，日志报错 <code>Could not load file or assembly 'System.Runtime, Version=10.0.0.0'</code>？</b></summary>
+
+- 这说明在 **VRCFT 5.2.x（`.NET 7`）** 上误装了仅适用于 VRCFT 6.0 / 5.4.5+ 的 **`net10.0`** 版本（或旧版 `v1.1.0` 被 VRCFT 自动更新覆盖成了 `net10.0`）。
+- **解决方法**：下载 **`v1.1.1+`**，重新运行 `Install_OneClick.bat` 并选择 **`[2] VRCFT 5.2.x (net7.0)`**（或手动导入 `VRCFT-PicoSpacePro-net7.0.zip`），重启 VRCFaceTracking 即可。
+</details>
+
+<details>
 <summary><b>1. VRCFaceTracking 里模块已加载，但眼动/面捕没有数值变化？</b></summary>
 
 - **请确认已启动 SteamVR**：PICO Connect 20.x 只有在 SteamVR 运行且串流会话激活时，才会向本地 UDP `29765` 发送面捕数据包；仅连接 PICO Connect 桌面而不开 SteamVR 时不会有数据流。
@@ -159,7 +174,7 @@ VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件�
 <details>
 <summary><b>4. 如何自定义模块卡片图标？</b></summary>
 
-- `v1.1.0` 已开箱内置 PICO Space Pro 头显透明图标，无需额外操作。
+- `v1.1.0+` 已开箱内置 PICO Space Pro 头显透明图标，无需额外操作。
 - 若你想替换为自定义图标，将任意 PNG 放置于 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`，模块启动时会自动优先加载该本地文件。
 </details>
 
