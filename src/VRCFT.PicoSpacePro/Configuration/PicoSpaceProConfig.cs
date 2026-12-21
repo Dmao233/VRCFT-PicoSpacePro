@@ -61,17 +61,19 @@ public sealed class PicoSpaceProConfig
             Transport.StaleTimeoutMs = 100;
         }
 
-        Eye.GazeGainX = SanitizeRange(Eye.GazeGainX, 0.1f, 4.0f, 1.30f, "Eye.GazeGainX", warnings);
-        Eye.GazeGainY = SanitizeRange(Eye.GazeGainY, 0.1f, 4.0f, 1.80f, "Eye.GazeGainY", warnings);
+        Eye.GazeGainX = SanitizeRange(Eye.GazeGainX, 0.1f, 4.0f, 1.35f, "Eye.GazeGainX", warnings);
+        Eye.GazeGainY = SanitizeRange(Eye.GazeGainY, 0.1f, 4.0f, 2.00f, "Eye.GazeGainY", warnings);
         Eye.GazeGainUp = SanitizeRange(Eye.GazeGainUp, 0f, 5.0f, 0f, "Eye.GazeGainUp", warnings);
         Eye.GazeGainDown = SanitizeRange(Eye.GazeGainDown, 0f, 5.0f, 0f, "Eye.GazeGainDown", warnings);
-        Eye.GazeDeadzone = SanitizeRange(Eye.GazeDeadzone, 0f, 0.25f, 0.01f, "Eye.GazeDeadzone", warnings);
-        Eye.GazeFilterMinCutoff = SanitizeRange(Eye.GazeFilterMinCutoff, 0.05f, 60f, 2.5f, "Eye.GazeFilterMinCutoff", warnings);
-        Eye.GazeFilterBeta = SanitizeRange(Eye.GazeFilterBeta, 0f, 200f, 15.0f, "Eye.GazeFilterBeta", warnings);
-        Eye.GazeFilterDCutoff = SanitizeRange(Eye.GazeFilterDCutoff, 0.05f, 60f, 1.0f, "Eye.GazeFilterDCutoff", warnings);
+        Eye.GazeRestOffsetX = SanitizeRange(Eye.GazeRestOffsetX, -0.3f, 0.3f, 0f, "Eye.GazeRestOffsetX", warnings);
+        Eye.GazeRestOffsetY = SanitizeRange(Eye.GazeRestOffsetY, -0.3f, 0.3f, 0f, "Eye.GazeRestOffsetY", warnings);
+        Eye.GazeDeadzone = SanitizeRange(Eye.GazeDeadzone, 0f, 0.25f, 0.003f, "Eye.GazeDeadzone", warnings);
+        Eye.GazeFilterMinCutoff = SanitizeRange(Eye.GazeFilterMinCutoff, 0.05f, 60f, 7.0f, "Eye.GazeFilterMinCutoff", warnings);
+        Eye.GazeFilterBeta = SanitizeRange(Eye.GazeFilterBeta, 0f, 200f, 40.0f, "Eye.GazeFilterBeta", warnings);
+        Eye.GazeFilterDCutoff = SanitizeRange(Eye.GazeFilterDCutoff, 0.05f, 60f, 3.5f, "Eye.GazeFilterDCutoff", warnings);
         Eye.OpennessBias = SanitizeRange(Eye.OpennessBias, -0.5f, 0.5f, 0f, "Eye.OpennessBias", warnings);
         Eye.OpennessGamma = SanitizeRange(Eye.OpennessGamma, 0.2f, 4.0f, 1.0f, "Eye.OpennessGamma", warnings);
-        Eye.BlinkOpenThreshold = SanitizeRange(Eye.BlinkOpenThreshold, 0f, 0.45f, 0.05f, "Eye.BlinkOpenThreshold", warnings);
+        Eye.BlinkOpenThreshold = SanitizeRange(Eye.BlinkOpenThreshold, 0f, 0.45f, 0.125f, "Eye.BlinkOpenThreshold", warnings);
         Eye.BlinkClosedThreshold = SanitizeRange(Eye.BlinkClosedThreshold, 0.5f, 1.0f, 0.85f, "Eye.BlinkClosedThreshold", warnings);
         Eye.Vrcft5NeutralPupilMm = SanitizeRange(Eye.Vrcft5NeutralPupilMm, 1.0f, 8.0f, 3.5f, "Eye.Vrcft5NeutralPupilMm", warnings);
 
@@ -220,17 +222,23 @@ public sealed class EyeConfig
     /// <summary>Optional asymmetric downward gaze gain; when &lt;= 0, falls back to GazeGainY.</summary>
     public float GazeGainDown { get; set; }
 
-    public float GazeDeadzone { get; set; } = 0.01f;
+    /// <summary>Optional differential horizontal rest offset subtracted after (In - Out) / (Out - In).</summary>
+    public float GazeRestOffsetX { get; set; }
+
+    /// <summary>Optional differential vertical rest offset subtracted after (Up - Down).</summary>
+    public float GazeRestOffsetY { get; set; }
+
+    public float GazeDeadzone { get; set; } = 0.003f;
     public bool EnableGazeFilter { get; set; } = true;
-    public float GazeFilterMinCutoff { get; set; } = 2.5f;
-    public float GazeFilterBeta { get; set; } = 15.0f;
-    public float GazeFilterDCutoff { get; set; } = 1.0f;
+    public float GazeFilterMinCutoff { get; set; } = 7.0f;
+    public float GazeFilterBeta { get; set; } = 40.0f;
+    public float GazeFilterDCutoff { get; set; } = 3.5f;
 
     /// <summary>Positive values counteract half-closed rest eyes on PICO Space Pro.</summary>
-    public float OpennessBias { get; set; } = 0.05f;
-    public float OpennessGamma { get; set; } = 0.90f;
-    public float BlinkOpenThreshold { get; set; } = 0.05f;
-    public float BlinkClosedThreshold { get; set; } = 0.82f;
+    public float OpennessBias { get; set; } = 0.0f;
+    public float OpennessGamma { get; set; } = 1.0f;
+    public float BlinkOpenThreshold { get; set; } = 0.125f;
+    public float BlinkClosedThreshold { get; set; } = 0.85f;
 
     /// <summary>Neutral pupil diameter written ONLY on VRCFT &lt; 6.0. VRCFT &gt;= 6.0 always receives 0f.</summary>
     public float Vrcft5NeutralPupilMm { get; set; } = 3.5f;
@@ -242,7 +250,13 @@ public sealed class FilterConfig
     public float MinCutoff { get; set; } = 1.8f;
     public float Beta { get; set; } = 8.0f;
     public float DCutoff { get; set; } = 1.0f;
-    public List<string> BypassChannels { get; set; } = ["EyeBlinkL", "EyeBlinkR", "TongueOut"];
+    public List<string> BypassChannels { get; set; } =
+    [
+        "EyeBlinkL", "EyeBlinkR",
+        "EyeLookUpL", "EyeLookUpR", "EyeLookDownL", "EyeLookDownR",
+        "EyeLookInL", "EyeLookInR", "EyeLookOutL", "EyeLookOutR",
+        "TongueOut"
+    ];
 }
 
 public sealed class SymmetryConfig

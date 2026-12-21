@@ -46,12 +46,13 @@ public sealed class EyeResolver
         int hostMajorVersion)
     {
         // Left eye: LookIn is toward nose (+X right), LookOut is away from nose (-X left).
-        float rawLeftX = shapes[(int)PicoShape.EyeLookInL] - shapes[(int)PicoShape.EyeLookOutL];
-        float rawLeftY = shapes[(int)PicoShape.EyeLookUpL] - shapes[(int)PicoShape.EyeLookDownL];
+        // Subtract differential rest offset AFTER opposing channels cancel common-mode sensor floor.
+        float rawLeftX = shapes[(int)PicoShape.EyeLookInL] - shapes[(int)PicoShape.EyeLookOutL] - config.GazeRestOffsetX;
+        float rawLeftY = shapes[(int)PicoShape.EyeLookUpL] - shapes[(int)PicoShape.EyeLookDownL] - config.GazeRestOffsetY;
 
         // Right eye: LookOut is away from nose (+X right), LookIn is toward nose (-X left).
-        float rawRightX = shapes[(int)PicoShape.EyeLookOutR] - shapes[(int)PicoShape.EyeLookInR];
-        float rawRightY = shapes[(int)PicoShape.EyeLookUpR] - shapes[(int)PicoShape.EyeLookDownR];
+        float rawRightX = shapes[(int)PicoShape.EyeLookOutR] - shapes[(int)PicoShape.EyeLookInR] - config.GazeRestOffsetX;
+        float rawRightY = shapes[(int)PicoShape.EyeLookUpR] - shapes[(int)PicoShape.EyeLookDownR] - config.GazeRestOffsetY;
 
         (float lx, float ly) = ShapeGaze(rawLeftX, rawLeftY, config, _leftGazeX, _leftGazeY, dtSeconds);
         (float rx, float ry) = ShapeGaze(rawRightX, rawRightY, config, _rightGazeX, _rightGazeY, dtSeconds);

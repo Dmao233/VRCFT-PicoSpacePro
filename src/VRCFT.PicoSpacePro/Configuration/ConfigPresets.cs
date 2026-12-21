@@ -31,6 +31,8 @@ public static class ConfigPresets
                 GazeGainY = 1.0f,
                 GazeGainUp = 0f,
                 GazeGainDown = 0f,
+                GazeRestOffsetX = 0f,
+                GazeRestOffsetY = 0f,
                 GazeDeadzone = 0.0f,
                 EnableGazeFilter = false,
                 OpennessBias = 0.0f,
@@ -86,16 +88,18 @@ public static class ConfigPresets
             {
                 GazeGainX = 1.35f,
                 GazeGainY = 2.00f,
-                GazeGainUp = 2.80f,
-                GazeGainDown = 1.95f,
-                GazeDeadzone = 0.015f,
+                GazeGainUp = 2.50f,
+                GazeGainDown = 1.90f,
+                GazeRestOffsetX = 0.0f,
+                GazeRestOffsetY = 0.0f,
+                GazeDeadzone = 0.003f,
                 EnableGazeFilter = true,
-                GazeFilterMinCutoff = 2.5f,
-                GazeFilterBeta = 15.0f,
-                GazeFilterDCutoff = 1.0f,
+                GazeFilterMinCutoff = 7.0f,
+                GazeFilterBeta = 40.0f,
+                GazeFilterDCutoff = 3.5f,
                 OpennessBias = 0.0f,
-                OpennessGamma = 0.90f,
-                BlinkOpenThreshold = 0.135f,
+                OpennessGamma = 1.00f,
+                BlinkOpenThreshold = 0.125f,
                 BlinkClosedThreshold = 0.85f,
                 Vrcft5NeutralPupilMm = 3.5f
             },
@@ -105,7 +109,13 @@ public static class ConfigPresets
                 MinCutoff = 1.8f,
                 Beta = 8.0f,
                 DCutoff = 1.0f,
-                BypassChannels = ["EyeBlinkL", "EyeBlinkR", "TongueOut"]
+                BypassChannels =
+                [
+                    "EyeBlinkL", "EyeBlinkR",
+                    "EyeLookUpL", "EyeLookUpR", "EyeLookDownL", "EyeLookDownR",
+                    "EyeLookInL", "EyeLookInR", "EyeLookOutL", "EyeLookOutR",
+                    "TongueOut"
+                ]
             },
             Symmetry = new SymmetryConfig
             {
@@ -118,7 +128,7 @@ public static class ConfigPresets
                 Enabled = true,
                 FrownJawAttenuation = 0.45f,
                 SmileRollSuppression = 0.50f,
-                SquintBlinkProtection = 0.70f,
+                SquintBlinkProtection = 0.45f,
                 BrowInnerDownSeparation = 0.60f
             },
             Tongue = new TongueConfig
@@ -134,21 +144,12 @@ public static class ConfigPresets
             },
             Channels = new Dictionary<string, ChannelCurveConfig>(StringComparer.OrdinalIgnoreCase)
             {
-                // Eye gaze neutral zero-point offsets (rest floor removal before EyeResolver)
-                [nameof(PicoShape.EyeLookUpL)] = new() { Offset = 0.104f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookUpR)] = new() { Offset = 0.104f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookDownL)] = new() { Offset = 0.062f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookDownR)] = new() { Offset = 0.062f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookInL)] = new() { Offset = 0.044f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookOutR)] = new() { Offset = 0.044f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookInR)] = new() { Offset = 0.067f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-                [nameof(PicoShape.EyeLookOutL)] = new() { Offset = 0.067f, Deadzone = 0.010f, Gain = 1.0f, Gamma = 1.0f, BypassFilter = true },
-
-                // Eyes & Brows (compensate L/R asymmetry and muted squint/brow_down)
-                [nameof(PicoShape.EyeWideL)] = new() { Offset = 0.060f, Deadzone = 0.015f, Gain = 1.15f, Gamma = 0.92f },
-                [nameof(PicoShape.EyeWideR)] = new() { Offset = 0.064f, Deadzone = 0.015f, Gain = 1.55f, Gamma = 0.88f },
-                [nameof(PicoShape.EyeSquintL)] = new() { Offset = 0.030f, Deadzone = 0.015f, Gain = 2.20f, Gamma = 0.85f },
-                [nameof(PicoShape.EyeSquintR)] = new() { Offset = 0.044f, Deadzone = 0.015f, Gain = 2.00f, Gamma = 0.85f },
+                // Eyes & Brows (EyeLook* channels bypass Stage 1 offset/deadzone so opposing pairs
+                // naturally cancel common-mode sensor floor inside EyeResolver without clipping small glances)
+                [nameof(PicoShape.EyeWideL)] = new() { Offset = 0.060f, Deadzone = 0.006f, Gain = 1.15f, Gamma = 0.92f },
+                [nameof(PicoShape.EyeWideR)] = new() { Offset = 0.064f, Deadzone = 0.006f, Gain = 1.55f, Gamma = 0.88f },
+                [nameof(PicoShape.EyeSquintL)] = new() { Offset = 0.030f, Deadzone = 0.006f, Gain = 2.20f, Gamma = 0.85f },
+                [nameof(PicoShape.EyeSquintR)] = new() { Offset = 0.044f, Deadzone = 0.006f, Gain = 2.00f, Gamma = 0.85f },
                 [nameof(PicoShape.BrowInnerUp)] = new() { Offset = 0.079f, Deadzone = 0.015f, Gain = 1.45f, Gamma = 0.90f },
                 [nameof(PicoShape.BrowOuterUpL)] = new() { Offset = 0.103f, Deadzone = 0.015f, Gain = 1.20f, Gamma = 0.92f },
                 [nameof(PicoShape.BrowOuterUpR)] = new() { Offset = 0.095f, Deadzone = 0.015f, Gain = 1.60f, Gamma = 0.88f },

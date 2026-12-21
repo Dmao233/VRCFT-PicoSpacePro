@@ -254,25 +254,9 @@ public static class ReplayAnalyzer
                 or PicoShape.EyeLookInL or PicoShape.EyeLookInR
                 or PicoShape.EyeLookOutL or PicoShape.EyeLookOutR;
 
-            if (isEyeBlink)
+            if (isEyeBlink || isGaze)
             {
-                continue;
-            }
-
-            if (isGaze)
-            {
-                if (hasExplicitNeutral && nMean > 0.015f)
-                {
-                    suggested.Channels[shape.ToString()] = new ChannelCurveConfig
-                    {
-                        Offset = MathF.Round(Math.Clamp(nMean, 0f, 0.25f), 3),
-                        Deadzone = 0.010f,
-                        Gain = 1.0f,
-                        Gamma = 1.0f,
-                        BypassFilter = true
-                    };
-                }
-
+                // EyeBlink and EyeLook* are handled inside EyeResolver without Stage-1 clipping
                 continue;
             }
 
@@ -313,23 +297,37 @@ public static class ReplayAnalyzer
                                       MeanAndStd(rawNeutral[(int)PicoShape.EyeBlinkR]).mean);
             if (restBlink > 0.04f)
             {
-                suggested.Eye.BlinkOpenThreshold = MathF.Round(Math.Clamp(restBlink + 0.012f, 0.05f, 0.35f), 3);
+                suggested.Eye.BlinkOpenThreshold = MathF.Round(Math.Clamp(restBlink + 0.003f, 0.05f, 0.35f), 3);
                 suggested.Eye.OpennessBias = 0.0f;
             }
 
-            // Estimate vertical gaze gains from net range above neutral floor
+            // Estimate differential rest offset & vertical gaze gains without per-channel clipping
+            float restX = 0.5f * (
+                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookInL]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookOutL]).mean) +
+                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookOutR]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookInR]).mean));
+            float restY = 0.5f * (
+                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpL]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownL]).mean) +
+                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpR]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownR]).mean));
+
+            suggested.Eye.GazeRestOffsetX = MathF.Abs(restX) > 0.005f
+                ? MathF.Round(Math.Clamp(restX, -0.15f, 0.15f), 4)
+                : 0f;
+            suggested.Eye.GazeRestOffsetY = MathF.Abs(restY) > 0.005f
+                ? MathF.Round(Math.Clamp(restY, -0.15f, 0.15f), 4)
+                : 0f;
+
             float upFloor = MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpL]).mean;
             float downFloor = MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownL]).mean;
             float upNet = MathF.Max(0.05f, Percentile(rawAll[(int)PicoShape.EyeLookUpL], 0.99f) - upFloor);
             float downNet = MathF.Max(0.05f, Percentile(rawAll[(int)PicoShape.EyeLookDownL], 0.99f) - downFloor);
             if (upNet < 0.65f)
             {
-                suggested.Eye.GazeGainUp = MathF.Round(Math.Clamp(0.85f / upNet, 1.0f, 3.5f), 2);
+                suggested.Eye.GazeGainUp = MathF.Round(Math.Clamp(0.80f / upNet, 1.0f, 3.0f), 2);
             }
 
             if (downNet < 0.65f)
             {
-                suggested.Eye.GazeGainDown = MathF.Round(Math.Clamp(0.85f / downNet, 1.0f, 3.0f), 2);
+                suggested.Eye.GazeGainDown = MathF.Round(Math.Clamp(0.80f / downNet, 1.0f, 2.5f), 2);
             }
         }
 

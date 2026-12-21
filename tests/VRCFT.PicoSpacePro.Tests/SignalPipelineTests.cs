@@ -205,4 +205,108 @@ public sealed class SignalPipelineTests
         Assert.Equal(0f, leftEye.PupilDiameterMm, precision: 4);
         Assert.Equal(0.88f, shapes[(int)UnifiedExpressions.JawOpen], precision: 4);
     }
+
+    [Fact]
+    public void PspDefault_PreservesSmallAngleGazeFluidity_WithoutDeadzoneCliff()
+    {
+        PicoSpaceProConfig cfg = ConfigPresets.CreatePspDefault();
+        cfg.Eye.EnableGazeFilter = false; // Isolate static transfer curve
+        cfg.Eye.GazeRestOffsetX = 0f;
+        cfg.Eye.GazeRestOffsetY = 0f;
+
+        var pipeline = new PspSignalPipeline(cfg);
+
+        // Realistic PSP common-mode floor on opposing gaze blendshapes (~0.06)
+        float[] MakeGlance(float dx, float dy)
+        {
+            float[] raw = new float[PicoShapeConstants.ShapeCount];
+            raw[(int)PicoShape.EyeLookInL] = 0.06f + (dx * 0.5f);
+            raw[(int)PicoShape.EyeLookOutL] = 0.06f - (dx * 0.5f);
+            raw[(int)PicoShape.EyeLookOutR] = 0.06f + (dx * 0.5f);
+            raw[(int)PicoShape.EyeLookInR] = 0.06f - (dx * 0.5f);
+            raw[(int)PicoShape.EyeLookUpL] = 0.06f + (dy * 0.5f);
+            raw[(int)PicoShape.EyeLookDownL] = 0.06f - (dy * 0.5f);
+            raw[(int)PicoShape.EyeLookUpR] = 0.06f + (dy * 0.5f);
+            raw[(int)PicoShape.EyeLookDownR] = 0.06f - (dy * 0.5f);
+            return raw;
+        }
+
+        // Subtle 0.02 and 0.05 upward/right glances must immediately register instead of being eaten by deadzones
+        ProcessedTrackingResult tinyUp = pipeline.Process(MakeGlance(0f, 0.02f), 1f / 90f, 6);
+        ProcessedTrackingResult smallUp = pipeline.Process(MakeGlance(0f, 0.05f), 1f / 90f, 6);
+        ProcessedTrackingResult tinyRight = pipeline.Process(MakeGlance(0.02f, 0f), 1f / 90f, 6);
+
+        Assert.True(tinyUp.LeftEye.GazeY > 0.03f, $"Expected subtle 0.02 vertical glance to respond, got {tinyUp.LeftEye.GazeY}");
+        Assert.True(smallUp.LeftEye.GazeY > 0.10f, $"Expected 0.05 vertical glance to respond fluidly, got {smallUp.LeftEye.GazeY}");
+        Assert.True(tinyRight.LeftEye.GazeX > 0.02f, $"Expected subtle 0.02 horizontal glance to respond, got {tinyRight.LeftEye.GazeX}");
+        Assert.Equal(tinyUp.LeftEye.GazeY, tinyUp.RightEye.GazeY, precision: 4);
+
+        // Differential GazeRestOffset cancels constant rest tilt without clipping negative-side motion
+        cfg.Eye.GazeRestOffsetY = 0.04f;
+        pipeline.ApplyConfig(cfg);
+        ProcessedTrackingResult restFrame = pipeline.Process(MakeGlance(0f, 0.04f), 1f / 90f, 6);
+        ProcessedTrackingResult slightLookDown = pipeline.Process(MakeGlance(0f, 0.02f), 1f / 90f, 6);
+        Assert.Equal(0f, restFrame.LeftEye.GazeY, precision: 4);
+        Assert.True(slightLookDown.LeftEye.GazeY < -0.02f, $"Expected downward glance below rest offset to respond, got {slightLookDown.LeftEye.GazeY}");
+    }
+
+    [Fact]
+    public void PspDefault_OpennessRemainsOpenAtRest_AndTransitionsSmoothlyOnPartialBlink()
+    {
+        EyeConfig eyeCfg = ConfigPresets.CreatePspDefault().Eye;
+
+        float restOpen = EyeResolver.ComputeOpenness(0.1235f, eyeCfg);
+        float slightRelax = EyeResolver.ComputeOpenness(0.16f, eyeCfg);
+        float halfBlink = EyeResolver.ComputeOpenness(0.45f, eyeCfg);
+        float closedBlink = EyeResolver.ComputeOpenness(0.86f, eyeCfg);
+
+        Assert.Equal(1.0f, restOpen, precision: 4);
+        Assert.InRange(slightRelax, 0.90f, 0.97f);
+        Assert.InRange(halfBlink, 0.45f, 0.65f);
+        Assert.Equal(0.0f, closedBlink, precision: 4);
+        Assert.True(restOpen > slightRelax && slightRelax > halfBlink && halfBlink > closedBlink);
+    }
+
+    [Fact]
+    public void PspDefault_GazeFilterTracksFastSaccadesCrisply_WhileCalmingRestJitter()
+    {
+        PicoSpaceProConfig cfg = ConfigPresets.CreatePspDefault();
+        var pipeline = new PspSignalPipeline(cfg);
+        float dt = 1f / 90f;
+
+        // Calm neutral rest with injected +/-0.005 high-frequency jitter
+        var filteredRest = new List<float>();
+        for (int i = 0; i < 60; i++)
+        {
+            float[] raw = new float[PicoShapeConstants.ShapeCount];
+            float jitter = (i % 2 == 0 ? 1 : -1) * 0.005f;
+            raw[(int)PicoShape.EyeLookInL] = 0.06f + jitter;
+            raw[(int)PicoShape.EyeLookOutL] = 0.06f;
+            ProcessedTrackingResult r = pipeline.Process(raw, dt, 6);
+            filteredRest.Add(r.LeftEye.GazeX);
+        }
+
+        float restRange = filteredRest.Skip(10).Max() - filteredRest.Skip(10).Min();
+        float rawRange = 0.010f * cfg.Eye.GazeGainX;
+        Assert.True(restRange < rawRange * 0.65f, $"Expected gaze rest jitter attenuation: raw={rawRange}, filtered={restRange}");
+
+        // Fast saccade to +0.40 should reach >=80% of steady target within 2 frames at 90Hz
+        float[] saccadeRaw = new float[PicoShapeConstants.ShapeCount];
+        saccadeRaw[(int)PicoShape.EyeLookInL] = 0.46f;
+        saccadeRaw[(int)PicoShape.EyeLookOutL] = 0.06f;
+
+        float after2Frames = 0f;
+        for (int i = 0; i < 2; i++)
+        {
+            after2Frames = pipeline.Process(saccadeRaw, dt, 6).LeftEye.GazeX;
+        }
+
+        float steadyTarget = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            steadyTarget = pipeline.Process(saccadeRaw, dt, 6).LeftEye.GazeX;
+        }
+
+        Assert.True(after2Frames >= steadyTarget * 0.80f, $"Expected saccade >=80% within 2 frames: after2={after2Frames}, target={steadyTarget}");
+    }
 }
