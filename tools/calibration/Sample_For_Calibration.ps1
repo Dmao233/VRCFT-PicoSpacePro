@@ -1169,6 +1169,10 @@ function Update-ConnectionHeader {
             $StopVrcftBtn.Visibility = [System.Windows.Visibility]::Collapsed
         }
 
+        if (-not $Script:Port29765Bound -and -not $hasVrcft) {
+            Start-UdpListeners
+        }
+
         if (-not $Script:Port29765Bound) {
             $PortAlertBanner.Visibility = [System.Windows.Visibility]::Visible
             if ($hasVrcft) {
@@ -1334,44 +1338,64 @@ function Complete-CaptureAndPack {
         }
     }
 
-    if (-not (Test-Path -LiteralPath $Script:OutputDir)) {
-        [void](New-Item -ItemType Directory -Path $Script:OutputDir -Force)
+    if ($allRecords.Count -eq 0) {
+        [void][System.Windows.MessageBox]::Show(
+            "未采集到任何数据包，请确认 SteamVR 运行且头显在线。`nNo packets captured. Please ensure SteamVR is running and headset is active.",
+            "VRCFT-PicoSpacePro Calibration Collector",
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Warning)
+        Reset-ToIdle
+        return
     }
 
-    $ts = Get-Date -Format "yyyyMMdd_HHmmss"
-    $jsonlPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".jsonl")
-    $jsonPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".summary.json")
-    $mdPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".report.md")
-    $zipPath = Join-Path $Script:OutputDir ("psp_calibration_" + $ts + ".zip")
-
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    $writer = New-Object System.IO.StreamWriter($jsonlPath, $false, $utf8NoBom)
     try {
-        foreach ($r in $allRecords) {
-            $writer.WriteLine((Format-JsonlLine -Rec $r))
+        if (-not (Test-Path -LiteralPath $Script:OutputDir)) {
+            [void](New-Item -ItemType Directory -Path $Script:OutputDir -Force)
         }
-    } finally {
-        $writer.Dispose()
-    }
 
-    $summary = Build-CaptureSummary -AllRecords $allRecords -StageMap $Script:StageRecords
-    $summaryJson = $summary | ConvertTo-Json -Depth 10
-    [System.IO.File]::WriteAllText($jsonPath, $summaryJson, $utf8NoBom)
+        $ts = Get-Date -Format "yyyyMMdd_HHmmss"
+        $jsonlPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".jsonl")
+        $jsonPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".summary.json")
+        $mdPath = Join-Path $Script:OutputDir ("sample_" + $ts + ".report.md")
+        $zipPath = Join-Path $Script:OutputDir ("psp_calibration_" + $ts + ".zip")
 
-    $userNote = $NotesTextBox.Text
-    $reportMd = Render-ReportMarkdown -Summary $summary -TimestampStr $ts -UserNote $userNote
-    [System.IO.File]::WriteAllText($mdPath, $reportMd, $utf8NoBom)
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $writer = New-Object System.IO.StreamWriter($jsonlPath, $false, $utf8NoBom)
+        try {
+            foreach ($r in $allRecords) {
+                $writer.WriteLine((Format-JsonlLine -Rec $r))
+            }
+        } finally {
+            $writer.Dispose()
+        }
 
-    if (Test-Path -LiteralPath $zipPath) {
-        Remove-Item -LiteralPath $zipPath -Force
-    }
-    $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
-    try {
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $jsonlPath, [System.IO.Path]::GetFileName($jsonlPath), [System.IO.Compression.CompressionLevel]::Optimal)
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $jsonPath, [System.IO.Path]::GetFileName($jsonPath), [System.IO.Compression.CompressionLevel]::Optimal)
-        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $mdPath, [System.IO.Path]::GetFileName($mdPath), [System.IO.Compression.CompressionLevel]::Optimal)
-    } finally {
-        $archive.Dispose()
+        $summary = Build-CaptureSummary -AllRecords $allRecords -StageMap $Script:StageRecords
+        $summaryJson = $summary | ConvertTo-Json -Depth 10
+        [System.IO.File]::WriteAllText($jsonPath, $summaryJson, $utf8NoBom)
+
+        $userNote = $NotesTextBox.Text
+        $reportMd = Render-ReportMarkdown -Summary $summary -TimestampStr $ts -UserNote $userNote
+        [System.IO.File]::WriteAllText($mdPath, $reportMd, $utf8NoBom)
+
+        if (Test-Path -LiteralPath $zipPath) {
+            Remove-Item -LiteralPath $zipPath -Force
+        }
+        $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $jsonlPath, [System.IO.Path]::GetFileName($jsonlPath), [System.IO.Compression.CompressionLevel]::Optimal)
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $jsonPath, [System.IO.Path]::GetFileName($jsonPath), [System.IO.Compression.CompressionLevel]::Optimal)
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $mdPath, [System.IO.Path]::GetFileName($mdPath), [System.IO.Compression.CompressionLevel]::Optimal)
+        } finally {
+            $archive.Dispose()
+        }
+    } catch {
+        [void][System.Windows.MessageBox]::Show(
+            ("保存或打包校准文件失败，请检查目录写入权限或磁盘空间：`n" + $_.Exception.Message + "`n`nFailed to save or pack calibration files. Please check folder permissions or disk space."),
+            "VRCFT-PicoSpacePro Calibration Collector",
+            [System.Windows.MessageBoxButton]::OK,
+            [System.Windows.MessageBoxImage]::Error)
+        Reset-ToIdle
+        return
     }
 
     $Script:LastZipPath = $zipPath
