@@ -2,10 +2,10 @@
   "ModuleId": "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812",
   "ModuleName": "PICO Space Pro",
   "DllFileName": "PicoSpaceProModule.dll",
-  "AuthorName": "VRCFT-PicoSpacePro Contributors",
+  "AuthorName": "Dmao233",
   "Version": "1.1.0",
   "ModulePageUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro",
   "DownloadUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip",
-  "ModuleDescription": "Dedicated VRCFaceTracking eye and face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x) featuring dual-state critically-damped gaze dynamics, conjugate gaze + clamped vergence, guarded adaptive baseline, PICO firmware wink/mouth quirk guards, continuous tongue shaping, and live JSON hot-reload.",
-  "UsageInstructions": "1. Install the bundle matching your VRCFaceTracking version (net10.0 for VRCFT 6.0 / 5.4.5+, net7.0 for VRCFT 5.2.x). 2. Enable face tracking in PICO Connect (faceTrackingMode = 1, faceTrackingTransferProtocol = 2, UDP 29765 or 29763). 3. Optionally edit PicoSpaceProConfig.json alongside the module or under %APPDATA%\\VRCFaceTracking\\ for live tuning without restarting VRCFT."
+  "ModuleDescription": "Dedicated VRCFaceTracking eye & face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x), featuring a dual-state critically-damped eye engine, conjugate gaze, wink collapse latch, mouth L/R differential, continuous tongue shaping, and live JSON hot-reload.\n\n专为 PICO Space Pro（PICO OS 6 / PICO Connect 20.x）打造的 VRCFaceTracking 眼动与面捕模块，搭载双态临界阻尼眼动引擎、共轭视线、单眨眼防塌陷锁存、左右口型差分、连续舌形塑形及 JSON 实时热重载。",
+  "UsageInstructions": "1. Install the bundle matching your VRCFaceTracking version (net10.0 for VRCFT 6.0 / 5.4.5+, net7.0 for VRCFT 5.2.x). 2. Enable PICO Connect face tracking (mode=1, protocol=2) and launch SteamVR before starting VRCFT. 3. Edit %APPDATA%\\VRCFaceTracking\\PicoSpaceProConfig.json for live tuning without restarting VRCFT.\n\n1. 按 VRCFaceTracking 版本安装对应构建包（VRCFT 6.0 / 5.4.5+ 选 net10.0，VRCFT 5.2.x 选 net7.0）。2. 在 PICO Connect 中开启面捕（mode=1、protocol=2），先启动 SteamVR 再打开 VRCFT。3. 编辑 %APPDATA%\\VRCFaceTracking\\PicoSpaceProConfig.json 即可实时调参，无需重启 VRCFT。"
 }

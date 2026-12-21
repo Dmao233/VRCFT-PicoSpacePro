@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Authors>VRCFT-PicoSpacePro Contributors</Authors>
+    <Authors>Dmao233</Authors>
     <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 (MIT + NO CLAUDE) -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <Version>1.1.0</Version>
