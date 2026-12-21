@@ -3,7 +3,7 @@
 [简体中文](README_zh.md) | **English**
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.0.2](https://img.shields.io/badge/Release-v1.0.2-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
 
@@ -21,7 +21,7 @@ Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracki
    - Detects running `VRCFaceTracking` processes and prompts to stop them cleanly so DLLs are unlocked;
    - Scans Steam / AppData / Program Files for `VRCFaceTracking.runtimeconfig.json` to auto-detect **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** (with an interactive fallback menu);
    - Safely scans `%APPDATA%\VRCFaceTracking\CustomLibs` for conflicting legacy PICO modules (`Pico4SAFT` / `UnifiedPicoModule`) and **moves them into `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<timestamp>\`** (never deletes, never touches VirtualDesktop);
-   - Installs `v1.0.1` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
+   - Installs `v1.0.2` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
    - Backs up and verifies `%APPDATA%\PICO Connect\settings.json` and `%APPDATA%\PICO Connect TMP\settings.json`, ensuring `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2`.
 4. Connect PICO Space Pro via PICO Connect -> **Launch SteamVR** -> Open **VRCFaceTracking** and verify the **PICO Space Pro** card shows Eye & Face active.
 
@@ -50,10 +50,16 @@ Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`
 | Empirical Finding (Real PSP Capture) | Raw Symptom in VRChat | How `VRCFT-PicoSpacePro` Solves It |
 | :--- | :--- | :--- |
 | **Heavy neutral baseline drift (44/52 channels)** (e.g., `MouthShrugUpper=0.336`, `MouthPucker=0.283`, `MouthClose=0.254`, `JawOpen=0.120`) | Avatar has permanent pursed/tense mouth and raised cheeks at rest | Per-channel neutral zero-point subtraction + deadzone rescaling (`0.000` at rest while preserving full `1.0` range) |
-| **Constant `EyeBlink` floor (`0.1235` at rest)** | Avatar appears sleepy / half-closed eyes even when looking normally | Remaps `[BlinkOpenThreshold, BlinkClosedThreshold]` so neutral openness = **`1.000`** and full blink closes cleanly to **`0.000`** |
-| **Muted vertical eye gaze** (`EyeLookUp` peaks at `0.345` above a `0.104` floor — only `0.24` net range) | Looking up barely moves avatar eyes | Removes gaze rest offsets and applies independent horizontal / upward / downward gains (`+0.302 -> +0.699` upward peak) |
+| **Constant `EyeBlink` floor (`0.1235` at rest)** | Avatar appears sleepy / half-closed eyes even when looking normally | Remaps `[BlinkOpenThreshold=0.125, BlinkClosedThreshold=0.85]` with linear `OpennessGamma=1.0` so neutral openness = **`1.000`**, partial blinks track smoothly, and full blink closes cleanly to **`0.000`** |
+| **Muted vertical eye gaze** (`EyeLookUp` peaks at `0.345` above a `0.104` floor — only `0.24` net range) | Looking up barely moves avatar eyes | Cancels opposing-pair common-mode floor differentially (with optional `GazeRestOffsetX/Y`, `GazeDeadzone=0.003`) and applies independent horizontal / upward / downward gains (`+0.302 -> +0.750` upward peak) |
 | **Left/Right asymmetry & muted channels** (e.g., `EyeWideL=0.798` vs `R=0.567`, `MouthSmileL=0.526` vs `R=0.659`, `MouthFunnel=0.243`) | Crooked smiles, uneven eyebrows, weak cheeks/funnel | Per-channel gamma/gain curves + soft L/R symmetry blending with asymmetry protection for intentional winks/smirks |
 | **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (**`11 -> 29`** smooth transition frames) |
+
+### What's New in `v1.0.2` (Eye-Tracking Fluidity Upgrade)
+
+- **No More Double-Deadzone Cliff**: Removed per-channel Stage-1 `Offset`/`Deadzone` clipping on opposing `EyeLook*` pairs so common-mode sensor floor cancels naturally inside `EyeResolver`, added differential `GazeRestOffsetX`/`GazeRestOffsetY`, and lowered `GazeDeadzone` to `0.003` for immediate subtle-glance responsiveness.
+- **Crisp Saccade Filtering**: Retuned the gaze One-Euro filter to `MinCutoff=7.0 / Beta=40.0 / DCutoff=3.5` (reducing peak saccade lag error by 82% while still attenuating rest micro-jitter).
+- **Fluid Eyelids & Eye-Region Micro-Expressions**: Tightened `BlinkOpenThreshold` to `0.125` with linear `OpennessGamma=1.0` (rest stays `1.000`, partial blinks and downward-glance eyelid follow respond smoothly), lowered `EyeSquint`/`EyeWide` deadzone to `0.006`, and softened `SquintBlinkProtection` to `0.45`.
 
 ---
 
@@ -149,7 +155,7 @@ Every face and headset fit has slightly different rest offsets. You can generate
 <details>
 <summary><b>4. Can I customize the module card icon?</b></summary>
 
-- `v1.0.1` bundles the PICO Space Pro headset icon out of the box.
+- `v1.0.2` bundles the PICO Space Pro headset icon out of the box.
 - To override it with your own custom PNG, place any image at `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`; the module automatically prefers disk overrides at startup.
 </details>
 

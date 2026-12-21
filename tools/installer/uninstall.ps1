@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.0.1 Windows Uninstaller & Rollback Tool
+    VRCFT-PicoSpacePro v1.0.2 Windows Uninstaller & Rollback Tool
     PICO Space Pro 专版模块卸载与旧 PICO 模块回滚脚本
 #>
 [CmdletBinding()]

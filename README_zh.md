@@ -3,7 +3,7 @@
 **简体中文** | [English](README.md)
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.0.1](https://img.shields.io/badge/Release-v1.0.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.0.2](https://img.shields.io/badge/Release-v1.0.2-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**，开箱内置 PICO Space Pro 头显模块卡片图标，并提供**零依赖 Windows 一键安装与安全回滚包**。
 
@@ -21,7 +21,7 @@
    - 检测并提示安全关闭正在运行的 `VRCFaceTracking` 进程，避免 DLL 占用；
    - 自动扫描 Steam / AppData / Program Files 中的 `VRCFaceTracking.runtimeconfig.json`，自动识别 **VRCFT 6.0 / 5.4.5+ (`net10.0`)** 或 **VRCFT 5.2.x (`net7.0`)**（支持手动菜单选择）；
    - 安全扫描 `%APPDATA%\VRCFaceTracking\CustomLibs` 下冲突的旧版 PICO 模块（`Pico4SAFT` / `UnifiedPicoModule`），**移入 `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<时间>\` 备份（绝不删除，且绝不触碰 VirtualDesktop）**；
-   - 安装 `v1.0.1` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
+   - 安装 `v1.0.2` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
    - 自动检查并备份 PICO Connect / PICO Connect TMP 的 `settings.json`，确保 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`。
 4. 连接 PICO Space Pro -> **启动 SteamVR** -> 打开 **VRCFaceTracking**，确认主页 **PICO Space Pro** 卡片的 Eye & Face 亮绿灯即可使用。
 
@@ -50,10 +50,16 @@
 | 真机实采特征 | VRChat 中的原生表现 | `VRCFT-PicoSpacePro` 的处理方式 |
 | :--- | :--- | :--- |
 | **44/52 通道存在显著静息零点漂移**（如 `MouthShrugUpper=0.336`、`MouthPucker=0.283`、`MouthClose=0.254`、`JawOpen=0.120`） | 放松时人物嘴巴始终微撅/紧绷、脸颊微抬 | 分通道静息零点扣除 + 死区平滑重缩放（静息归 `0.000`，同时保留完整 `1.0` 动态范围） |
-| **恒定 `EyeBlink` 静息底噪（`0.1235`）** | 正常睁眼时人物呈半闭眼/困倦状态 | 重映射 `[BlinkOpenThreshold, BlinkClosedThreshold]`：静息睁眼度恢复 **`1.000`**，闭眼干净归 **`0.000`** |
-| **垂直视线严重偏弱**（`EyeLookUp` 峰值仅 `0.345`，扣除 `0.104` 底噪后净幅仅 `0.24`） | 抬头看上方时眼球几乎不动 | 先扣除四向视线静息零点，再独立配置水平/向上/向下增益（向上峰值 `+0.302 -> +0.699`） |
+| **恒定 `EyeBlink` 静息底噪（`0.1235`）** | 正常睁眼时人物呈半闭眼/困倦状态 | 重映射 `[BlinkOpenThreshold=0.125, BlinkClosedThreshold=0.85]` 并采用线性 `OpennessGamma=1.0`：静息睁眼度恢复 **`1.000`**，半眨眼平滑跟随，闭眼干净归 **`0.000`** |
+| **垂直视线严重偏弱**（`EyeLookUp` 峰值仅 `0.345`，扣除 `0.104` 底噪后净幅仅 `0.24`） | 抬头看上方时眼球几乎不动 | 拮抗通道直接差分抵消共模底噪（支持差分 `GazeRestOffsetX/Y` 与极轻 `GazeDeadzone=0.003`），再施加水平/向上/向下独立增益（向上峰值 `+0.302 -> +0.750`） |
 | **左右峰值不对称与弱通道**（如 `EyeWideL=0.798` vs `R=0.567`、`MouthSmileL=0.526` vs `R=0.659`、`MouthFunnel=0.243`） | 微笑歪嘴、挑眉高低不齐、嘟嘴/鼓腮无力 | 分通道非线性 Gamma/Gain 曲线 + 软左右对称混合（内置 `MaxDeltaForBlend` 保护，不抹平单眼眨眼/刻意歪嘴） |
 | **`TongueOut` 近二值阶跃**（`0.004 -> 0.958 -> 1.0`，316 帧中仅 11 帧落在 `[0.2, 0.8)`） | 吐舌瞬间弹入弹出，短丢帧时频繁闪烁 | 非对称上升/下降平滑包络 + 短丢帧 Hold 保持窗口（平滑过渡帧 **`11 -> 29`**） |
+
+### `v1.0.2` 眼动流畅度升级
+
+- **消除双重死区悬崖**：移除 Stage 1 对 8 个 `EyeLook*` 拮抗通道的单向 `Offset`/`Deadzone` 截断，在 `EyeResolver` 内自然抵消共模底噪并新增差分中心偏移 `GazeRestOffsetX`/`GazeRestOffsetY`，同时将 `GazeDeadzone` 降至 `0.003`，小角度微扫视即时响应。
+- **低延迟扫视滤波**：眼动 One-Euro 滤波器调优为 `MinCutoff=7.0 / Beta=40.0 / DCutoff=3.5`（扫视最大滞后误差降低 82%，同时保持静息微抖抑制）。
+- **更自然的眼睑与眼周微动**：收紧 `BlinkOpenThreshold=0.125` 并恢复线性 `OpennessGamma=1.0`（静息稳守 `1.000`，半眨眼与低头垂眼过渡更柔顺），同步将 `EyeSquint`/`EyeWide` 死区降至 `0.006`、`SquintBlinkProtection` 柔化至 `0.45`。
 
 ---
 
@@ -149,7 +155,7 @@ VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件�
 <details>
 <summary><b>4. 如何自定义模块卡片图标？</b></summary>
 
-- `v1.0.1` 已开箱内置 PICO Space Pro 头显透明图标，无需额外操作。
+- `v1.0.2` 已开箱内置 PICO Space Pro 头显透明图标，无需额外操作。
 - 若你想替换为自定义图标，将任意 PNG 放置于 `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`，模块启动时会自动优先加载该本地文件。
 </details>
 
