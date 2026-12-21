@@ -93,7 +93,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.0.2 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.1.0 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 

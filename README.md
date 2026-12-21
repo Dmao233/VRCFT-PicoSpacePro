@@ -3,7 +3,7 @@
 [简体中文](README_zh.md) | **English**
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.0.2](https://img.shields.io/badge/Release-v1.0.2-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.1.0](https://img.shields.io/badge/Release-v1.1.0-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
 
@@ -21,7 +21,7 @@ Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracki
    - Detects running `VRCFaceTracking` processes and prompts to stop them cleanly so DLLs are unlocked;
    - Scans Steam / AppData / Program Files for `VRCFaceTracking.runtimeconfig.json` to auto-detect **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** (with an interactive fallback menu);
    - Safely scans `%APPDATA%\VRCFaceTracking\CustomLibs` for conflicting legacy PICO modules (`Pico4SAFT` / `UnifiedPicoModule`) and **moves them into `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<timestamp>\`** (never deletes, never touches VirtualDesktop);
-   - Installs `v1.0.2` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
+   - Installs `v1.1.0` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
    - Backs up and verifies `%APPDATA%\PICO Connect\settings.json` and `%APPDATA%\PICO Connect TMP\settings.json`, ensuring `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2`.
 4. Connect PICO Space Pro via PICO Connect -> **Launch SteamVR** -> Open **VRCFaceTracking** and verify the **PICO Space Pro** card shows Eye & Face active.
 
@@ -55,11 +55,15 @@ Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`
 | **Left/Right asymmetry & muted channels** (e.g., `EyeWideL=0.798` vs `R=0.567`, `MouthSmileL=0.526` vs `R=0.659`, `MouthFunnel=0.243`) | Crooked smiles, uneven eyebrows, weak cheeks/funnel | Per-channel gamma/gain curves + soft L/R symmetry blending with asymmetry protection for intentional winks/smirks |
 | **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (**`11 -> 29`** smooth transition frames) |
 
-### What's New in `v1.0.2` (Eye-Tracking Fluidity Upgrade)
+### What's New in `v1.1.0` (Flagship Eye Engine & PICO Firmware Quirks Guard)
 
-- **No More Double-Deadzone Cliff**: Removed per-channel Stage-1 `Offset`/`Deadzone` clipping on opposing `EyeLook*` pairs so common-mode sensor floor cancels naturally inside `EyeResolver`, added differential `GazeRestOffsetX`/`GazeRestOffsetY`, and lowered `GazeDeadzone` to `0.003` for immediate subtle-glance responsiveness.
-- **Crisp Saccade Filtering**: Retuned the gaze One-Euro filter to `MinCutoff=7.0 / Beta=40.0 / DCutoff=3.5` (reducing peak saccade lag error by 82% while still attenuating rest micro-jitter).
-- **Fluid Eyelids & Eye-Region Micro-Expressions**: Tightened `BlinkOpenThreshold` to `0.125` with linear `OpennessGamma=1.0` (rest stays `1.000`, partial blinks and downward-glance eyelid follow respond smoothly), lowered `EyeSquint`/`EyeWide` deadzone to `0.006`, and softened `SquintBlinkProtection` to `0.45`.
+- **Dual-State Critically-Damped 30 Hz Deblocking (`Eye.Dynamics`)**: Replaces raw One-Euro gaze jitter/step trade-offs with an exact analytical critically-damped (`zeta = 1.0`) second-order spring featuring velocity/step-gated saccade (`22 Hz`) and fixation (`6.5 Hz`) regimes. Guarantees **0% overshoot**, snaps cleanly after `>150 ms` packet gaps, and reduces `eye_gaze` max per-frame jump by **57.4%** (`0.629 -> 0.268`) on real 3,156-frame PICO Space Pro captures while preserving 1-frame saccade onset.
+- **Conjugate Gaze + Clamped Vergence & Restrained Eyelid-Gaze Coupling (`Eye.Conjugate`, `Eye.EyelidGazeCoupling`)**: Averages common-mode conjugate motion (strong `0.80` vertical conjugacy) while preserving natural close-up convergence within `MaxVergenceDelta = 0.15` to prevent cross-eye/wall-eye drift. Adds gentle, live-configurable downward eyelid follow (`DownwardDroopWeight = 0.12`, set to `0.0` to disable) without fighting avatar EyeLook or full blinks.
+- **Guarded Adaptive Baseline (`Eye.AdaptiveBaseline`)**: Slowly compensates tiny headset-shift gaze/blink drift (`tau = 25 s`, hard-clamped to `±0.06` gaze / `±0.04` blink) only when centered, steady, calmly open, and facially quiet for `>= 1.5 s` — never absorbs intentional glances or expressions.
+- **PICO Firmware Quirk Guards (`Eye.WinkLatch`, `Coupling.MouthLeftRightDifferential`)**:
+  - **Single-Eye Wink Collapse Latch**: Holds clean asymmetric winks across PICO's symmetric ~`0.4–0.6` half-lid collapse zone with a `4.0 s` safety timeout and clean release on double-blink or eyes-open.
+  - **Mouth Left/Right Differential Guard**: Eliminates simultaneous `MouthLeft`/`MouthRight` opposing-side bleed (`594 -> 0` crosstalk frames on the 3,156-frame capture) while keeping lateral shifts crisp.
+- **Full Backward Compatibility**: Existing `v1.0.x` `PicoSpaceProConfig.json` files load seamlessly with safe v1.1.0 defaults.
 
 ---
 
@@ -155,7 +159,7 @@ Every face and headset fit has slightly different rest offsets. You can generate
 <details>
 <summary><b>4. Can I customize the module card icon?</b></summary>
 
-- `v1.0.2` bundles the PICO Space Pro headset icon out of the box.
+- `v1.1.0` bundles the PICO Space Pro headset icon out of the box.
 - To override it with your own custom PNG, place any image at `%APPDATA%\VRCFaceTracking\CustomLibs\6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812\Assets\space-pro-hmd.png`; the module automatically prefers disk overrides at startup.
 </details>
 

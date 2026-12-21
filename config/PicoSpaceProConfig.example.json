@@ -26,7 +26,47 @@
     "OpennessGamma": 1.0,
     "BlinkOpenThreshold": 0.125,
     "BlinkClosedThreshold": 0.85,
-    "Vrcft5NeutralPupilMm": 3.5
+    "Vrcft5NeutralPupilMm": 3.5,
+    "Dynamics": {
+      "Enabled": true,
+      "SaccadeSpeedThreshold": 0.8,
+      "SaccadeStepThreshold": 0.015,
+      "SaccadeFrequencyHz": 22.0,
+      "FixationFrequencyHz": 6.5,
+      "StateBlendTimeMs": 45.0,
+      "GapResetMs": 150.0
+    },
+    "Conjugate": {
+      "Enabled": true,
+      "ConjugateWeightX": 0.55,
+      "ConjugateWeightY": 0.8,
+      "MaxVergenceDelta": 0.15
+    },
+    "EyelidGazeCoupling": {
+      "Enabled": true,
+      "DownwardDroopWeight": 0.12,
+      "UpwardLiftWeight": 0.05,
+      "MaxDownwardDroop": 0.18
+    },
+    "AdaptiveBaseline": {
+      "Enabled": true,
+      "SettleSeconds": 1.5,
+      "CenterRadius": 0.12,
+      "MaxGazeSpeed": 0.15,
+      "MaxBlinkForRest": 0.28,
+      "MaxFaceActivity": 0.18,
+      "TimeConstantSeconds": 25.0,
+      "MaxGazeDriftCorrection": 0.06,
+      "MaxBlinkFloorCorrection": 0.04
+    },
+    "WinkLatch": {
+      "Enabled": true,
+      "TriggerHigh": 0.65,
+      "TriggerLow": 0.3,
+      "CollapseLow": 0.35,
+      "SymmetryBand": 0.1,
+      "MaxHoldSeconds": 4.0
+    }
   },
   "Filter": {
     "Enabled": true,
@@ -57,7 +97,9 @@
     "FrownJawAttenuation": 0.45,
     "SmileRollSuppression": 0.5,
     "SquintBlinkProtection": 0.45,
-    "BrowInnerDownSeparation": 0.6
+    "BrowInnerDownSeparation": 0.6,
+    "MouthLeftRightDifferential": true,
+    "MouthLeftRightDifferentialStrength": 1.0
   },
   "Tongue": {
     "Enabled": true,

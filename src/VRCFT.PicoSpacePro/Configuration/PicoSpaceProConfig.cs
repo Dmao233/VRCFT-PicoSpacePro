@@ -77,6 +77,49 @@ public sealed class PicoSpaceProConfig
         Eye.BlinkClosedThreshold = SanitizeRange(Eye.BlinkClosedThreshold, 0.5f, 1.0f, 0.85f, "Eye.BlinkClosedThreshold", warnings);
         Eye.Vrcft5NeutralPupilMm = SanitizeRange(Eye.Vrcft5NeutralPupilMm, 1.0f, 8.0f, 3.5f, "Eye.Vrcft5NeutralPupilMm", warnings);
 
+        Eye.Dynamics ??= new EyeGazeDynamicsConfig();
+        Eye.Dynamics.SaccadeSpeedThreshold = SanitizeRange(Eye.Dynamics.SaccadeSpeedThreshold, 0.05f, 20.0f, 0.80f, "Eye.Dynamics.SaccadeSpeedThreshold", warnings);
+        Eye.Dynamics.SaccadeStepThreshold = SanitizeRange(Eye.Dynamics.SaccadeStepThreshold, 0.001f, 0.5f, 0.015f, "Eye.Dynamics.SaccadeStepThreshold", warnings);
+        Eye.Dynamics.SaccadeFrequencyHz = SanitizeRange(Eye.Dynamics.SaccadeFrequencyHz, 2.0f, 60.0f, 22.0f, "Eye.Dynamics.SaccadeFrequencyHz", warnings);
+        Eye.Dynamics.FixationFrequencyHz = SanitizeRange(Eye.Dynamics.FixationFrequencyHz, 0.5f, 30.0f, 6.5f, "Eye.Dynamics.FixationFrequencyHz", warnings);
+        if (Eye.Dynamics.SaccadeFrequencyHz < Eye.Dynamics.FixationFrequencyHz)
+        {
+            Eye.Dynamics.SaccadeFrequencyHz = Eye.Dynamics.FixationFrequencyHz;
+        }
+        Eye.Dynamics.StateBlendTimeMs = SanitizeRange(Eye.Dynamics.StateBlendTimeMs, 5.0f, 500.0f, 45.0f, "Eye.Dynamics.StateBlendTimeMs", warnings);
+        Eye.Dynamics.GapResetMs = SanitizeRange(Eye.Dynamics.GapResetMs, 50.0f, 1000.0f, 150.0f, "Eye.Dynamics.GapResetMs", warnings);
+
+        Eye.Conjugate ??= new EyeConjugateConfig();
+        Eye.Conjugate.ConjugateWeightX = SanitizeRange(Eye.Conjugate.ConjugateWeightX, 0f, 1.0f, 0.55f, "Eye.Conjugate.ConjugateWeightX", warnings);
+        Eye.Conjugate.ConjugateWeightY = SanitizeRange(Eye.Conjugate.ConjugateWeightY, 0f, 1.0f, 0.80f, "Eye.Conjugate.ConjugateWeightY", warnings);
+        Eye.Conjugate.MaxVergenceDelta = SanitizeRange(Eye.Conjugate.MaxVergenceDelta, 0f, 0.5f, 0.15f, "Eye.Conjugate.MaxVergenceDelta", warnings);
+
+        Eye.EyelidGazeCoupling ??= new EyeEyelidGazeCouplingConfig();
+        Eye.EyelidGazeCoupling.DownwardDroopWeight = SanitizeRange(Eye.EyelidGazeCoupling.DownwardDroopWeight, 0f, 0.40f, 0.12f, "Eye.EyelidGazeCoupling.DownwardDroopWeight", warnings);
+        Eye.EyelidGazeCoupling.UpwardLiftWeight = SanitizeRange(Eye.EyelidGazeCoupling.UpwardLiftWeight, 0f, 0.20f, 0.05f, "Eye.EyelidGazeCoupling.UpwardLiftWeight", warnings);
+        Eye.EyelidGazeCoupling.MaxDownwardDroop = SanitizeRange(Eye.EyelidGazeCoupling.MaxDownwardDroop, 0f, 0.40f, 0.18f, "Eye.EyelidGazeCoupling.MaxDownwardDroop", warnings);
+
+        Eye.AdaptiveBaseline ??= new EyeAdaptiveBaselineConfig();
+        Eye.AdaptiveBaseline.SettleSeconds = SanitizeRange(Eye.AdaptiveBaseline.SettleSeconds, 0.2f, 10.0f, 1.5f, "Eye.AdaptiveBaseline.SettleSeconds", warnings);
+        Eye.AdaptiveBaseline.CenterRadius = SanitizeRange(Eye.AdaptiveBaseline.CenterRadius, 0.02f, 0.35f, 0.12f, "Eye.AdaptiveBaseline.CenterRadius", warnings);
+        Eye.AdaptiveBaseline.MaxGazeSpeed = SanitizeRange(Eye.AdaptiveBaseline.MaxGazeSpeed, 0.01f, 2.0f, 0.15f, "Eye.AdaptiveBaseline.MaxGazeSpeed", warnings);
+        Eye.AdaptiveBaseline.MaxBlinkForRest = SanitizeRange(Eye.AdaptiveBaseline.MaxBlinkForRest, 0.05f, 0.60f, 0.28f, "Eye.AdaptiveBaseline.MaxBlinkForRest", warnings);
+        Eye.AdaptiveBaseline.MaxFaceActivity = SanitizeRange(Eye.AdaptiveBaseline.MaxFaceActivity, 0.02f, 0.60f, 0.18f, "Eye.AdaptiveBaseline.MaxFaceActivity", warnings);
+        Eye.AdaptiveBaseline.TimeConstantSeconds = SanitizeRange(Eye.AdaptiveBaseline.TimeConstantSeconds, 2.0f, 120.0f, 25.0f, "Eye.AdaptiveBaseline.TimeConstantSeconds", warnings);
+        Eye.AdaptiveBaseline.MaxGazeDriftCorrection = SanitizeRange(Eye.AdaptiveBaseline.MaxGazeDriftCorrection, 0f, 0.15f, 0.06f, "Eye.AdaptiveBaseline.MaxGazeDriftCorrection", warnings);
+        Eye.AdaptiveBaseline.MaxBlinkFloorCorrection = SanitizeRange(Eye.AdaptiveBaseline.MaxBlinkFloorCorrection, 0f, 0.10f, 0.04f, "Eye.AdaptiveBaseline.MaxBlinkFloorCorrection", warnings);
+
+        Eye.WinkLatch ??= new EyeWinkLatchConfig();
+        Eye.WinkLatch.TriggerHigh = SanitizeRange(Eye.WinkLatch.TriggerHigh, 0.45f, 0.95f, 0.65f, "Eye.WinkLatch.TriggerHigh", warnings);
+        Eye.WinkLatch.TriggerLow = SanitizeRange(Eye.WinkLatch.TriggerLow, 0.05f, 0.50f, 0.30f, "Eye.WinkLatch.TriggerLow", warnings);
+        Eye.WinkLatch.CollapseLow = SanitizeRange(Eye.WinkLatch.CollapseLow, 0.15f, 0.60f, 0.35f, "Eye.WinkLatch.CollapseLow", warnings);
+        if (Eye.WinkLatch.CollapseLow >= Eye.WinkLatch.TriggerHigh)
+        {
+            Eye.WinkLatch.CollapseLow = MathF.Max(0.15f, Eye.WinkLatch.TriggerHigh - 0.10f);
+        }
+        Eye.WinkLatch.SymmetryBand = SanitizeRange(Eye.WinkLatch.SymmetryBand, 0.02f, 0.30f, 0.10f, "Eye.WinkLatch.SymmetryBand", warnings);
+        Eye.WinkLatch.MaxHoldSeconds = SanitizeRange(Eye.WinkLatch.MaxHoldSeconds, 0.2f, 15.0f, 4.0f, "Eye.WinkLatch.MaxHoldSeconds", warnings);
+
         Filter.MinCutoff = SanitizeRange(Filter.MinCutoff, 0.05f, 60f, 1.8f, "Filter.MinCutoff", warnings);
         Filter.Beta = SanitizeRange(Filter.Beta, 0f, 200f, 8.0f, "Filter.Beta", warnings);
         Filter.DCutoff = SanitizeRange(Filter.DCutoff, 0.05f, 60f, 1.0f, "Filter.DCutoff", warnings);
@@ -89,6 +132,7 @@ public sealed class PicoSpaceProConfig
         Coupling.SmileRollSuppression = SanitizeRange(Coupling.SmileRollSuppression, 0f, 1f, 0.50f, "Coupling.SmileRollSuppression", warnings);
         Coupling.SquintBlinkProtection = SanitizeRange(Coupling.SquintBlinkProtection, 0f, 1f, 0.70f, "Coupling.SquintBlinkProtection", warnings);
         Coupling.BrowInnerDownSeparation = SanitizeRange(Coupling.BrowInnerDownSeparation, 0f, 1f, 0.60f, "Coupling.BrowInnerDownSeparation", warnings);
+        Coupling.MouthLeftRightDifferentialStrength = SanitizeRange(Coupling.MouthLeftRightDifferentialStrength, 0f, 1.5f, 1.0f, "Coupling.MouthLeftRightDifferentialStrength", warnings);
 
         Tongue.ActivationFloor = SanitizeRange(Tongue.ActivationFloor, 0f, 0.5f, 0.06f, "Tongue.ActivationFloor", warnings);
         Tongue.Gain = SanitizeRange(Tongue.Gain, 0.1f, 4.0f, 1.15f, "Tongue.Gain", warnings);
@@ -242,6 +286,62 @@ public sealed class EyeConfig
 
     /// <summary>Neutral pupil diameter written ONLY on VRCFT &lt; 6.0. VRCFT &gt;= 6.0 always receives 0f.</summary>
     public float Vrcft5NeutralPupilMm { get; set; } = 3.5f;
+
+    public EyeGazeDynamicsConfig Dynamics { get; set; } = new();
+    public EyeConjugateConfig Conjugate { get; set; } = new();
+    public EyeEyelidGazeCouplingConfig EyelidGazeCoupling { get; set; } = new();
+    public EyeAdaptiveBaselineConfig AdaptiveBaseline { get; set; } = new();
+    public EyeWinkLatchConfig WinkLatch { get; set; } = new();
+}
+
+public sealed class EyeGazeDynamicsConfig
+{
+    public bool Enabled { get; set; } = true;
+    public float SaccadeSpeedThreshold { get; set; } = 0.80f;
+    public float SaccadeStepThreshold { get; set; } = 0.015f;
+    public float SaccadeFrequencyHz { get; set; } = 22.0f;
+    public float FixationFrequencyHz { get; set; } = 6.5f;
+    public float StateBlendTimeMs { get; set; } = 45.0f;
+    public float GapResetMs { get; set; } = 150.0f;
+}
+
+public sealed class EyeConjugateConfig
+{
+    public bool Enabled { get; set; } = true;
+    public float ConjugateWeightX { get; set; } = 0.55f;
+    public float ConjugateWeightY { get; set; } = 0.80f;
+    public float MaxVergenceDelta { get; set; } = 0.15f;
+}
+
+public sealed class EyeEyelidGazeCouplingConfig
+{
+    public bool Enabled { get; set; } = true;
+    public float DownwardDroopWeight { get; set; } = 0.12f;
+    public float UpwardLiftWeight { get; set; } = 0.05f;
+    public float MaxDownwardDroop { get; set; } = 0.18f;
+}
+
+public sealed class EyeAdaptiveBaselineConfig
+{
+    public bool Enabled { get; set; } = true;
+    public float SettleSeconds { get; set; } = 1.5f;
+    public float CenterRadius { get; set; } = 0.12f;
+    public float MaxGazeSpeed { get; set; } = 0.15f;
+    public float MaxBlinkForRest { get; set; } = 0.28f;
+    public float MaxFaceActivity { get; set; } = 0.18f;
+    public float TimeConstantSeconds { get; set; } = 25.0f;
+    public float MaxGazeDriftCorrection { get; set; } = 0.06f;
+    public float MaxBlinkFloorCorrection { get; set; } = 0.04f;
+}
+
+public sealed class EyeWinkLatchConfig
+{
+    public bool Enabled { get; set; } = true;
+    public float TriggerHigh { get; set; } = 0.65f;
+    public float TriggerLow { get; set; } = 0.30f;
+    public float CollapseLow { get; set; } = 0.35f;
+    public float SymmetryBand { get; set; } = 0.10f;
+    public float MaxHoldSeconds { get; set; } = 4.0f;
 }
 
 public sealed class FilterConfig
@@ -273,6 +373,8 @@ public sealed class CouplingConfig
     public float SmileRollSuppression { get; set; } = 0.50f;
     public float SquintBlinkProtection { get; set; } = 0.70f;
     public float BrowInnerDownSeparation { get; set; } = 0.60f;
+    public bool MouthLeftRightDifferential { get; set; } = true;
+    public float MouthLeftRightDifferentialStrength { get; set; } = 1.0f;
 }
 
 public sealed class TongueConfig

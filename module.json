@@ -3,9 +3,9 @@
   "ModuleName": "PICO Space Pro",
   "DllFileName": "PicoSpaceProModule.dll",
   "AuthorName": "VRCFT-PicoSpacePro Contributors",
-  "Version": "1.0.2",
+  "Version": "1.1.0",
   "ModulePageUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro",
   "DownloadUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip",
-  "ModuleDescription": "Dedicated VRCFaceTracking eye and face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x) with PSP-tuned calibration, non-linear curves, adaptive One-Euro filtering, continuous tongue shaping, and live JSON hot-reload.",
+  "ModuleDescription": "Dedicated VRCFaceTracking eye and face tracking module for PICO Space Pro (PICO OS 6 / PICO Connect 20.x) featuring dual-state critically-damped gaze dynamics, conjugate gaze + clamped vergence, guarded adaptive baseline, PICO firmware wink/mouth quirk guards, continuous tongue shaping, and live JSON hot-reload.",
   "UsageInstructions": "1. Install the bundle matching your VRCFaceTracking version (net10.0 for VRCFT 6.0 / 5.4.5+, net7.0 for VRCFT 5.2.x). 2. Enable face tracking in PICO Connect (faceTrackingMode = 1, faceTrackingTransferProtocol = 2, UDP 29765 or 29763). 3. Optionally edit PicoSpaceProConfig.json alongside the module or under %APPDATA%\\VRCFaceTracking\\ for live tuning without restarting VRCFT."
 }

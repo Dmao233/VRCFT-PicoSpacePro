@@ -34,7 +34,13 @@ public sealed record EyeAndTongueSummary(
     float RawMinGazeDown,
     float ProcessedMinGazeDown,
     int RawTongueTransitionFrames,
-    int ProcessedTongueTransitionFrames);
+    int ProcessedTongueTransitionFrames,
+    float RawNeutralGazeJitterStd = 0f,
+    float ProcessedNeutralGazeJitterStd = 0f,
+    float RawGazeMaxFrameJump = 0f,
+    float ProcessedGazeMaxFrameJump = 0f,
+    int RawMouthLrCrosstalkFrames = 0,
+    int ProcessedMouthLrCrosstalkFrames = 0);
 
 public sealed record ReplayReport(
     int TotalFrames,
@@ -90,6 +96,21 @@ public static class ReplayAnalyzer
         int rawTongueMid = 0;
         int procTongueMid = 0;
 
+        var rawNeutralGazeX = new List<float>();
+        var rawNeutralGazeY = new List<float>();
+        var procNeutralGazeX = new List<float>();
+        var procNeutralGazeY = new List<float>();
+
+        float rawMaxJump = 0f;
+        float procMaxJump = 0f;
+        bool hasPrevGaze = false;
+        float prevRawGx = 0f, prevRawGy = 0f;
+        float prevProcGx = 0f, prevProcGy = 0f;
+
+        int rawMouthLrCrosstalk = 0;
+        int procMouthLrCrosstalk = 0;
+        bool hasExplicitEyeGaze = stageCounts.ContainsKey("eye_gaze");
+
         long prevTs = long.MinValue;
         foreach (CaptureFrameRecord f in frames)
         {
@@ -99,28 +120,64 @@ public static class ReplayAnalyzer
             rawPipeline.ProcessInto(f.Shapes, dt, hostMajorVersion: 6, externalTongue: null, rawBuffer);
             evalPipeline.ProcessInto(f.Shapes, dt, hostMajorVersion: 6, externalTongue: null, evalBuffer);
 
+            float rawGx = 0.5f * (rawBuffer.LeftEye.GazeX + rawBuffer.RightEye.GazeX);
+            float rawGy = 0.5f * (rawBuffer.LeftEye.GazeY + rawBuffer.RightEye.GazeY);
+            float procGx = 0.5f * (evalBuffer.LeftEye.GazeX + evalBuffer.RightEye.GazeX);
+            float procGy = 0.5f * (evalBuffer.LeftEye.GazeY + evalBuffer.RightEye.GazeY);
+
             bool isNeutralFrame = !hasExplicitNeutral ||
                 string.Equals(f.Stage, "neutral", StringComparison.OrdinalIgnoreCase);
+            bool isEyeGazeFrame = !hasExplicitEyeGaze ||
+                string.Equals(f.Stage, "eye_gaze", StringComparison.OrdinalIgnoreCase);
 
             if (isNeutralFrame)
             {
                 rawNeutralOpenSum += 0.5f * (rawBuffer.LeftEye.Openness + rawBuffer.RightEye.Openness);
                 procNeutralOpenSum += 0.5f * (evalBuffer.LeftEye.Openness + evalBuffer.RightEye.Openness);
+                rawNeutralGazeX.Add(rawGx);
+                rawNeutralGazeY.Add(rawGy);
+                procNeutralGazeX.Add(procGx);
+                procNeutralGazeY.Add(procGy);
                 neutralCount++;
             }
+
+            if (hasPrevGaze && isEyeGazeFrame)
+            {
+                float rj = MathF.Sqrt(((rawGx - prevRawGx) * (rawGx - prevRawGx)) + ((rawGy - prevRawGy) * (rawGy - prevRawGy)));
+                float pj = MathF.Sqrt(((procGx - prevProcGx) * (procGx - prevProcGx)) + ((procGy - prevProcGy) * (procGy - prevProcGy)));
+                if (rj > rawMaxJump) rawMaxJump = rj;
+                if (pj > procMaxJump) procMaxJump = pj;
+            }
+
+            prevRawGx = rawGx;
+            prevRawGy = rawGy;
+            prevProcGx = procGx;
+            prevProcGy = procGy;
+            hasPrevGaze = true;
 
             rawMinOpen = MathF.Min(rawMinOpen, MathF.Min(rawBuffer.LeftEye.Openness, rawBuffer.RightEye.Openness));
             procMinOpen = MathF.Min(procMinOpen, MathF.Min(evalBuffer.LeftEye.Openness, evalBuffer.RightEye.Openness));
 
-            rawMaxGazeUp = MathF.Max(rawMaxGazeUp, 0.5f * (rawBuffer.LeftEye.GazeY + rawBuffer.RightEye.GazeY));
-            procMaxGazeUp = MathF.Max(procMaxGazeUp, 0.5f * (evalBuffer.LeftEye.GazeY + evalBuffer.RightEye.GazeY));
-            rawMinGazeDown = MathF.Min(rawMinGazeDown, 0.5f * (rawBuffer.LeftEye.GazeY + rawBuffer.RightEye.GazeY));
-            procMinGazeDown = MathF.Min(procMinGazeDown, 0.5f * (evalBuffer.LeftEye.GazeY + evalBuffer.RightEye.GazeY));
+            rawMaxGazeUp = MathF.Max(rawMaxGazeUp, rawGy);
+            procMaxGazeUp = MathF.Max(procMaxGazeUp, procGy);
+            rawMinGazeDown = MathF.Min(rawMinGazeDown, rawGy);
+            procMinGazeDown = MathF.Min(procMinGazeDown, procGy);
 
             float rawTongue = f.Shapes[(int)PicoShape.TongueOut];
             float procTongue = evalBuffer.ProcessedPicoShapes[(int)PicoShape.TongueOut];
             if (rawTongue is >= 0.2f and < 0.8f) rawTongueMid++;
             if (procTongue is >= 0.2f and < 0.8f) procTongueMid++;
+
+            if (f.Shapes[(int)PicoShape.MouthLeft] >= 0.05f && f.Shapes[(int)PicoShape.MouthRight] >= 0.05f)
+            {
+                rawMouthLrCrosstalk++;
+            }
+
+            if (evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthLeft] >= 0.05f &&
+                evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthRight] >= 0.05f)
+            {
+                procMouthLrCrosstalk++;
+            }
 
             for (int i = 0; i < PicoShapeConstants.ShapeCount; i++)
             {
@@ -178,6 +235,11 @@ public static class ReplayAnalyzer
             symStats.Add(new SymmetryPairStats(name, (float)(rawSum / n), (float)(procSum / n)));
         }
 
+        (_, float rGxStd) = MeanAndStd(rawNeutralGazeX);
+        (_, float rGyStd) = MeanAndStd(rawNeutralGazeY);
+        (_, float pGxStd) = MeanAndStd(procNeutralGazeX);
+        (_, float pGyStd) = MeanAndStd(procNeutralGazeY);
+
         var eyeTongue = new EyeAndTongueSummary(
             RawNeutralOpenness: neutralCount > 0 ? (float)(rawNeutralOpenSum / neutralCount) : 1f,
             ProcessedNeutralOpenness: neutralCount > 0 ? (float)(procNeutralOpenSum / neutralCount) : 1f,
@@ -188,7 +250,13 @@ public static class ReplayAnalyzer
             RawMinGazeDown: rawMinGazeDown,
             ProcessedMinGazeDown: procMinGazeDown,
             RawTongueTransitionFrames: rawTongueMid,
-            ProcessedTongueTransitionFrames: procTongueMid);
+            ProcessedTongueTransitionFrames: procTongueMid,
+            RawNeutralGazeJitterStd: MathF.Sqrt((rGxStd * rGxStd) + (rGyStd * rGyStd)),
+            ProcessedNeutralGazeJitterStd: MathF.Sqrt((pGxStd * pGxStd) + (pGyStd * pGyStd)),
+            RawGazeMaxFrameJump: rawMaxJump,
+            ProcessedGazeMaxFrameJump: procMaxJump,
+            RawMouthLrCrosstalkFrames: rawMouthLrCrosstalk,
+            ProcessedMouthLrCrosstalkFrames: procMouthLrCrosstalk);
 
         PicoSpaceProConfig suggested = BuildSuggestedConfig(rawNeutral, rawAll, hasExplicitNeutral);
         return new ReplayReport(frames.Count, stageCounts, channelStats, symStats, eyeTongue, suggested);
@@ -209,6 +277,9 @@ public static class ReplayAnalyzer
         sb.AppendLine($"| Closed Blink Openness (Min) | {report.EyeAndTongue.RawMinBlinkOpenness:F3} | {report.EyeAndTongue.ProcessedMinBlinkOpenness:F3} |");
         sb.AppendLine($"| Peak Upward Gaze (+Y) | {report.EyeAndTongue.RawMaxGazeUp:F3} | {report.EyeAndTongue.ProcessedMaxGazeUp:F3} |");
         sb.AppendLine($"| Peak Downward Gaze (-Y) | {report.EyeAndTongue.RawMinGazeDown:F3} | {report.EyeAndTongue.ProcessedMinGazeDown:F3} |");
+        sb.AppendLine($"| Neutral Gaze Jitter Std-Dev | {report.EyeAndTongue.RawNeutralGazeJitterStd:F4} | {report.EyeAndTongue.ProcessedNeutralGazeJitterStd:F4} |");
+        sb.AppendLine($"| Gaze Max Per-Frame Jump | {report.EyeAndTongue.RawGazeMaxFrameJump:F4} | {report.EyeAndTongue.ProcessedGazeMaxFrameJump:F4} |");
+        sb.AppendLine($"| MouthLeft/MouthRight Crosstalk Frames (>=0.05 both) | {report.EyeAndTongue.RawMouthLrCrosstalkFrames} | {report.EyeAndTongue.ProcessedMouthLrCrosstalkFrames} |");
         sb.AppendLine($"| TongueOut Continuous Transition Frames [0.2, 0.8) | {report.EyeAndTongue.RawTongueTransitionFrames} | {report.EyeAndTongue.ProcessedTongueTransitionFrames} |");
         sb.AppendLine();
         sb.AppendLine("## Channel Summary (Active / Drifting Channels)");

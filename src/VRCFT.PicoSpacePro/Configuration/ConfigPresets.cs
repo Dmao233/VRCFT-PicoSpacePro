@@ -39,7 +39,12 @@ public static class ConfigPresets
                 OpennessGamma = 1.0f,
                 BlinkOpenThreshold = 0.0f,
                 BlinkClosedThreshold = 1.0f,
-                Vrcft5NeutralPupilMm = 3.5f
+                Vrcft5NeutralPupilMm = 3.5f,
+                Dynamics = new EyeGazeDynamicsConfig { Enabled = false },
+                Conjugate = new EyeConjugateConfig { Enabled = false },
+                EyelidGazeCoupling = new EyeEyelidGazeCouplingConfig { Enabled = false, DownwardDroopWeight = 0f, UpwardLiftWeight = 0f },
+                AdaptiveBaseline = new EyeAdaptiveBaselineConfig { Enabled = false },
+                WinkLatch = new EyeWinkLatchConfig { Enabled = false }
             },
             Filter = new FilterConfig
             {
@@ -57,7 +62,9 @@ public static class ConfigPresets
                 FrownJawAttenuation = 0f,
                 SmileRollSuppression = 0f,
                 SquintBlinkProtection = 0f,
-                BrowInnerDownSeparation = 0f
+                BrowInnerDownSeparation = 0f,
+                MouthLeftRightDifferential = false,
+                MouthLeftRightDifferentialStrength = 0f
             },
             Tongue = new TongueConfig
             {
@@ -101,7 +108,52 @@ public static class ConfigPresets
                 OpennessGamma = 1.00f,
                 BlinkOpenThreshold = 0.125f,
                 BlinkClosedThreshold = 0.85f,
-                Vrcft5NeutralPupilMm = 3.5f
+                Vrcft5NeutralPupilMm = 3.5f,
+                Dynamics = new EyeGazeDynamicsConfig
+                {
+                    Enabled = true,
+                    SaccadeSpeedThreshold = 0.80f,
+                    SaccadeStepThreshold = 0.015f,
+                    SaccadeFrequencyHz = 22.0f,
+                    FixationFrequencyHz = 6.5f,
+                    StateBlendTimeMs = 45.0f,
+                    GapResetMs = 150.0f
+                },
+                Conjugate = new EyeConjugateConfig
+                {
+                    Enabled = true,
+                    ConjugateWeightX = 0.55f,
+                    ConjugateWeightY = 0.80f,
+                    MaxVergenceDelta = 0.15f
+                },
+                EyelidGazeCoupling = new EyeEyelidGazeCouplingConfig
+                {
+                    Enabled = true,
+                    DownwardDroopWeight = 0.12f,
+                    UpwardLiftWeight = 0.05f,
+                    MaxDownwardDroop = 0.18f
+                },
+                AdaptiveBaseline = new EyeAdaptiveBaselineConfig
+                {
+                    Enabled = true,
+                    SettleSeconds = 1.5f,
+                    CenterRadius = 0.12f,
+                    MaxGazeSpeed = 0.15f,
+                    MaxBlinkForRest = 0.28f,
+                    MaxFaceActivity = 0.18f,
+                    TimeConstantSeconds = 25.0f,
+                    MaxGazeDriftCorrection = 0.06f,
+                    MaxBlinkFloorCorrection = 0.04f
+                },
+                WinkLatch = new EyeWinkLatchConfig
+                {
+                    Enabled = true,
+                    TriggerHigh = 0.65f,
+                    TriggerLow = 0.30f,
+                    CollapseLow = 0.35f,
+                    SymmetryBand = 0.10f,
+                    MaxHoldSeconds = 4.0f
+                }
             },
             Filter = new FilterConfig
             {
@@ -129,7 +181,9 @@ public static class ConfigPresets
                 FrownJawAttenuation = 0.45f,
                 SmileRollSuppression = 0.50f,
                 SquintBlinkProtection = 0.45f,
-                BrowInnerDownSeparation = 0.60f
+                BrowInnerDownSeparation = 0.60f,
+                MouthLeftRightDifferential = true,
+                MouthLeftRightDifferentialStrength = 1.0f
             },
             Tongue = new TongueConfig
             {

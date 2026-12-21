@@ -51,7 +51,7 @@ if (!string.IsNullOrWhiteSpace(configPath))
     string cfgJson = File.ReadAllText(configPath);
     evalConfig = JsonSerializer.Deserialize<PicoSpaceProConfig>(cfgJson, PicoSpaceProConfig.SerializerOptions)
         ?? ConfigPresets.CreatePreset(presetName);
-    evalConfig.ValidateAndSanitize();
+    evalConfig = ConfigPresets.ApplyPresetDefaultsIfMissing(evalConfig);
 }
 else
 {

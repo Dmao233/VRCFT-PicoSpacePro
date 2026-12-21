@@ -166,7 +166,8 @@ public sealed class PspSignalPipeline
         working[(int)PicoShape.TongueOut] = shapedTongue;
 
         // Stage 6: Eye gaze, openness, and host-version-aware pupil convention
-        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion);
+        float maxFaceActivity = ComputeMaxFaceActivity(working);
+        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion, maxFaceActivity);
         output.LeftEye = eyes.Left;
         output.RightEye = eyes.Right;
 
@@ -267,6 +268,43 @@ public sealed class PspSignalPipeline
             float browDown = 0.5f * (shapes[(int)PicoShape.BrowDownL] + shapes[(int)PicoShape.BrowDownR]);
             shapes[(int)PicoShape.BrowInnerUp] *= Math.Clamp(1f - (browDown * cfg.BrowInnerDownSeparation), 0f, 1f);
         }
+
+        // 5. Mouth Left/Right differential crosstalk guard: eliminates opposing-side bleed during lateral mouth shifts.
+        if (cfg.MouthLeftRightDifferential && cfg.MouthLeftRightDifferentialStrength > 0f)
+        {
+            float rawL = shapes[(int)PicoShape.MouthLeft];
+            float rawR = shapes[(int)PicoShape.MouthRight];
+            float strength = cfg.MouthLeftRightDifferentialStrength;
+            shapes[(int)PicoShape.MouthLeft] = Math.Clamp(rawL - (strength * rawR), 0f, 1f);
+            shapes[(int)PicoShape.MouthRight] = Math.Clamp(rawR - (strength * rawL), 0f, 1f);
+        }
+    }
+
+    private static float ComputeMaxFaceActivity(ReadOnlySpan<float> shapes)
+    {
+        float max = 0f;
+        ReadOnlySpan<PicoShape> monitored =
+        [
+            PicoShape.EyeWideL, PicoShape.EyeWideR,
+            PicoShape.EyeSquintL, PicoShape.EyeSquintR,
+            PicoShape.BrowInnerUp, PicoShape.BrowOuterUpL, PicoShape.BrowOuterUpR,
+            PicoShape.BrowDownL, PicoShape.BrowDownR,
+            PicoShape.JawOpen,
+            PicoShape.MouthSmileL, PicoShape.MouthSmileR,
+            PicoShape.MouthFrownL, PicoShape.MouthFrownR,
+            PicoShape.MouthPucker
+        ];
+
+        for (int i = 0; i < monitored.Length; i++)
+        {
+            float v = shapes[(int)monitored[i]];
+            if (v > max)
+            {
+                max = v;
+            }
+        }
+
+        return max;
     }
 
     private float ComputeDeltaSeconds(long sourceTimestamp)
