@@ -3,7 +3,7 @@
 [简体中文](README_zh.md) | **English**
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.1.1](https://img.shields.io/badge/Release-v1.1.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.2.0](https://img.shields.io/badge/Release-v1.2.0-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracking module for **[VRCFaceTracking](https://docs.vrcft.io/)**, with native multi-target builds for **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**, built-in PICO Space Pro headset card artwork, and a **zero-dependency Windows One-Click Installer & Rollback bundle**.
 
@@ -21,7 +21,7 @@ Dedicated **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) eye and face tracki
    - Detects running `VRCFaceTracking` processes (recording the executable folder before stopping them cleanly so DLLs are unlocked);
    - Auto-detects **VRCFT 6.0 / 5.4.5+ (`net10.0`)** vs **VRCFT 5.2.x (`net7.0`)** by scanning the running process folder, custom drive-root installs (e.g. `C:\VRCFaceTracking`, `D:\VRCFaceTracking`), Steam libraries, AppData/Program Files, shortcuts, SteamVR `appconfig.json`, and `%APPDATA%\VRCFaceTracking\Logs\` (also detects Microsoft Store MSIX data folders; never silently defaults to `net10.0` when ambiguous or undetected);
    - Safely scans `%APPDATA%\VRCFaceTracking\CustomLibs` for conflicting legacy PICO modules (`Pico4SAFT` / `UnifiedPicoModule`) and **moves them into `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<timestamp>\`** (never deletes, never touches VirtualDesktop);
-   - Installs `v1.1.1` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
+   - Installs `v1.2.0` (with the built-in PICO Space Pro headset icon) and seeds `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json` (preserving any existing user config by default);
    - Backs up and verifies `%APPDATA%\PICO Connect\settings.json` and `%APPDATA%\PICO Connect TMP\settings.json`, ensuring `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2`.
 4. Connect PICO Space Pro via PICO Connect -> **Launch SteamVR** -> Open **VRCFaceTracking** and verify the **PICO Space Pro** card shows Eye & Face active.
 
@@ -56,6 +56,12 @@ Real-device captures from **PICO Space Pro** over **PICO Connect 20.6.7 TMP** (`
 | **Muted vertical eye gaze** (`EyeLookUp` peaks at `0.345` above a `0.104` floor — only `0.24` net range) | Looking up barely moves avatar eyes | Cancels opposing-pair common-mode floor differentially (with optional `GazeRestOffsetX/Y`, `GazeDeadzone=0.003`) and applies independent horizontal / upward / downward gains (`+0.302 -> +0.750` upward peak) |
 | **Left/Right asymmetry & muted channels** (e.g., `EyeWideL=0.798` vs `R=0.567`, `MouthSmileL=0.526` vs `R=0.659`, `MouthFunnel=0.243`) | Crooked smiles, uneven eyebrows, weak cheeks/funnel | Per-channel gamma/gain curves + soft L/R symmetry blending with asymmetry protection for intentional winks/smirks |
 | **Near-binary `TongueOut` step** (`0.004 -> 0.958 -> 1.0`, only 11/316 frames in `[0.2, 0.8)`) | Tongue snaps abruptly in/out and flickers on brief dropouts | Asymmetric rise/fall envelope + short dropout hold window (**`11 -> 29`** smooth transition frames) |
+
+### What's New in `v1.2.0` (Zero-Python Windows WPF GUI Calibration Collector)
+
+- **Zero-Python Native Windows GUI Collector (`calibration\Sample_For_Calibration.bat` -> `Sample_For_Calibration.ps1`)**: Built directly on Windows PowerShell 5.1+ and WPF with zero external dependencies.
+- **Live Preflight & Visual Preview**: Auto-detects running `VRCFaceTracking` processes (with a one-click **Stop VRCFT** button to free UDP `29765`), replies `POLO` to `MARCO\0` heartbeats, and renders 8 real-time blendshape bars (`EyeBlink L/R`, `EyeLook Up/Down`, `EyeLook Left/Right`, `JawOpen`, `MouthSmile`, `MouthPucker`, `CheekPuff`, `TongueOut`) in a VR-readable dark dashboard.
+- **10-Stage Guided Capture + One-Click ZIP**: Guides users through the canonical 10 expression stages with redo/cancel controls, writes `PspReplayCalibrator`-compatible `.jsonl` / `.summary.json` / `.report.md`, and automatically packs **`psp_calibration_<timestamp>.zip`** with Open Folder and Copy Email buttons.
 
 ### What's New in `v1.1.1` (VRCFT 5.2.x / `net7.0` Packaging & Installer Reliability)
 
@@ -128,16 +134,16 @@ Every face and headset fit has slightly different rest offsets. You can generate
 > **Note:** The initial `PspDefault` preset was fitted on a single user's headset capture and may vary across different face shapes and headset fits. We welcome **PICO Space Pro** users to optionally contribute anonymized numeric captures to help generalize `PspDefault` and refine the signal-processing pipeline.
 
 ### Privacy Commitment
-- `tools/psp_face_probe.py` records **ONLY numeric 52+20 blendshape weights and sanitized timing/header metadata** (`loopback` / `peer` tags only — **NO IP addresses, NO images/video, NO audio, NO username or machine info**).
+- Both the **zero-Python GUI Calibration Collector** (`calibration\Sample_For_Calibration.bat`) and optional CLI fallback (`tools/psp_face_probe.py`) record **ONLY numeric 52+20 blendshape weights and sanitized timing/header metadata** (`loopback` / `peer` tags only — **NO IP addresses, NO images/video, NO audio, NO username or machine info**).
 - Submitted captures are used **solely for calibrating and improving this open-source module's default presets and signal-processing pipeline**, never redistributed or used for any other purpose.
 
-### How to Contribute (3 Steps)
-1. Temporarily close **VRCFaceTracking**, connect your PICO Space Pro, and ensure **SteamVR** is running.
-2. Double-click **`calibration\Sample_For_Calibration.bat`** inside the One-Click bundle (or run `python tools/psp_face_probe.py sample` from the repo) and follow the ~1-minute 10-stage expression prompts.
-3. Send the generated **`sample_*.report.md`** + **`sample_*.summary.json`** (and optionally zipped `sample_*.jsonl`) to the maintainer:
+### How to Contribute (3 Steps — Zero Python Required!)
+1. Connect your PICO Space Pro and ensure **SteamVR** is running.
+2. Double-click **`calibration\Sample_For_Calibration.bat`** inside the One-Click bundle (no Python needed! Click **Stop VRCFT** in the top-right header if VRCFaceTracking is running, verify the 8 live preview bars move, then click **Start Capture** for the ~1-minute 10-stage guided recording).
+3. When finished, the GUI automatically packs **`captures\psp_calibration_<timestamp>.zip`** (containing `.report.md`, `.summary.json`, and `.jsonl`) and provides one-click **Open Folder** and **Copy Email** buttons:
    - **Submission Email**: `gucenfang@icloud.com`
    - **Suggested Subject**: `[PSP Calibration] <PICO Connect version> / <Optional note>`
-   - Or attach them via a [GitHub Issue](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) if you prefer.
+   - Or attach the ZIP via a [GitHub Issue](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) if you prefer. (Advanced CLI fallback: `python tools/psp_face_probe.py sample`.)
 
 ---
 

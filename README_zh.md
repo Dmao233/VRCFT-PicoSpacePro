@@ -3,7 +3,7 @@
 **简体中文** | [English](README.md)
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
-[![Version: v1.1.1](https://img.shields.io/badge/Release-v1.1.1-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
+[![Version: v1.2.0](https://img.shields.io/badge/Release-v1.2.0-38BDF8.svg)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)
 
 专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，原生双目标编译支持 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**，开箱内置 PICO Space Pro 头显模块卡片图标，并提供**零依赖 Windows 一键安装与安全回滚包**。
 
@@ -21,7 +21,7 @@
    - 检测并提示安全关闭正在运行的 `VRCFaceTracking` 进程（关闭前先记录进程路径以精准识别版本），避免 DLL 占用；
    - 自动扫描运行中进程目录、各盘符根目录自定义安装（如 `C:\VRCFaceTracking`、`D:\VRCFaceTracking`）、Steam 库、AppData / Program Files、快捷方式、SteamVR `appconfig.json` 与 `%APPDATA%\VRCFaceTracking\Logs\` 日志版本，精准识别 **VRCFT 6.0 / 5.4.5+ (`net10.0`)** 或 **VRCFT 5.2.x (`net7.0`)**（同时支持检测 Microsoft Store MSIX 数据目录；未检测到或多版本冲突时绝不盲选 `net10.0`）；
    - 安全扫描 `%APPDATA%\VRCFaceTracking\CustomLibs` 下冲突的旧版 PICO 模块（`Pico4SAFT` / `UnifiedPicoModule`），**移入 `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_<时间>\` 备份（绝不删除，且绝不触碰 VirtualDesktop）**；
-   - 安装 `v1.1.1` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
+   - 安装 `v1.2.0` 模块（已内置 PICO Space Pro 头显图标），并初始化 `%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json`（若已有个人配置默认保留不覆盖）；
    - 自动检查并备份 PICO Connect / PICO Connect TMP 的 `settings.json`，确保 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`。
 4. 连接 PICO Space Pro -> **启动 SteamVR** -> 打开 **VRCFaceTracking**，确认主页 **PICO Space Pro** 卡片的 Eye & Face 亮绿灯即可使用。
 
@@ -56,6 +56,12 @@
 | **垂直视线严重偏弱**（`EyeLookUp` 峰值仅 `0.345`，扣除 `0.104` 底噪后净幅仅 `0.24`） | 抬头看上方时眼球几乎不动 | 拮抗通道直接差分抵消共模底噪（支持差分 `GazeRestOffsetX/Y` 与极轻 `GazeDeadzone=0.003`），再施加水平/向上/向下独立增益（向上峰值 `+0.302 -> +0.750`） |
 | **左右峰值不对称与弱通道**（如 `EyeWideL=0.798` vs `R=0.567`、`MouthSmileL=0.526` vs `R=0.659`、`MouthFunnel=0.243`） | 微笑歪嘴、挑眉高低不齐、嘟嘴/鼓腮无力 | 分通道非线性 Gamma/Gain 曲线 + 软左右对称混合（内置 `MaxDeltaForBlend` 保护，不抹平单眼眨眼/刻意歪嘴） |
 | **`TongueOut` 近二值阶跃**（`0.004 -> 0.958 -> 1.0`，316 帧中仅 11 帧落在 `[0.2, 0.8)`） | 吐舌瞬间弹入弹出，短丢帧时频繁闪烁 | 非对称上升/下降平滑包络 + 短丢帧 Hold 保持窗口（平滑过渡帧 **`11 -> 29`**） |
+
+### `v1.2.0` 新特性：零 Python 依赖 Windows WPF 图形化校准采样器
+
+- **开箱即用的原生 Windows 图形化采样器（`calibration\Sample_For_Calibration.bat` -> `Sample_For_Calibration.ps1`）**：基于系统内置 Windows PowerShell 5.1+ 与 WPF 构建，无需安装 Python 或任何第三方依赖。
+- **实时端口体检与可视化进度条**：自动检测正在运行的 `VRCFaceTracking` 进程并在顶部提供一键 **「关闭 VRCFT / Stop VRCFT」** 按钮自动释放 UDP `29765`；内置 `MARCO\0` -> `POLO` 心跳应答与 8 通道实时进度条（左右闭眼、视线上下/左右、张嘴、微笑、撅嘴、鼓腮、吐舌），深色大字排版在 VR 桌面视图下同样清晰可读。
+- **10 步引导录制 + 一键自动打包 ZIP**：支持单步重录与取消，自动输出与 `PspReplayCalibrator` 100% 兼容的 `.jsonl` / `.summary.json` / `.report.md` 并打包为 **`psp_calibration_<时间>.zip`**，附带一键打开文件夹并选中 ZIP 与复制投稿邮箱按钮。
 
 ### `v1.1.1` 修复：VRCFT 5.2.x（`net7.0`）打包隔离与安装器宿主探测加固
 
@@ -128,16 +134,16 @@ VRCFaceTracking 运行期间站在 VRChat 镜子前直接修改并保存文件�
 > **说明**：当前初始默认预设 `PspDefault` 基于单人实采样本拟合而成。由于每个人的脸型、五官比例与头显佩戴角度不同，我们诚邀更多 **PICO Space Pro** 玩家自愿提交匿名数值采样数据，帮助我们统计多人群体分布并持续优化默认预设与信号管线。
 
 ### 隐私承诺
-- 采样脚本 `tools/psp_face_probe.py` **仅记录 52+20 维纯数值表情权重与脱敏时间/协议头标签**（仅保留 `loopback` / `peer` 标记），**绝不包含任何 IP 地址、照片、视频、音频、用户名或本机设备信息**。
+- **零 Python 图形化采样器**（`calibration\Sample_For_Calibration.bat`）与可选命令行脚本（`tools/psp_face_probe.py`）**仅记录 52+20 维纯数值表情权重与脱敏时间/协议头标签**（仅保留 `loopback` / `peer` 标记），**绝不包含任何 IP 地址、照片、视频、音频、用户名或本机设备信息**。
 - 提交的采样数据**仅用于校准与改进本开源模块的默认预设与信号处理算法**，绝不二次分发或用于任何其他用途。
 
-### 3 步提交方式
-1. 暂时关闭 **VRCFaceTracking**，连接 PICO Space Pro 并确保 **SteamVR** 正在运行。
-2. 双击一键包中的 **`calibration\Sample_For_Calibration.bat`**（或在源码目录运行 `python tools/psp_face_probe.py sample`），按提示完成约 1 分钟的 10 步标准表情采样。
-3. 将生成的 **`sample_*.report.md`** + **`sample_*.summary.json`**（如方便可附带压缩后的 `sample_*.jsonl`）发送至维护者邮箱：
+### 3 步提交方式（零 Python 依赖，双击即用）
+1. 连接 PICO Space Pro 并确保 **SteamVR** 正在运行。
+2. 双击一键包中的 **`calibration\Sample_For_Calibration.bat`** 打开图形化采样器（若 VRCFaceTracking 正在运行，直接点击右上角 **「关闭 VRCFT」** 即可释放端口；确认上方 8 条实时进度条正常跳动后，点击 **「开始 1 分钟采样」** 按界面提示完成 10 步标准表情录制）。
+3. 录制完成后，工具会自动将 `.report.md`、`.summary.json` 与 `.jsonl` 打包为 **`captures\psp_calibration_<时间>.zip`**，点击界面上的 **「打开文件夹（已选中 ZIP）」** 与 **「复制投稿邮箱」** 即可发送：
    - **投稿邮箱**：`gucenfang@icloud.com`
    - **建议邮件标题**：`[PSP Calibration] <PICO Connect 版本> / <可选备注>`
-   - 或直接通过本仓库的 [GitHub Issues](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) 附件提交。
+   - 或直接通过本仓库的 [GitHub Issues](https://github.com/Dmao233/VRCFT-PicoSpacePro/issues) 附件提交。（进阶用户仍可使用命令行回退方案：`python tools/psp_face_probe.py sample`。）
 
 ---
 

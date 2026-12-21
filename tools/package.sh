@@ -143,6 +143,7 @@ package_oneclick() {
   cp "${EXAMPLE_CONFIG}" "${stage_dir}/PicoSpaceProConfig.example.json"
   cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
   cp "${INSTALLER_DIR}/Sample_For_Calibration.bat" "${stage_dir}/calibration/"
+  cp "${REPO_ROOT}/tools/calibration/Sample_For_Calibration.ps1" "${stage_dir}/calibration/"
   cp "${REPO_ROOT}/tools/psp_face_probe.py" "${stage_dir}/calibration/"
 
   for tfm in net10.0 net7.0; do
@@ -161,7 +162,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.1.1 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.2.0 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -176,7 +177,7 @@ package_oneclick() {
 4. 若 VRCFT 5.2.x 提示 "No Modules Loaded" 或日志出现 "System.Runtime, Version=10.0.0.0"，说明误装了 net10.0 版本，请重新运行 Install_OneClick.bat 并选择 [2] VRCFT 5.2.x (net7.0)。
 5. 如需卸载并恢复旧 PICO 模块，双击 Uninstall_Rollback.bat 即可。
 6. 实时调参配置文件：%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json（保存即热重载）。
-7. 可选社区校准数据贡献：运行 calibration\Sample_For_Calibration.bat 并将生成的 summary.json + report.md（仅含数值权重，无图像/音频/IP）发送至 gucenfang@icloud.com。
+7. 可选社区校准数据贡献（零 Python 图形化采样器）：双击 calibration\Sample_For_Calibration.bat 打开可视化界面，按 10 步引导录制约 1 分钟表情，完成后自动打包为 captures\psp_calibration_<时间>.zip（仅含纯数值权重，无图像/音频/IP），可直接发送至 gucenfang@icloud.com。
 
 [English]
 1. Extract this entire ZIP to a regular folder first (do not run directly inside a ZIP viewer).
@@ -189,7 +190,7 @@ package_oneclick() {
 4. If VRCFT 5.2.x shows "No Modules Loaded" or logs "System.Runtime, Version=10.0.0.0", the net10.0 bundle was installed by mistake — re-run Install_OneClick.bat and pick [2] VRCFT 5.2.x (net7.0).
 5. To uninstall and optionally restore your previous PICO module, double-click Uninstall_Rollback.bat.
 6. Live hot-reload config: %APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json (no restart required).
-7. Optional calibration contribution: run calibration\Sample_For_Calibration.bat and email the generated summary.json + report.md (numeric weights only, no images/audio/IP) to gucenfang@icloud.com.
+7. Optional calibration contribution (Zero-Python GUI Collector): double-click calibration\Sample_For_Calibration.bat for the visual live-preview + 10-stage guided recorder; it auto-packs captures\psp_calibration_<timestamp>.zip (numeric weights only, no images/audio/IP) ready to email to gucenfang@icloud.com.
 
 License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.
 EOF
