@@ -9,21 +9,22 @@ import {
   RefreshCw,
   ScanSearch,
   ScrollText,
+  TriangleAlert,
   Undo2,
   Wrench,
 } from "lucide-react";
 import { Avatar, helloLabel } from "./Avatar";
 import { rpc, type T } from "./bridge";
-import { Dot, Fold, FoldButton, Pill, Segmented, SlidingNumber, type Status } from "./components";
+import { Dot, Fold, FoldButton, HeadsetPicker, Pill, Segmented, SlidingNumber, type Status } from "./components";
 import { configStatus, connectStatus, connectValue, dataRoot, DataLocation } from "./health";
 import type { PanelProps } from "./main";
 import { releases } from "./releaseNotes";
 
-function Portrait({ t, version, state }: { t: T; version: string; state: Status }) {
+function Portrait({ t, name, version, state }: { t: T; name: string; version: string; state: Status }) {
   return (
     <div className="portrait">
       <Avatar name="hello" label={helloLabel(t)} />
-      <div className="nameplate" title={`PICO Space Pro Studio ${version}`}>
+      <div className="nameplate" title={`${name} Studio ${version}`}>
         <Dot state={state} />
         <b>v{version}</b>
       </div>
@@ -67,16 +68,20 @@ function Fact({
 export function Modules({ t, act, busy, studio, refresh, update, setup, openNews, openGuide }: PanelProps) {
   const [details, showDetails] = useState(false);
   const { h, host, tfm, choice, choose, release, progress, running, downloading, module, bundled } = setup;
-  const { mismatch, available, blocked, online, upgrade, settled, install, check } = setup;
+  const { mismatch, available, blocked, online, upgrade, settled, install, check, headset, other } = setup;
   const connect = connectStatus(t, h?.connect ?? []);
   const shown = h?.connect.find((c) => !c.ready) ?? h?.connect[0];
 
+  const conflict = !!h?.conflict;
+  const settling = settled && !conflict;
   const title = !h
     ? t("Reading this PC", "正在读取本机状态")
     : h.invalidModule
       ? t("The module needs a reinstall", "模块需要重新安装")
+      : conflict
+        ? t("Two modules installed", "装了两个 PICO 模块")
       : !module
-        ? t("Install the tracking module", "安装追踪模块")
+        ? t(`Set up ${headset.name}`, `安装 ${headset.name} 模块`)
         : mismatch
           ? t("The module needs another build", "模块版本需要更换")
           : online || upgrade
@@ -90,9 +95,9 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
       ? h.host.ambiguous
         ? t("Several runtimes were found. Choose the VRCFT version you use.", "检测到多个运行时，请选择你使用的 VRCFT 版本。")
         : t("Choose the VRCFT version you use to continue.", "请选择你使用的 VRCFT 版本，再继续安装。")
-      : running && (online || upgrade)
+      : running && (online || upgrade || conflict)
         ? t("Stop VRCFT first. Your current module is backed up before any change.", "请先关闭 VRCFT。更改前会自动备份当前模块。")
-        : settled && !online && !upgrade
+        : settling && !online && !upgrade
           ? connect.ready
             ? t(
                 "Put on the headset, relax and look ahead for a moment, then say hi to your avatar in a mirror.",
@@ -108,9 +113,29 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
     <div className="modules">
       <section className="hero">
         <div className="heroCopy">
-          <span className="eyebrow">{t("Eye and face tracking for VRChat", "VRChat 眼动与面部追踪")}</span>
+          <HeadsetPicker
+            label={t("Headset", "头显")}
+            all={setup.all}
+            current={studio && headset.id}
+            disabled={busy || !studio}
+            onSelect={setup.select}
+          />
           <h1>{title}</h1>
-          <p>{lead}</p>
+          {!(conflict && host) && <p>{lead}</p>}
+          {h?.otherModule && (
+            <p className="caution" role="status">
+              <TriangleAlert />
+              {conflict
+                ? t(
+                    `Both listen on UDP 29765, so tracking data gets lost. Keep one. The ${other.name} module goes to a backup.`,
+                    `两个模块都监听 UDP 29765，会互相抢走追踪数据。请只留一个，${other.name} 模块会移到备份。`,
+                  )
+                : t(
+                    `The ${other.name} module is installed now. It shares UDP 29765, so installing this one moves it to a backup.`,
+                    `当前装的是 ${other.name} 模块。两者共用 UDP 29765，安装时会先把它移到备份。`,
+                  )}
+            </p>
+          )}
           {h && !host && (
             <Segmented
               className="runtime"
@@ -130,6 +155,11 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
               <button className="primary large" disabled={blocked} onClick={() => install("bundle")}>
                 <PackageCheck />
                 {(module && !mismatch ? t("Upgrade to ", "升级到 ") : t("Install ", "安装 ")) + "v" + bundled}
+              </button>
+            ) : conflict && module ? (
+              <button className="primary large" disabled={busy || running} onClick={setup.keepOnly}>
+                <PackageCheck />
+                {t(`Keep only ${headset.name}`, `只保留 ${headset.name}`)}
               </button>
             ) : (
               <button className="primary large" disabled={busy || !studio} onClick={check}>
@@ -157,13 +187,15 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
               {h?.canRollback && (
                 <button className="quiet" disabled={busy || running} onClick={setup.rollback}>
                   <Undo2 />
-                  {t("Roll back", "回滚")}
+                  {h.rollbackHeadset && h.rollbackHeadset !== headset.id
+                    ? t(`Back to ${other.name}`, `恢复 ${other.name}`)
+                    : t("Roll back", "回滚")}
                 </button>
               )}
             </span>
           </div>
         </div>
-        <Portrait t={t} version={studio?.version ?? releases[0].version} state={settled && connect.ready ? "ok" : h ? "warn" : "off"} />
+        <Portrait t={t} name={headset.name} version={studio?.version ?? releases[0].version} state={settling && connect.ready ? "ok" : h ? "warn" : "off"} />
       </section>
 
       <section className="facts">
@@ -182,7 +214,7 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
         />
         <Fact
           label={t("Tracking module", "追踪模块")}
-          state={settled ? "ok" : h ? "warn" : "off"}
+          state={settling ? "ok" : h ? "warn" : "off"}
           value={
             module ? (
               <SlidingNumber value={module.version} />
@@ -198,6 +230,8 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
           note={
             mismatch
               ? t("Runtime mismatch, reinstall it", "运行时不匹配，请重新安装")
+              : conflict
+                ? t(`${other.name} is installed too`, `同时装了 ${other.name} 模块`)
               : settled
                 ? t("Matches the host runtime", "与主程序运行时一致")
                 : bundled

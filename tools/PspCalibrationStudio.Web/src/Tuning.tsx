@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Check, Crosshair, FolderOpen, Lock, RotateCcw, Undo2 } from "lucide-react";
-import { rpc, type Fit, type T } from "./bridge";
+import { headsets, rpc, type Fit, type T } from "./bridge";
 import type { PanelProps } from "./main";
 import { Disclosure, Dot, Segmented, type Status } from "./components";
 import { newer } from "./setup";
@@ -58,6 +58,7 @@ function readiness(t: T, fit: Fit | undefined, autoEye: boolean, autoFace: boole
 }
 
 export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
+  const binocular = headsets(studio).current.id === "Pico4Pro";
   const [config, set] = useState<Config>();
   const [writing, mark] = useState(0);
   const [failed, fail] = useState(false);
@@ -280,7 +281,7 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
             <Undo2 />
             {t("Restore", "恢复备份")}
           </button>
-          <button className="quiet" disabled={busy} onClick={() => replace("PspDefault")}>
+          <button className="quiet" disabled={busy} onClick={() => replace("Auto")}>
             <RotateCcw />
             {t("Reset", "重置")}
           </button>
@@ -379,7 +380,9 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
             {toggle(
               "Eye.Conjugate.Enabled",
               t("Conjugate gaze", "双眼联动"),
-              t("Keeps both eyes aligned and reduces crossing", "让两眼朝向一致，减少斗鸡眼"),
+              binocular
+                ? t("Lightly aligns the eyes. Each keeps its own gaze", "轻微对齐双眼，保留各自的视线")
+                : t("Keeps both eyes aligned and reduces crossing", "让两眼朝向一致，减少斗鸡眼"),
               false,
               sliders([
                 ["Eye.Conjugate.ConjugateWeightX", t("Horizontal", "水平权重"), 0, 1, 0.01],
@@ -401,6 +404,12 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
                   "Eye.AdaptiveBaseline.Enabled",
                   t("Adaptive baseline", "自适应基线"),
                   t("Corrects slow drift while you rest", "静息时修正缓慢漂移"),
+                )}
+              {binocular &&
+                toggle(
+                  "Eye.Conjugate.FollowOpenEye",
+                  t("Follow the open eye", "闭眼时跟随另一只眼"),
+                  t("A closing eye takes its gaze from the other one", "眨单眼时，闭上的眼睛沿用睁开那只的视线"),
                 )}
               {sliders([
                 ["Eye.GazeGainX", t("Horizontal gain", "水平增益"), 0.1, 4, 0.01],
@@ -425,7 +434,9 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
               {toggle(
                 "Eye.WinkLatch.Enabled",
                 t("Wink latch", "单眼闭合锁存"),
-                t("The open eye stays open while you wink", "单眼眨眼时，另一只眼保持睁开"),
+                binocular
+                  ? t("Bridges a brief dropout while you wink", "眨单眼时补上短暂的信号丢失")
+                  : t("The open eye stays open while you wink", "单眼眨眼时，另一只眼保持睁开"),
               )}
             </section>
             <section className="group tongue">

@@ -1,20 +1,20 @@
+using VRCFT.PicoSpacePro.Configuration;
+
 namespace VRCFT.PicoSpacePro.Sdk;
 
 /// <summary>
-/// Loads the PICO Space Pro headset icon stream for VRCFaceTracking ModuleInformation.StaticImages.
-/// Prefers an optional on-disk override (&lt;moduleDir&gt;/Assets/space-pro-hmd.png) and falls back
-/// to the embedded PNG resource (PicoSpaceProModule.Assets.space-pro-hmd.png).
+/// Loads the headset icon stream for VRCFaceTracking ModuleInformation.StaticImages.
+/// Prefers an optional on-disk override (&lt;moduleDir&gt;/Assets/&lt;icon&gt;.png) and falls back
+/// to the PNG embedded in this module.
 /// Returned MemoryStreams are seekable, positioned at 0, and owned by the VRCFT host UI.
 /// </summary>
 public static class ModuleIconLoader
 {
-    public const string EmbeddedIconResourceName = "PicoSpaceProModule.Assets.space-pro-hmd.png";
-
-    public static Stream? LoadIconStream(string? moduleDirectory = null)
+    public static Stream? LoadIconStream(HeadsetProfile headset, string? moduleDirectory = null)
     {
         if (!string.IsNullOrWhiteSpace(moduleDirectory))
         {
-            string diskOverride = Path.Combine(moduleDirectory, "Assets", "space-pro-hmd.png");
+            string diskOverride = Path.Combine(moduleDirectory, "Assets", headset.IconFileName);
             if (File.Exists(diskOverride))
             {
                 try
@@ -33,7 +33,7 @@ public static class ModuleIconLoader
             }
         }
 
-        using Stream? embedded = typeof(ModuleIconLoader).Assembly.GetManifestResourceStream(EmbeddedIconResourceName);
+        using Stream? embedded = typeof(ModuleIconLoader).Assembly.GetManifestResourceStream(headset.IconResourceName);
         if (embedded == null)
         {
             return null;
@@ -45,9 +45,9 @@ public static class ModuleIconLoader
         return buffer;
     }
 
-    public static List<Stream> LoadStaticImages(string? moduleDirectory = null)
+    public static List<Stream> LoadStaticImages(HeadsetProfile headset, string? moduleDirectory = null)
     {
-        Stream? icon = LoadIconStream(moduleDirectory);
+        Stream? icon = LoadIconStream(headset, moduleDirectory);
         return icon != null ? [icon] : [];
     }
 }

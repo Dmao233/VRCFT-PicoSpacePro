@@ -137,7 +137,7 @@ public sealed class ConfigAndTransportTests
     [Fact]
     public void ModuleIconLoader_LoadsEmbeddedPngHeader_AndSupportsDiskOverride()
     {
-        List<Stream> images = ModuleIconLoader.LoadStaticImages();
+        List<Stream> images = ModuleIconLoader.LoadStaticImages(HeadsetProfile.PicoSpacePro);
         Assert.Single(images);
 
         using Stream iconStream = images[0];
@@ -159,7 +159,7 @@ public sealed class ConfigAndTransportTests
             byte[] customPng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x42, 0x43];
             File.WriteAllBytes(Path.Combine(assetsDir, "space-pro-hmd.png"), customPng);
 
-            using Stream? overrideStream = ModuleIconLoader.LoadIconStream(tempDir);
+            using Stream? overrideStream = ModuleIconLoader.LoadIconStream(HeadsetProfile.PicoSpacePro, tempDir);
             Assert.NotNull(overrideStream);
             Assert.Equal(customPng.Length, overrideStream!.Length);
             Assert.Equal(0, overrideStream.Position);

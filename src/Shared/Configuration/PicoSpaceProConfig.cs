@@ -7,6 +7,7 @@ namespace VRCFT.PicoSpacePro.Configuration;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum CalibrationMode { Auto, Personal, Raw, Legacy }
 
+/// <summary>The live config schema of both modules. Defaults that depend on the headset come from its profile.</summary>
 public sealed class PicoSpaceProConfig
 {
     public const int CurrentSchema = 2;
@@ -352,6 +353,12 @@ public sealed class EyeConjugateConfig
     public float ConjugateWeightX { get; set; } = 0.55f;
     public float ConjugateWeightY { get; set; } = 0.80f;
     public float MaxVergenceDelta { get; set; } = 0.15f;
+
+    /// <summary>
+    /// For headsets with one camera per eye. A closing eye loses its pupil and reports a wild gaze, so it is
+    /// handed over to the eye that is still open instead of pulling that eye along.
+    /// </summary>
+    public bool FollowOpenEye { get; set; }
 }
 
 public sealed class EyeEyelidGazeCouplingConfig

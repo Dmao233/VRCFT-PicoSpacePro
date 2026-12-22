@@ -4,13 +4,12 @@ using Microsoft.Extensions.Logging;
 namespace VRCFT.PicoSpacePro.Configuration;
 
 /// <summary>
-/// Manages PicoSpaceProConfig.json loading, schema sanitization, and debounced live hot-reload.
+/// Manages live config loading, schema sanitization, and debounced live hot-reload.
 /// Invalid JSON edits log a warning and keep the last known good configuration.
 /// </summary>
 public sealed class LiveConfigManager : IDisposable
 {
-    public const string DefaultConfigFileName = "PicoSpaceProConfig.json";
-
+    private readonly HeadsetProfile _headset;
     private readonly string _configPath;
     private readonly int _debounceMs;
     private readonly ILogger? _logger;
@@ -21,12 +20,14 @@ public sealed class LiveConfigManager : IDisposable
     private PicoSpaceProConfig _current;
     private int _disposed;
 
-    public LiveConfigManager(string? configPath = null, int debounceMs = 200, ILogger? logger = null)
+    public LiveConfigManager(string? configPath = null, int debounceMs = 200, ILogger? logger = null,
+        HeadsetProfile? headset = null)
     {
-        _configPath = string.IsNullOrWhiteSpace(configPath) ? ResolveDefaultConfigPath() : configPath;
+        _headset = headset ?? HeadsetProfile.PicoSpacePro;
+        _configPath = string.IsNullOrWhiteSpace(configPath) ? ResolveDefaultConfigPath(_headset) : configPath;
         _debounceMs = Math.Max(25, debounceMs);
         _logger = logger;
-        _current = ConfigPresets.CreatePspDefault();
+        _current = _headset.CreateDefault();
     }
 
     public string ConfigPath => _configPath;
@@ -34,13 +35,13 @@ public sealed class LiveConfigManager : IDisposable
 
     public event Action<PicoSpaceProConfig>? ConfigReloaded;
 
-    public static string ResolveDefaultConfigPath(string? moduleDirectory = null)
+    public static string ResolveDefaultConfigPath(HeadsetProfile headset, string? moduleDirectory = null)
     {
         string baseDir = !string.IsNullOrWhiteSpace(moduleDirectory)
             ? moduleDirectory
             : AppContext.BaseDirectory;
 
-        string alongside = Path.Combine(baseDir, DefaultConfigFileName);
+        string alongside = Path.Combine(baseDir, headset.ConfigFileName);
         if (File.Exists(alongside))
         {
             return alongside;
@@ -49,7 +50,7 @@ public sealed class LiveConfigManager : IDisposable
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (!string.IsNullOrWhiteSpace(appData))
         {
-            return Path.Combine(appData, "VRCFaceTracking", DefaultConfigFileName);
+            return Path.Combine(appData, "VRCFaceTracking", headset.ConfigFileName);
         }
 
         return alongside;
@@ -71,8 +72,8 @@ public sealed class LiveConfigManager : IDisposable
 
                     using var stream = new FileStream(_configPath, FileMode.CreateNew, FileAccess.Write);
                     using var writer = new StreamWriter(stream);
-                    writer.WriteLine(ConfigPresets.MinimalAutoJson);
-                    _logger?.LogInformation("Created default PICO Space Pro config at {Path}", _configPath);
+                    writer.WriteLine(_headset.MinimalAutoJson);
+                    _logger?.LogInformation("Created default {Headset} config at {Path}", _headset.DisplayName, _configPath);
                 }
                 catch (Exception ex)
                 {
@@ -130,14 +131,14 @@ public sealed class LiveConfigManager : IDisposable
 
             try
             {
-                var parsed = ConfigPresets.Load(json, out var warnings);
+                var parsed = ConfigPresets.Load(json, out var warnings, _headset);
                 foreach (string w in warnings)
                 {
                     _logger?.LogWarning("Config validation: {Warning}", w);
                 }
 
                 Volatile.Write(ref _current, parsed);
-                _logger?.LogInformation("Loaded PICO Space Pro config ({Preset}) from {Path}", parsed.Preset, _configPath);
+                _logger?.LogInformation("Loaded {Headset} config ({Preset}) from {Path}", _headset.DisplayName, parsed.Preset, _configPath);
                 ConfigReloaded?.Invoke(parsed);
                 return true;
             }

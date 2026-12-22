@@ -18,7 +18,7 @@ public sealed class ProcessedTrackingResult
 }
 
 /// <summary>
-/// Deterministic, composable PICO Space Pro signal processing pipeline:
+/// Deterministic, composable signal processing pipeline shared by both headsets:
 /// 1. Neutral zero-point offset & deadzone rescaling + per-channel gamma/gain curve
 /// 2. Soft left/right symmetry blending (with asymmetry protection for intentional winks/smirks)
 /// 3. Coupling guards (frown/jaw, smile/roll, squint/blink, brow inner/down)
@@ -47,7 +47,8 @@ public sealed class PspSignalPipeline
     ];
 
     private readonly OneEuroFilter[] _channelFilters = new OneEuroFilter[PicoShapeConstants.ShapeCount];
-    private readonly EyeResolver _eyeResolver = new();
+    private readonly HeadsetProfile _headset;
+    private readonly EyeResolver _eyeResolver;
     private readonly TongueShaper _tongueShaper = new();
 
     private sealed class Settings(PicoSpaceProConfig config)
@@ -70,13 +71,16 @@ public sealed class PspSignalPipeline
     private WireProtocolKind _protocol;
     private int _source;
     private const float FirstDt = 1f / 90f;
-    public SessionCalibration Session { get; } = new();
+    public SessionCalibration Session { get; }
     public float LastDeltaSeconds { get; private set; }
 
-    public PspSignalPipeline(PicoSpaceProConfig? initialConfig = null)
+    public PspSignalPipeline(PicoSpaceProConfig? initialConfig = null, HeadsetProfile? headset = null)
     {
+        _headset = headset ?? HeadsetProfile.PicoSpacePro;
+        _eyeResolver = new EyeResolver(_headset.Session);
+        Session = new SessionCalibration(_headset.Session);
         for (int i = 0; i < _channelFilters.Length; i++) _channelFilters[i] = new OneEuroFilter();
-        var config = initialConfig ?? ConfigPresets.CreatePspDefault();
+        var config = initialConfig ?? _headset.CreateDefault();
         config.ValidateAndSanitize();
         _active = new Settings(config);
     }
@@ -168,12 +172,9 @@ public sealed class PspSignalPipeline
             return false;
         }
 
-        double dt = _timestamp == 0 ? FirstDt : delta / 1_000_000_000d;
-        if (_receipt > 0 && frame.ReceivedStopwatchTicks > _receipt)
-        {
-            double elapsed = (frame.ReceivedStopwatchTicks - _receipt) / (double)Stopwatch.Frequency;
-            if (elapsed > 0.15) dt = Math.Max(elapsed, dt);
-        }
+        double dt = _timestamp == 0 ? FirstDt : PicoTrackingFrame.SecondsBetween(delta,
+            _receipt > 0 ? (frame.ReceivedStopwatchTicks - _receipt) / (double)Stopwatch.Frequency : 0,
+            _headset.SourceClockIsNanoseconds);
         _timestamp = frame.FaceTimestamp;
         _receipt = frame.ReceivedStopwatchTicks;
         _source = frame.SourceId;
@@ -228,7 +229,7 @@ public sealed class PspSignalPipeline
                 _ => ApplyChannelCurve(rawShapes[i], _active.Curves[i])
             };
             if (shape is PicoShape.MouthSmileL or PicoShape.MouthSmileR) smile = MathF.Max(smile, v);
-            working[i] = auto ? Session.Shape(shape, v) : cfg.SessionResponse ? SessionCalibration.Respond(shape, v) : v;
+            working[i] = auto ? Session.Shape(shape, v) : cfg.SessionResponse ? _headset.Session.Respond(shape, v) : v;
         }
 
         // Stage 2: Soft left/right symmetry blending

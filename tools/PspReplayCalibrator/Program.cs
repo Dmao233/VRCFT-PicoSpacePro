@@ -4,13 +4,14 @@ using VRCFT.PicoSpacePro.Configuration;
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
-    Console.WriteLine("Usage: PspReplayCalibrator <capture.jsonl> [--config <path.json>] [--preset Auto|Personal|Raw|Legacy] [--out-config <suggested.json>] [--out-report <report.md>]");
+    Console.WriteLine("Usage: PspReplayCalibrator <capture.jsonl> [--headset PicoSpacePro|Pico4Pro] [--config <path.json>] [--preset Auto|Personal|Raw|Legacy] [--out-config <suggested.json>] [--out-report <report.md>]");
     return 0;
 }
 
 string inputPath = args[0];
 string? configPath = null;
-string presetName = ConfigPresets.PspDefaultName;
+string presetName = "Auto";
+string? headsetName = null;
 string? outConfigPath = null;
 string? outReportPath = null;
 
@@ -20,6 +21,9 @@ for (int i = 1; i < args.Length; i++)
     {
         case "--config" when i + 1 < args.Length:
             configPath = args[++i];
+            break;
+        case "--headset" when i + 1 < args.Length:
+            headsetName = args[++i];
             break;
         case "--preset" when i + 1 < args.Length:
             presetName = args[++i];
@@ -39,6 +43,22 @@ if (!File.Exists(inputPath))
     return 1;
 }
 
+List<CaptureFrameRecord> frames = JsonlCaptureReader.ReadFile(inputPath);
+if (frames.Count == 0)
+{
+    Console.Error.WriteLine($"Error: No valid tracking frames found in {inputPath}");
+    return 1;
+}
+
+// Captures from Studio 1.5 name their headset. Older ones are all from Space Pro.
+headsetName ??= frames.FirstOrDefault(f => f.Headset != null)?.Headset ?? HeadsetProfile.PicoSpacePro.Id;
+var headset = HeadsetProfile.All.FirstOrDefault(p => p.Id.Equals(headsetName, StringComparison.OrdinalIgnoreCase));
+if (headset == null)
+{
+    Console.Error.WriteLine($"Error: Unknown headset: {headsetName}");
+    return 1;
+}
+
 PicoSpaceProConfig evalConfig;
 if (!string.IsNullOrWhiteSpace(configPath))
 {
@@ -49,7 +69,7 @@ if (!string.IsNullOrWhiteSpace(configPath))
     }
 
     string cfgJson = File.ReadAllText(configPath);
-    try { evalConfig = ConfigPresets.Load(cfgJson); }
+    try { evalConfig = ConfigPresets.Load(cfgJson, headset); }
     catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
     {
         Console.Error.WriteLine($"Invalid configuration: {ex.Message}");
@@ -58,17 +78,10 @@ if (!string.IsNullOrWhiteSpace(configPath))
 }
 else
 {
-    evalConfig = ConfigPresets.CreatePreset(presetName);
+    evalConfig = ConfigPresets.CreatePreset(presetName, headset);
 }
 
-List<CaptureFrameRecord> frames = JsonlCaptureReader.ReadFile(inputPath);
-if (frames.Count == 0)
-{
-    Console.Error.WriteLine($"Error: No valid tracking frames found in {inputPath}");
-    return 1;
-}
-
-ReplayReport report = ReplayAnalyzer.Analyze(frames, evalConfig);
+ReplayReport report = ReplayAnalyzer.Analyze(frames, evalConfig, headset);
 string markdown = ReplayAnalyzer.FormatMarkdownSummary(report);
 Console.WriteLine(markdown);
 

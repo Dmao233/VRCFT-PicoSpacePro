@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using VRCFT.PicoSpacePro.CalibrationStudio.Core;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio;
 
@@ -27,6 +28,7 @@ internal sealed class StudioBridge : IDisposable
     private Window _window = null!;
     private CoreWebView2? _web;
     private int _index;
+    private HeadsetProfile _headset;
     private DataLocation Location => _locations[_index];
     private HostInfo? _host;
     private TelemetryFrame? _frame;
@@ -36,6 +38,14 @@ internal sealed class StudioBridge : IDisposable
     private bool _committing;
     private long _lastSent;
     public HealthSnapshot? Health { get; private set; }
+
+    public StudioBridge()
+    {
+        _headset = HeadsetProfile.For(_state.Read()?.Headset ?? Headset.PicoSpacePro);
+        _capture.SelectHeadset(_headset);
+    }
+
+    public string Title => _headset.DisplayName + " Studio";
 
     public void Attach(Window window, CoreWebView2 web)
     {
@@ -59,11 +69,36 @@ internal sealed class StudioBridge : IDisposable
     public async Task<HealthSnapshot> RefreshAsync(bool discover = true)
     {
         var location = Location;
+        var headset = _headset;
         if (discover || _host == null) _host = await Task.Run(() => _detector.Discover(location));
-        return Health = await Task.Run(() => DiagnosticsService.Inspect(location, _host, Roaming));
+        return Health = await Task.Run(() => DiagnosticsService.Inspect(location, _host, Roaming, headset));
     }
 
     public string Report() => DiagnosticsService.Report(Health ?? throw new InvalidOperationException(), _frame?.Ports ?? []);
+
+    /// <summary>The checked release from the point of view of the selected headset.</summary>
+    private object? ReleaseView()
+    {
+        if (_release == null) return null;
+        var installed = Health?.Module?.Version;
+        return new
+        {
+            _release.ModuleVersion, _release.StudioVersion, _release.ReleaseNotes, _release.PublishedAt,
+            net7 = _release.For("net7.0", _headset) != null, net10 = _release.For("net10.0", _headset) != null,
+            moduleUpdate = installed == null || GitHubReleaseService.Compare(_release.ModuleVersion, installed) > 0,
+            studioUpdate = _release.Assets.ContainsKey(GitHubReleaseService.StudioAsset)
+                && GitHubReleaseService.Compare(_release.StudioVersion, CalibrationConstants.StudioVersion) > 0
+        };
+    }
+
+    private static string? BundledVersion(HeadsetProfile headset)
+    {
+        var assembly = typeof(StudioBridge).Assembly;
+        if (GitHubReleaseService.Runtimes.Any(tfm => assembly.GetManifestResourceInfo($"Studio.{headset.Id}.{tfm}.zip") == null)) return null;
+        using var json = StudioController.Resource($"Studio.{headset.Id}.module.json");
+        using var meta = JsonDocument.Parse(json);
+        return meta.RootElement.GetProperty("Version").GetString();
+    }
 
     private async Task CommitAsync(Action operation)
     {
@@ -104,7 +139,7 @@ internal sealed class StudioBridge : IDisposable
             {
                 HttpRequestException or TaskCanceledException => "offline",
                 UnauthorizedAccessException => "access",
-                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" } => ex.Message,
+                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" or "recording" } => ex.Message,
                 InvalidDataException { Message: "incomplete" or "flat" } => "incomplete",
                 InvalidDataException or BadImageFormatException => "package",
                 JsonException => "invalid",
@@ -118,8 +153,8 @@ internal sealed class StudioBridge : IDisposable
     {
         string Value(string key) => args.GetProperty(key).GetString()!;
         var releases = new GitHubReleaseService(_http);
-        var installer = new ModuleInstallerService(Location.Root);
-        var config = new LiveConfigService(Location.Root);
+        var installer = new ModuleInstallerService(Location.Root, _headset);
+        var config = new LiveConfigService(Location.Root, _headset);
         var locker = new CalibrationLockService(config, Location.Root);
         // The live estimator belongs to this thread. Copy its fit before moving file and process work off it.
         Func<SnapshotChoice> Fit()
@@ -131,21 +166,30 @@ internal sealed class StudioBridge : IDisposable
         {
             case "ready":
                 _ready = true;
-                using (var json = StudioController.Resource("Studio.module.json"))
-                using (var meta = JsonDocument.Parse(json))
-                using (var bundle = typeof(StudioBridge).Assembly.GetManifestResourceStream("Studio.net7.0.zip"))
+                var state = _state.Read();
+                return new
                 {
-                    var state = _state.Read();
-                    return new
+                    studioState = state,
+                    welcome = StudioStateService.Welcome(state, StudioStateService.HasInstallation(_locations), CalibrationConstants.StudioVersion),
+                    version = CalibrationConstants.StudioVersion, stages = CalibrationConstants.CanonicalStages,
+                    email = CalibrationConstants.SubmissionEmail,
+                    headsets = HeadsetProfile.All.Select(p => new
                     {
-                        studioState = state,
-                        welcome = StudioStateService.Welcome(state, StudioStateService.HasInstallation(_locations), CalibrationConstants.StudioVersion),
-                        version = CalibrationConstants.StudioVersion, stages = CalibrationConstants.CanonicalStages,
-                        email = CalibrationConstants.SubmissionEmail,
-                        bundled = bundle == null ? null : meta.RootElement.GetProperty("Version").GetString(),
-                        locations = _locations.Select(l => l.Msix), index = _index, health = await RefreshAsync()
-                    };
-                }
+                        id = p.Id, name = p.DisplayName, configFile = p.ConfigFileName, bundled = BundledVersion(p)
+                    }),
+                    locations = _locations.Select(l => l.Msix), index = _index, health = await RefreshAsync()
+                };
+            case "headset":
+                var next = HeadsetProfile.All.Single(p => p.Id == Value("id"));
+                if (_capture.Recording) throw new InvalidOperationException("recording");
+                // Remember it first. If that fails, the switch does not happen halfway.
+                await Task.Run(() => _state.SelectHeadset(next.Headset));
+                _capture.SelectHeadset(next);
+                _headset = next;
+                _preview = null;
+                _window.Title = Title;
+                await RefreshAsync(false);
+                return new { health = Health, release = ReleaseView() };
             case "completeOnboarding": return await Task.Run(() => _state.CompleteOnboarding(CalibrationConstants.StudioVersion));
             case "acknowledgeRelease": return await Task.Run(() => _state.AcknowledgeRelease(CalibrationConstants.StudioVersion));
             case "location":
@@ -165,25 +209,19 @@ internal sealed class StudioBridge : IDisposable
                 return await RefreshAsync(false);
             case "check":
                 _release = await releases.CheckAsync() ?? throw new InvalidOperationException("offline");
-                var installed = Health?.Module?.Version;
-                return new
-                {
-                    _release.ModuleVersion, _release.StudioVersion, _release.ReleaseNotes, _release.PublishedAt,
-                    net7 = _release.For("net7.0") != null, net10 = _release.For("net10.0") != null,
-                    moduleUpdate = installed == null || GitHubReleaseService.Compare(_release.ModuleVersion, installed) > 0,
-                    studioUpdate = _release.Assets.ContainsKey(GitHubReleaseService.StudioAsset)
-                        && GitHubReleaseService.Compare(_release.StudioVersion, CalibrationConstants.StudioVersion) > 0
-                };
+                return ReleaseView();
             case "studio":
                 StudioController.Open(_release!.Assets[GitHubReleaseService.StudioAsset].AbsoluteUri);
                 break;
             case "repair":
-                await Task.Run(() => ModuleInstallerService.InspectConnect(Roaming, true));
+                await Task.Run(() => ModuleInstallerService.InspectConnect(Roaming, true, _headset));
                 return await RefreshAsync(false);
             case "install":
+            case "keepOnly":
             case "rollback":
                 if (VrcftHostDetector.IsRunning()) throw new InvalidOperationException("running");
                 if (method == "rollback") await CommitAsync(installer.Rollback);
+                else if (method == "keepOnly") await CommitAsync(installer.KeepOnly);
                 else
                 {
                     var previous = _host?.Tfm;
@@ -195,9 +233,9 @@ internal sealed class StudioBridge : IDisposable
                     string source = Value("source");
                     using Stream? archive = source switch
                     {
-                        "bundle" => StudioController.Resource($"Studio.{tfm}.zip"),
+                        "bundle" => StudioController.Resource($"Studio.{_headset.Id}.{tfm}.zip"),
                         "local" => SelectArchive(),
-                        "online" => await releases.DownloadAsync(_release!, tfm, new Progress<int>(n => Notify("progress", n))),
+                        "online" => await releases.DownloadAsync(_release!, tfm, new Progress<int>(n => Notify("progress", n)), _headset),
                         _ => throw new ArgumentException()
                     };
                     if (archive == null) return null;
@@ -217,7 +255,8 @@ internal sealed class StudioBridge : IDisposable
                 return await RefreshAsync(false);
             case "export":
                 var records = _capture.Snapshot();
-                var export = await Task.Run(() => CaptureExporter.Export(_captures, records));
+                var headset = _headset;
+                var export = await Task.Run(() => CaptureExporter.Export(_captures, records, headset));
                 StudioController.Open(_captures);
                 return Path.GetFileName(export.ZipPath);
             case "email": Clipboard.SetText(CalibrationConstants.SubmissionEmail); break;

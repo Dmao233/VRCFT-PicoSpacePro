@@ -5,12 +5,16 @@
   </PropertyGroup>
   <!-- Reuse the schema, preset factories, wire indices and session estimator. Studio must run without the VRCFT SDK. -->
   <ItemGroup>
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/ConfigPresets.cs" Link="ConfigPresets.cs" />
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/PicoSpaceProConfig.cs" Link="PicoSpaceProConfig.cs" />
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Protocol/PicoShape.cs" Link="PicoShape.cs" />
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Protocol/PicoTrackingFrame.cs" Link="PicoTrackingFrame.cs" />
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Processing/SessionCalibration.cs" Link="SessionCalibration.cs" />
-    <Compile Include="../../src/VRCFT.PicoSpacePro/Processing/SessionSnapshot.cs" Link="SessionSnapshot.cs" />
+    <Compile Include="../../src/Shared/Configuration/ConfigPresets.cs" Link="ConfigPresets.cs" />
+    <Compile Include="../../src/Shared/Configuration/HeadsetProfile.cs" Link="HeadsetProfile.cs" />
+    <Compile Include="../../src/Shared/Configuration/PicoSpaceProConfig.cs" Link="PicoSpaceProConfig.cs" />
+    <Compile Include="../../src/Shared/Protocol/PacketLayout.cs" Link="PacketLayout.cs" />
+    <Compile Include="../../src/Shared/Protocol/PicoShape.cs" Link="PicoShape.cs" />
+    <Compile Include="../../src/Shared/Protocol/PicoPacketDecoder.cs" Link="PicoPacketDecoder.cs" />
+    <Compile Include="../../src/Shared/Protocol/PicoTrackingFrame.cs" Link="PicoTrackingFrame.cs" />
+    <Compile Include="../../src/Shared/Processing/SessionCalibration.cs" Link="SessionCalibration.cs" />
+    <Compile Include="../../src/Shared/Processing/SessionSnapshot.cs" Link="SessionSnapshot.cs" />
+    <Compile Include="../../src/Shared/Processing/SessionTuning.cs" Link="SessionTuning.cs" />
     <InternalsVisibleTo Include="PspCalibrationStudio.Core" />
   </ItemGroup>
 </Project>

@@ -1,8 +1,10 @@
 """Audit release ZIPs and read the compressed .NET single-file manifest without executing Windows code."""
 from io import BytesIO
 from pathlib import Path
+import getpass
 import json
 import re
+import socket
 import struct
 import zipfile
 import zlib
@@ -52,10 +54,54 @@ def read_bundle(exe):
                  "PspCalibrationStudio.Core.dll", "PspCalibration.Models.dll"]:
         check(name in entries, "Missing " + name)
     check(not any("VRCFaceTracking." in name for name in entries), "Host binaries in Studio")
-    pos, size, compressed = entries["PspCalibrationStudio.dll"]
-    image = zlib.decompress(exe[pos:pos + compressed], -15) if compressed else exe[pos:pos + size]
-    check(len(image) == size, "Invalid Studio assembly")
-    return image, exe[:min(item[0] for item in entries.values())]
+    unpacked = {}
+    for name, (pos, size, compressed) in entries.items():
+        unpacked[name] = zlib.decompress(exe[pos:pos + compressed], -15) if compressed else exe[pos:pos + size]
+        check(len(unpacked[name]) == size, "Invalid bundle entry " + name)
+    return unpacked, exe[:min(item[0] for item in entries.values())]
+
+
+# Anything that would tell where or by what a release was built.
+home = Path.home()
+private = {str(root), str(home), home.as_posix(), "/Users/" + getpass.getuser(), "C:\\Users\\", "/private/var/"}
+host = socket.gethostname().split(".")[0]
+if len(host) > 4:
+    private.add(host)
+tools = re.compile(rb"claude-|anthropic|\bopus\b|\bsonnet\b|gpt-\d|gemini|codex", re.I)
+address = re.compile(rb"(?<![\d.])(?!127\.|0\.0\.0\.0)(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\d.])")
+
+
+def scan_private(name, data):
+    for needle in private:
+        for encoded in (needle.encode(), needle.encode("utf-16-le")):
+            check(encoded not in data, f"Private build information in {name}")
+
+
+def scan_symbols(name, data):
+    """Every CodeView record (RSDS, GUID, age, path) of our assemblies must use the mapped root. Returns the paths."""
+    paths = [m[1].decode() for m in re.finditer(rb"RSDS.{20}([^\0]*\.pdb)\0", data, re.S)]
+    for path in paths:
+        check(path.startswith("/_/"), f"Unmapped symbol path in {name}: {path}")
+    return paths
+
+
+def scan(name, data):
+    """Privacy scan of one of our own files. The license names excluded parties, and notices belong to others."""
+    scan_private(name, data)
+    if name.endswith(("LICENSE", "THIRD-PARTY-NOTICES.txt")):
+        return
+    check(not tools.search(data), f"Tool identifier in {name}: {tools.search(data)}")
+    if not name.endswith((".dll", ".html")):
+        found = [m[0] for m in address.finditer(data) if m[0] not in (b"1.0.0.0", b"10.0.0.0", version.encode() + b".0")]
+        check(not found, f"Network address in {name}: {found}")
+
+
+def scan_png(name, data):
+    position = 8
+    while position < len(data):
+        length, = struct.unpack_from(">I", data, position)
+        check(data[position + 4:position + 8] in (b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"), f"Metadata chunk in {name}")
+        position += 12 + length
 
 
 def compare_zip(archive, expected):
@@ -66,11 +112,24 @@ def compare_zip(archive, expected):
             check(package.read(name) == payload, f"Incorrect {name} in {archive.name}")
 
 
-for source in ["module.json", "tools/PspCalibrationStudio.Web/package.json", "tools/PspCalibrationStudio/PspCalibrationStudio.csproj",
+for source in ["module.json", "src/VRCFT.Pico4Pro/module.json", "tools/PspCalibrationStudio.Web/package.json", "tools/PspCalibrationStudio/PspCalibrationStudio.csproj",
                "tools/PspCalibrationStudio.Core/CalibrationConstants.cs", "README.md", "README_zh.md"]:
     check(version in (root / source).read_text(encoding="utf-8"), "Version mismatch in " + source)
 exe = (out / "PspCalibrationStudio-win-x64/PspCalibrationStudio.exe").read_bytes()
-image, native = read_bundle(exe)
+bundle, native = read_bundle(exe)
+image = bundle["PspCalibrationStudio.dll"]
+scan_private("PspCalibrationStudio.exe", exe)
+for name, data in bundle.items():
+    if name in ("PspCalibrationStudio.dll", "PspCalibrationStudio.Core.dll", "PspCalibration.Models.dll"):
+        scan(name, data)
+        scan_symbols(name, data)
+    else:
+        scan_private(name, data)  # Framework and WebView2 files, whose own strings are not ours to judge.
+# The published copies carry no symbols. The ordinary Release build does, so check the mapping there.
+for project, folder in {"PspCalibration.Models": "tools/Shared", "PspCalibrationStudio.Core": "tools/PspCalibrationStudio.Core"}.items():
+    for built in (root / folder / "bin/Release").rglob(project + ".dll"):
+        scan_private(built.name, built.read_bytes())
+        scan_symbols(built.name, built.read_bytes())
 icon = (studio / "Assets/app_icon.ico").read_bytes()
 frames, = struct.unpack_from("<H", icon, 4)
 check(frames == 7, "Expected seven icon frames")
@@ -87,23 +146,53 @@ for name in ["install.ps1", "uninstall.ps1", "Sample_For_Calibration.bat", "Samp
     payload = (root / "tools" / source / name).read_bytes()
     check(f"v{version}".encode() in payload, "Version mismatch in " + name)
     oneclick[("calibration/" if name.startswith("Sample_") else "") + name] = payload
-for tfm in ["net10.0", "net7.0"]:
-    archive = out / f"VRCFT-PicoSpacePro-{tfm}.zip"
-    compare_zip(archive, {"LICENSE": license_bytes, "PicoSpaceProModule.dll":
-                         (root / f"src/VRCFT.PicoSpacePro/bin/Release/{tfm}/PicoSpaceProModule.dll").read_bytes()})
-    check(archive.read_bytes() in image, f"Missing embedded {tfm} ZIP")
-    with zipfile.ZipFile(archive) as package:
-        # The compressed ZIP inside Studio can hide a local CodeView symbol path.
-        module = package.read("PicoSpaceProModule.dll")
-        check(str(root).encode() not in module and root.as_posix().encode() not in module,
-              f"Local build path embedded in {tfm} module")
-        meta = json.loads(package.read("module.json"))
-        check(meta["Version"] == version and meta["AuthorName"] == "Dmao233", "Module metadata mismatch")
-        check(meta["DownloadUrl"].endswith("/" + archive.name), "Cross-runtime URL")
-        config = json.loads(package.read("PicoSpaceProConfig.example.json"))
-        check(config["SchemaVersion"] == 2 and config["CalibrationMode"] == "Auto" and not config.get("Channels"),
-              "Expected a neutral schema v2 sample")
-        for name in package.namelist():
-            oneclick[f"payload/{tfm}/{name}"] = package.read(name)
+headsets = {"PicoSpacePro": "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"}
+profile = (root / "src/Shared/Configuration/HeadsetProfile.cs").read_text(encoding="utf-8")
+ids = re.findall(r'ModuleId = "([^"]+)"', profile)
+check(len(set(ids)) == 2 and ids[0] == headsets["PicoSpacePro"], "Module ids changed or collide")
+headsets["Pico4Pro"] = ids[1]
+release = "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/"
+for headset, module_id in headsets.items():
+    dll = headset + "Module.dll"
+    for tfm in ["net10.0", "net7.0"]:
+        archive = out / f"VRCFT-{headset}-{tfm}.zip"
+        built = (root / f"src/VRCFT.{headset}/bin/Release/{tfm}/{dll}").read_bytes()
+        compare_zip(archive, {"LICENSE": license_bytes, dll: built})
+        check(archive.read_bytes() in image, f"Missing embedded {headset} {tfm} ZIP")
+        with zipfile.ZipFile(archive) as package:
+            check(sorted(package.namelist()) == sorted([dll, "LICENSE", "module.json", headset + "Config.example.json"]),
+                  f"Unexpected files in {archive.name}")
+            # The compressed ZIP inside Studio can hide a local CodeView symbol path.
+            check(scan_symbols(dll, built) == [f"/_/obj/Release/{tfm}/{headset}Module.pdb"], f"PathMap missing in {archive.name}")
+            check((f".NETCoreApp,Version=v{tfm[3:]}").encode() in built, f"Wrong runtime in {archive.name}")
+            icons = {p.name: p.read_bytes() for p in (root / f"src/VRCFT.{headset}/Assets").glob("*.png")}
+            check(len(icons) == 1, "Expected one icon per module")
+            for name, icon_bytes in icons.items():
+                scan_png(name, icon_bytes)
+                check(icon_bytes in built, f"Icon missing in {archive.name}")
+            meta = json.loads(package.read("module.json"))
+            check(meta["Version"] == version and meta["AuthorName"] == "Dmao233", "Module metadata mismatch")
+            check(meta["ModuleId"] == module_id and meta["DllFileName"] == dll, "Module identity mismatch")
+            check(meta["DownloadUrl"] == release + archive.name, "Cross-headset or cross-runtime URL")
+            config = json.loads(package.read(headset + "Config.example.json"))
+            check(config["SchemaVersion"] == 2 and config["CalibrationMode"] == "Auto" and not config.get("Channels"),
+                  "Expected a neutral schema v2 sample")
+            if headset == "PicoSpacePro":
+                for name in package.namelist():
+                    oneclick[f"payload/{tfm}/{name}"] = package.read(name)
 compare_zip(out / "VRCFT-PicoSpacePro-Windows-OneClick.zip", oneclick)
-print(f"[package] Verified 4 archives, {frames} Win32 icon frames, both module ZIPs, HTML, PNG, XAML and WebView2 loader.")
+archives = sorted(out.glob("*.zip"))
+check(len(archives) == 6, f"Expected six archives, found {len(archives)}")
+files = 0
+for archive in archives:
+    with zipfile.ZipFile(archive) as package:
+        for entry in package.infolist():
+            check(not entry.comment and not package.comment, "Archive comment")
+            if entry.is_dir() or entry.filename.endswith(".exe"):
+                continue  # The executable was unpacked and scanned above.
+            scan(entry.filename, package.read(entry))
+            files += 1
+for picture in (root / "docs/images").glob("*.png"):
+    scan_png(picture.name, picture.read_bytes())
+print(f"[package] Verified {len(archives)} archives, {files} files, {len(bundle)} unpacked EXE entries, {frames} Win32 icon frames, both headsets on both runtimes, "
+      "HTML, PNG, XAML and WebView2 loader. No private paths, addresses or metadata.")

@@ -29,10 +29,11 @@ internal sealed class StudioController
     {
         using var resource = Resource("PspCalibrationStudio.UI.MainWindow.xaml");
         MainWindow = (Window)XamlReader.Load(resource);
+        MainWindow.Title = _bridge.Title;
         using var png = Resource("PspCalibrationStudio.Assets.app_icon_512.png");
         MainWindow.Icon = BitmapFrame.Create(png, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         Require<Image>("Icon").Source = MainWindow.Icon;
-        Require<TextBlock>("Brand").Text = MainWindow.Title + "   v" + CalibrationConstants.StudioVersion;
+        Require<TextBlock>("Brand").Text = _bridge.Title + "   v" + CalibrationConstants.StudioVersion;
         Require<Button>("Language").Click += (_, _) => { _zh = !_zh; Localize(); };
         Require<Button>("Exit").Click += (_, _) => MainWindow.Close();
         Require<Button>("Download").Click += (_, _) => TryAction(() => Open(Evergreen));

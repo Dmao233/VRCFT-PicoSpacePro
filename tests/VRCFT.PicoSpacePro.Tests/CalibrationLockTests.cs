@@ -19,7 +19,7 @@ public sealed class CalibrationLockTests : IDisposable
     private readonly PspSignalPipeline _pipeline = new();
     private readonly ProcessedTrackingResult _result = new();
     private SessionCalibration Session => _pipeline.Session;
-    private string SnapshotPath => Path.Combine(_root, SessionSnapshot.FileName);
+    private string SnapshotPath => Path.Combine(_root, HeadsetProfile.PicoSpacePro.SnapshotFileName);
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private static float[] Rest(float blinkL = 0.31f, float blinkR = 0.29f, float down = 0.05f)

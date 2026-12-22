@@ -6,10 +6,12 @@ namespace VRCFT.PicoSpacePro.Tests;
 
 public sealed class AssemblyReferenceAuditTests
 {
-    [Fact]
-    public void Net7Build_ReferencesOnlyNet7SystemAssemblies_AndVrcft52Host()
+    [Theory]
+    [InlineData("PicoSpacePro")]
+    [InlineData("Pico4Pro")]
+    public void Net7Build_ReferencesOnlyNet7SystemAssemblies_AndVrcft52Host(string project)
     {
-        string dllPath = ResolveModuleAssemblyPath("net7.0");
+        string dllPath = ResolveModuleAssemblyPath(project, "net7.0");
         Assert.True(File.Exists(dllPath), $"Expected built net7.0 assembly at '{dllPath}'. Build the solution before running tests.");
 
         var (tfm, refs) = ReadAssemblyMetadata(dllPath);
@@ -52,10 +54,12 @@ public sealed class AssemblyReferenceAuditTests
         Assert.Equal(1, sdkVer!.Major);
     }
 
-    [Fact]
-    public void Net10Build_TargetsNet10_AndVrcft6Host()
+    [Theory]
+    [InlineData("PicoSpacePro")]
+    [InlineData("Pico4Pro")]
+    public void Net10Build_TargetsNet10_AndVrcft6Host(string project)
     {
-        string dllPath = ResolveModuleAssemblyPath("net10.0");
+        string dllPath = ResolveModuleAssemblyPath(project, "net10.0");
         Assert.True(File.Exists(dllPath), $"Expected built net10.0 assembly at '{dllPath}'. Build the solution before running tests.");
 
         var (tfm, refs) = ReadAssemblyMetadata(dllPath);
@@ -72,7 +76,7 @@ public sealed class AssemblyReferenceAuditTests
         Assert.Equal(6, sdkVer!.Major);
     }
 
-    private static string ResolveModuleAssemblyPath(string tfm)
+    internal static string ResolveModuleAssemblyPath(string project, string tfm)
     {
         string repoRoot = FindRepoRoot();
         string preferredConfig =
@@ -83,17 +87,17 @@ public sealed class AssemblyReferenceAuditTests
 #endif
         string fallbackConfig = preferredConfig == "Release" ? "Debug" : "Release";
 
-        string preferred = Path.Combine(repoRoot, "src", "VRCFT.PicoSpacePro", "bin", preferredConfig, tfm, "PicoSpaceProModule.dll");
+        string preferred = Path.Combine(repoRoot, "src", "VRCFT." + project, "bin", preferredConfig, tfm, project + "Module.dll");
         if (File.Exists(preferred))
         {
             return preferred;
         }
 
-        string fallback = Path.Combine(repoRoot, "src", "VRCFT.PicoSpacePro", "bin", fallbackConfig, tfm, "PicoSpaceProModule.dll");
+        string fallback = Path.Combine(repoRoot, "src", "VRCFT." + project, "bin", fallbackConfig, tfm, project + "Module.dll");
         return File.Exists(fallback) ? fallback : preferred;
     }
 
-    private static string FindRepoRoot()
+    internal static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)

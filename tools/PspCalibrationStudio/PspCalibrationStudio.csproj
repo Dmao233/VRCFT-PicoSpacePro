@@ -2,10 +2,10 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>1.4.1</Version>
-    <FileVersion>1.4.1.0</FileVersion>
-    <AssemblyVersion>1.4.1.0</AssemblyVersion>
-    <Product>PICO Space Pro Studio</Product>
+    <Version>1.5.0</Version>
+    <FileVersion>1.5.0.0</FileVersion>
+    <AssemblyVersion>1.5.0.0</AssemblyVersion>
+    <Product>PICO Tracking Studio</Product>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -32,9 +32,16 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
     <EmbeddedResource Include="wwwroot/index.html" LogicalName="Studio.index.html" />
-    <EmbeddedResource Include="../../module.json" LogicalName="Studio.module.json" />
-    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net10.0.zip" LogicalName="Studio.net10.0.zip" Condition="'$(ModuleBundles)' != ''" />
-    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net7.0.zip" LogicalName="Studio.net7.0.zip" Condition="'$(ModuleBundles)' != ''" />
+    <EmbeddedResource Include="../../module.json" LogicalName="Studio.PicoSpacePro.module.json" />
+    <EmbeddedResource Include="../../src/VRCFT.Pico4Pro/module.json" LogicalName="Studio.Pico4Pro.module.json" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ModuleBundles)' != ''">
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net10.0.zip" LogicalName="Studio.PicoSpacePro.net10.0.zip" />
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net7.0.zip" LogicalName="Studio.PicoSpacePro.net7.0.zip" />
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-Pico4Pro-net10.0.zip" LogicalName="Studio.Pico4Pro.net10.0.zip" />
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-Pico4Pro-net7.0.zip" LogicalName="Studio.Pico4Pro.net7.0.zip" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj" />
   </ItemGroup>
   <Target Name="BuildStudioWeb" BeforeTargets="PrepareForBuild" Condition="'$(SkipWebBuild)' != 'true'"

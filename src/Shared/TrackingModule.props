@@ -1,0 +1,37 @@
+<Project>
+  <!--
+    Everything both tracking modules have in common. The shared sources are compiled into each module, so
+    each one stays a single DLL and VRCFT never has to resolve a shared assembly for two modules at once.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net7.0</TargetFrameworks>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+    <!-- Released modules name their symbols /_/obj/..., so these prefixes go before the repository-wide one. -->
+    <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildProjectDirectory)$([System.IO.Path]::DirectorySeparatorChar)=/_/,$(MSBuildThisFileDirectory)=/_/Shared/,$(PathMap)</PathMap>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)**/*.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="$(MSBuildProjectDirectory)/Assets/*.png" LogicalName="$(AssemblyName).Assets.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="VRCFaceTracking.Core">
+      <HintPath>$(VrcftSdkDir)/VRCFaceTracking.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="VRCFaceTracking.SDK">
+      <HintPath>$(VrcftSdkDir)/VRCFaceTracking.SDK.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net7.0'">
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.0" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

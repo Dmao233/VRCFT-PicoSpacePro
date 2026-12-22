@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { rpc, useFrame, useProgress, type Health, type Release, type Studio } from "./bridge";
+import { headsets, rpc, useFrame, useProgress, type Health, type HeadsetId, type Release, type Studio } from "./bridge";
 import type { Act } from "./main";
 
 export const newer = (left: string, right: string) => {
@@ -9,7 +9,7 @@ export const newer = (left: string, right: string) => {
   return false;
 };
 
-/** Module, runtime and update state, shared by Modules, the first-run guide and the announcement. */
+/** Headset, module, runtime and update state, shared by Modules, the first-run guide and the announcement. */
 export function useSetup({
   studio,
   act,
@@ -32,11 +32,24 @@ export function useSetup({
   const host = h?.host.tfm;
   const tfm = host || choice;
   const module = h?.module;
-  const bundled = studio?.bundled;
+  const { all, current: headset, other } = headsets(studio);
+  const bundled = headset.bundled;
   const mismatch = !!host && !!module && host !== module.tfm;
   const available = !!tfm && !!(tfm === "net10.0" ? release?.net10 : release?.net7);
+  // The release was fetched once. The desktop answers with what it holds for the new headset.
+  const pick = async (id: HeadsetId) => {
+    const next = await rpc<{ health: Health; release: Release | null }>("headset", { id });
+    setRelease(next.release ?? undefined);
+    update(next.health);
+  };
   return {
     h,
+    all,
+    headset,
+    other,
+    select: (id: HeadsetId) => {
+      if (id !== headset.id) act(() => pick(id));
+    },
     host,
     tfm,
     choice,
@@ -83,10 +96,14 @@ export function useSetup({
       }),
     stop: () => act(async () => update(await rpc("stop"))),
     repair: () => act(async () => update(await rpc("repair"))),
+    keepOnly: () => act(async () => update(await rpc("keepOnly"))),
     rollback: () =>
       act(async () => {
+        const back = h?.rollbackHeadset;
         update(await rpc("rollback"));
         setRelease(undefined);
+        // Taking back a headset switch brings the page along.
+        if (back && back !== headset.id) await pick(back);
       }),
   };
 }

@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Check, CircleStop, Copy, Download, Play, RotateCcw, X } from "lucide-react";
 import { fieldLabel } from "./fields";
 import { Avatar, helloLabel } from "./Avatar";
-import { useFrame, rpc, type Preview, type T } from "./bridge";
+import { headsets, useFrame, rpc, type Preview, type T } from "./bridge";
 import { Dot, Fold, FoldButton, SlidingNumber } from "./components";
 import type { PanelProps } from "./main";
 
@@ -12,6 +12,7 @@ const signed = (n: number) => (n < 0 ? "−" : "+") + Math.abs(n).toFixed(2);
 /** Shows the expression to copy. The meters beside it show what the headset reads back. */
 function Coach({
   t,
+  name,
   busy,
   stop,
   stage,
@@ -19,6 +20,7 @@ function Coach({
   done,
 }: {
   t: T;
+  name: string;
   busy: boolean;
   stop: () => void;
   stage?: { key: string; titleEn: string; titleZh: string };
@@ -43,7 +45,7 @@ function Coach({
       />
       <div className="nameplate">
         <Dot state={active ? "ok" : running ? "warn" : "off"} />
-        {!done && <b>PICO Space Pro</b>}
+        {!done && <b>{name}</b>}
         <span>
           {active ? (
             <>
@@ -145,6 +147,7 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
   const bound = useFrame((f) => f.ports[0].bound);
   const { mode, stageIndex, overallProgress01, remainingSeconds, totalCapturedFrames } = tick;
   const stage = studio?.stages[stageIndex];
+  const headset = headsets(studio).current.name;
   const [preview, setPreview] = useState<Preview>();
   const [applied, setApplied] = useState(false);
   const [zip, setZip] = useState("");
@@ -192,6 +195,7 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
     <div className={"calibration " + (mode === 3 ? "finished" : "")}>
       <Coach
         t={t}
+        name={headset}
         busy={busy}
         done={mode === 3}
         stage={recording ? stage : undefined}
@@ -306,7 +310,11 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
                   {t("All " + preview.changes.length + " changes", "全部 " + preview.changes.length + " 项变更")}
                 </FoldButton>
               )}
-              <span>{zip || t("Sharing the ZIP is optional", "可自愿投稿匿名数据包")}</span>
+              <span className={zip ? "exported" : ""} title={zip || undefined}>
+                {zip
+                  ? t(`Saved. Please email it to help tune ${headset}`, `已导出，欢迎发到这个邮箱，帮助改进 ${headset}`)
+                  : t(`Sharing the ZIP is optional and helps tune ${headset}`, `可自愿投稿匿名数据包，帮助改进 ${headset}`)}
+              </span>
               <button
                 className="quiet"
                 disabled={busy}

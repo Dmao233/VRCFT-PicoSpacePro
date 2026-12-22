@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.4.1 Windows One-Click Installer & Replacement Tool
+    VRCFT-PicoSpacePro v1.5.0 Windows One-Click Installer & Replacement Tool
     PICO Space Pro 专版 VRCFaceTracking 一键安装 / 安全替换脚本 (零外部依赖)
 #>
 [CmdletBinding()]
@@ -21,7 +21,7 @@ try {
 } catch { }
 
 $ModuleId = "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"
-$ModuleVersion = "1.4.1"
+$ModuleVersion = "1.5.0"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppData = $env:APPDATA
 if ([string]::IsNullOrWhiteSpace($AppData)) {
@@ -40,11 +40,13 @@ $RunningHostDirs = New-Object System.Collections.Generic.List[string]
 
 $KnownConflictIds = @(
     "4d885bd8-e97f-4e0d-be40-55c8503e0620", # Pico4SAFT
-    "8322e16d-c38b-42f0-8d35-68f27227b442"  # UnifiedPicoModule
+    "8322e16d-c38b-42f0-8d35-68f27227b442", # UnifiedPicoModule
+    "d710bc63-6912-4650-8050-0286fd46d1c8"  # PICO 4 Pro module (shares UDP 29765)
 )
 $KnownConflictDlls = @(
     "Pico4SAFTExtTrackingModule.dll",
-    "UnifiedPicoModule.dll"
+    "UnifiedPicoModule.dll",
+    "Pico4ProModule.dll"
 )
 
 function Set-VrcftDataRoot {

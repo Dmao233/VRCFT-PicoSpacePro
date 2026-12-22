@@ -41,13 +41,14 @@ internal static class AtomicJson
     }
 }
 
-public sealed class LiveConfigService(string dataRoot)
+public sealed class LiveConfigService(string dataRoot, HeadsetProfile? headset = null)
 {
+    public HeadsetProfile Headset { get; } = headset ?? HeadsetProfile.PicoSpacePro;
     private static readonly object Sync = new();
-    public string ConfigPath { get; } = Path.Combine(dataRoot, "PicoSpaceProConfig.json");
+    public string ConfigPath => Path.Combine(dataRoot, Headset.ConfigFileName);
     public bool CanRestore => Backups().Any();
     private IEnumerable<string> Backups() => Directory.Exists(dataRoot)
-        ? Directory.EnumerateFiles(dataRoot, "PicoSpaceProConfig.json.*.bak").OrderDescending(StringComparer.Ordinal)
+        ? Directory.EnumerateFiles(dataRoot, Headset.ConfigFileName + ".*.bak").OrderDescending(StringComparer.Ordinal)
         : [];
 
     internal static JsonObject ToJson(object config) =>
@@ -56,9 +57,9 @@ public sealed class LiveConfigService(string dataRoot)
     public JsonObject Read()
     {
         var obj = File.Exists(ConfigPath) ? AtomicJson.Read(ConfigPath) :
-            JsonNode.Parse(ConfigPresets.MinimalAutoJson, AtomicJson.CaseInsensitive)!.AsObject();
+            JsonNode.Parse(Headset.MinimalAutoJson, AtomicJson.CaseInsensitive)!.AsObject();
         var resolved = Parse(obj);
-        if ((obj["SchemaVersion"]?.GetValue<int>() ?? 1) < 2 && resolved.CalibrationMode == CalibrationMode.Auto)
+        if (Headset.HasLegacySchema && (obj["SchemaVersion"]?.GetValue<int>() ?? 1) < 2 && resolved.CalibrationMode == CalibrationMode.Auto)
         {
             // Normalize a shipped v1 document in memory before its first explicit edit.
             ClearCalibration(obj, resetLimits: true);
@@ -69,9 +70,9 @@ public sealed class LiveConfigService(string dataRoot)
         return obj;
     }
 
-    internal static PicoSpaceProConfig Parse(JsonObject obj) => ConfigPresets.Load(obj.ToJsonString());
+    internal PicoSpaceProConfig Parse(JsonObject obj) => ConfigPresets.Load(obj.ToJsonString(), Headset);
 
-    internal static JsonObject Effective(JsonObject source) => ToJson(Parse(source));
+    internal JsonObject Effective(JsonObject source) => ToJson(Parse(source));
     public JsonObject Effective() => Effective(Read());
 
     internal void Update(Action<JsonObject> change, bool backup)
@@ -83,7 +84,7 @@ public sealed class LiveConfigService(string dataRoot)
             _ = Parse(doc);
             // On first apply there is no prior file. Keep a restorable copy of the in-memory defaults.
             if (backup && !File.Exists(ConfigPath))
-                AtomicJson.Write($"{ConfigPath}.{DateTime.UtcNow:yyyyMMddHHmmssfffffff}.bak", ToJson(ConfigPresets.CreatePspDefault()));
+                AtomicJson.Write($"{ConfigPath}.{DateTime.UtcNow:yyyyMMddHHmmssfffffff}.bak", ToJson(Headset.CreateDefault()));
             AtomicJson.Write(ConfigPath, doc, backup);
         }
     }
@@ -132,7 +133,7 @@ public sealed class LiveConfigService(string dataRoot)
 
     public void SelectPreset(string name)
     {
-        if (name is not ("RawNeutral" or "PspDefault" or "Auto" or "Raw" or "Personal"))
+        if (name is not ("RawNeutral" or ConfigPresets.PspDefaultName or "Auto" or "Raw" or "Personal"))
             throw new ArgumentException(nameof(name));
         Update(doc =>
         {
@@ -147,7 +148,7 @@ public sealed class LiveConfigService(string dataRoot)
                     ["SessionResponse"] = current.SessionResponse
                 };
             }
-            var preset = ToJson(ConfigPresets.CreatePreset(name));
+            var preset = ToJson(ConfigPresets.CreatePreset(name, Headset));
             foreach (string key in Routing) preset.Remove(key);
             if (name == "Personal")
             {

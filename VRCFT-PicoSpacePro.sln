@@ -14,6 +14,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspCalibrationStudio", "too
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PspCalibration.Models", "tools\Shared\PspCalibration.Models.csproj", "{56EEF224-97D2-4496-BF81-46B2C943A419}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VRCFT.Pico4Pro", "src\VRCFT.Pico4Pro\VRCFT.Pico4Pro.csproj", "{F4A9C6D1-7B32-4E58-9D0A-3C5E8B71D206}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -44,5 +46,9 @@ Global
 		{56EEF224-97D2-4496-BF81-46B2C943A419}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{56EEF224-97D2-4496-BF81-46B2C943A419}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{56EEF224-97D2-4496-BF81-46B2C943A419}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F4A9C6D1-7B32-4E58-9D0A-3C5E8B71D206}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F4A9C6D1-7B32-4E58-9D0A-3C5E8B71D206}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F4A9C6D1-7B32-4E58-9D0A-3C5E8B71D206}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F4A9C6D1-7B32-4E58-9D0A-3C5E8B71D206}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

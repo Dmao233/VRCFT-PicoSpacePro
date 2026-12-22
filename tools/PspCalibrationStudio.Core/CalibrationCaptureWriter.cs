@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
@@ -17,6 +18,9 @@ public sealed record CalibrationBundleResult(
 
 public static class CalibrationCaptureWriter
 {
+    /// <summary>Layout of the exported files. Version 2 adds the headset and version fields.</summary>
+    public const int CaptureSchema = 2;
+
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
     private static readonly JsonSerializerOptions PrettyJsonOptions = new()
     {
@@ -28,8 +32,10 @@ public static class CalibrationCaptureWriter
         string outputDirectory,
         IReadOnlyDictionary<string, IReadOnlyList<CalibrationPacketRecord>> stageRecords,
         string? userNote = null,
-        DateTimeOffset? timestampLocal = null)
+        DateTimeOffset? timestampLocal = null,
+        HeadsetProfile? headset = null)
     {
+        headset ??= HeadsetProfile.PicoSpacePro;
         var allRecords = new List<CalibrationPacketRecord>();
         foreach (CalibrationStageDefinition st in CalibrationConstants.CanonicalStages)
         {
@@ -60,13 +66,13 @@ public static class CalibrationCaptureWriter
         string jsonlPath = Path.Combine(outputDirectory, $"sample_{stamp}.jsonl");
         string summaryPath = Path.Combine(outputDirectory, $"sample_{stamp}.summary.json");
         string reportPath = Path.Combine(outputDirectory, $"sample_{stamp}.report.md");
-        string zipPath = Path.Combine(outputDirectory, $"psp_calibration_{stamp}.zip");
+        string zipPath = Path.Combine(outputDirectory, $"{headset.CapturePrefix}_{stamp}.zip");
 
-        WriteJsonl(jsonlPath, allRecords);
+        WriteJsonl(jsonlPath, allRecords, headset);
 
-        SummaryStats stats = ComputeSummary(allRecords, stageRecords, userNote);
+        SummaryStats stats = ComputeSummary(allRecords, stageRecords, userNote, headset);
         File.WriteAllText(summaryPath, JsonSerializer.Serialize(stats.JsonObject, PrettyJsonOptions) + "\n", Utf8NoBom);
-        File.WriteAllText(reportPath, BuildMarkdownReport(stats, userNote), Utf8NoBom);
+        File.WriteAllText(reportPath, BuildMarkdownReport(stats, userNote, headset), Utf8NoBom);
 
         if (File.Exists(zipPath))
         {
@@ -90,11 +96,12 @@ public static class CalibrationCaptureWriter
             AvgHz: stats.AvgHz);
     }
 
-    public static string SerializeJsonlLine(CalibrationPacketRecord r)
+    public static string SerializeJsonlLine(CalibrationPacketRecord r, HeadsetProfile? headset = null)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder(1400);
         sb.Append("{\"t\":").Append(r.RecvMonoSec.ToString("0.######", inv));
+        sb.Append(",\"headset\":\"").Append((headset ?? HeadsetProfile.PicoSpacePro).Id).Append('"');
         sb.Append(",\"port\":").Append(r.Port.ToString(inv));
         sb.Append(",\"len\":").Append(r.Length.ToString(inv));
         sb.Append(",\"sender\":\"").Append(EscapeJsonString(r.Sender)).Append('"');
@@ -134,13 +141,13 @@ public static class CalibrationCaptureWriter
         return sb.ToString();
     }
 
-    private static void WriteJsonl(string path, List<CalibrationPacketRecord> records)
+    private static void WriteJsonl(string path, List<CalibrationPacketRecord> records, HeadsetProfile headset)
     {
         using var writer = new StreamWriter(path, append: false, encoding: Utf8NoBom);
         writer.NewLine = "\n";
         foreach (CalibrationPacketRecord r in records)
         {
-            writer.WriteLine(SerializeJsonlLine(r));
+            writer.WriteLine(SerializeJsonlLine(r, headset));
         }
     }
 
@@ -185,7 +192,8 @@ public static class CalibrationCaptureWriter
     private static SummaryStats ComputeSummary(
         List<CalibrationPacketRecord> allRecords,
         IReadOnlyDictionary<string, IReadOnlyList<CalibrationPacketRecord>> stageRecords,
-        string? userNote)
+        string? userNote,
+        HeadsetProfile headset)
     {
         int total = allRecords.Count;
         double t0 = allRecords[0].RecvMonoSec;
@@ -362,6 +370,11 @@ public static class CalibrationCaptureWriter
 
         var jsonObj = new Dictionary<string, object?>
         {
+            ["capture_schema"] = CaptureSchema,
+            ["headset"] = headset.Id,
+            ["app_version"] = CalibrationConstants.StudioVersion,
+            ["config_schema"] = PicoSpaceProConfig.CurrentSchema,
+            ["packet_format"] = formats.MaxBy(p => p.Value).Key,
             ["collector"] = $"PspCalibrationStudio v{CalibrationConstants.StudioVersion}",
             ["note"] = string.IsNullOrWhiteSpace(userNote) ? null : userNote.Trim(),
             ["total_packets"] = total,
@@ -416,12 +429,14 @@ public static class CalibrationCaptureWriter
             weakChannels);
     }
 
-    private static string BuildMarkdownReport(SummaryStats stats, string? userNote)
+    private static string BuildMarkdownReport(SummaryStats stats, string? userNote, HeadsetProfile headset)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
-        sb.AppendLine($"# PICO Space Pro Calibration Capture Report (Studio v{CalibrationConstants.StudioVersion})");
+        sb.AppendLine($"# {headset.DisplayName} Calibration Capture Report (Studio v{CalibrationConstants.StudioVersion})");
         sb.AppendLine();
+        sb.AppendLine($"- Headset: **{headset.Id}**");
+        sb.AppendLine($"- Packet Format: **{stats.JsonObject["packet_format"]}**");
         sb.AppendLine($"- Total Packets: **{stats.TotalPackets}**");
         sb.AppendLine($"- Capture Duration: **{stats.DurationSec.ToString("F2", inv)} s**");
         sb.AppendLine($"- Average Rate: **{stats.AvgHz.ToString("F2", inv)} Hz**");

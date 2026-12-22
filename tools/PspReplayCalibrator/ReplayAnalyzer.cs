@@ -66,11 +66,12 @@ public static class ReplayAnalyzer
         ("MouthFrown", PicoShape.MouthFrownL, PicoShape.MouthFrownR)
     ];
 
-    public static ReplayReport Analyze(IReadOnlyList<CaptureFrameRecord> frames, PicoSpaceProConfig evaluationConfig)
+    public static ReplayReport Analyze(IReadOnlyList<CaptureFrameRecord> frames, PicoSpaceProConfig evaluationConfig,
+        HeadsetProfile? headset = null)
     {
         var stageCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var rawPipeline = new PspSignalPipeline(ConfigPresets.CreateRawNeutral());
-        var evalPipeline = new PspSignalPipeline(evaluationConfig);
+        var evalPipeline = new PspSignalPipeline(evaluationConfig, headset);
         var rawBuffer = new ProcessedTrackingResult();
         var evalBuffer = new ProcessedTrackingResult();
 
@@ -257,14 +258,14 @@ public static class ReplayAnalyzer
             RawMouthLrCrosstalkFrames: rawMouthLrCrosstalk,
             ProcessedMouthLrCrosstalkFrames: procMouthLrCrosstalk);
 
-        PicoSpaceProConfig suggested = BuildSuggestedConfig(rawNeutral, rawAll, hasExplicitNeutral);
+        PicoSpaceProConfig suggested = BuildSuggestedConfig(rawNeutral, rawAll, hasExplicitNeutral, headset);
         return new ReplayReport(rawAll[0].Count, stageCounts, channelStats, symStats, eyeTongue, suggested, session);
     }
 
     public static string FormatMarkdownSummary(ReplayReport report)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("# PICO Space Pro Offline Replay Report");
+        sb.AppendLine("# PICO Offline Replay Report");
         sb.AppendLine();
         sb.AppendLine($"- Total Frames: **{report.TotalFrames}**");
         sb.AppendLine($"- Stages: {string.Join(", ", report.StageFrameCounts.Select(kv => $"`{kv.Key}` ({kv.Value})"))}");

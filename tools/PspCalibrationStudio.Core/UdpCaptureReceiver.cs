@@ -8,6 +8,7 @@ namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 public sealed class UdpCaptureReceiver : IDisposable
 {
     private readonly Stopwatch _stopwatch;
+    private readonly bool _acceptCompact;
     private readonly ConcurrentQueue<CalibrationPacketRecord> _packetQueue = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly object _bindLock = new();
@@ -16,8 +17,9 @@ public sealed class UdpCaptureReceiver : IDisposable
     private UdpClient? _client29763;
     private bool _disposed;
 
-    public UdpCaptureReceiver(Stopwatch stopwatch)
+    public UdpCaptureReceiver(Stopwatch stopwatch, bool acceptCompact = false)
     {
+        _acceptCompact = acceptCompact;
         _stopwatch = stopwatch;
     }
 
@@ -113,7 +115,7 @@ public sealed class UdpCaptureReceiver : IDisposable
 
                 double nowSec = _stopwatch.Elapsed.TotalSeconds;
                 string senderTag = CalibrationProtocolDecoder.SanitizeSender(result.RemoteEndPoint);
-                if (CalibrationProtocolDecoder.TryDecodeDatagram(port, buffer, nowSec, senderTag, out CalibrationPacketRecord? rec) &&
+                if (CalibrationProtocolDecoder.TryDecodeDatagram(port, buffer, nowSec, senderTag, out CalibrationPacketRecord? rec, _acceptCompact) &&
                     rec is not null)
                 {
                     if (_packetQueue.Count < 1024) _packetQueue.Enqueue(rec);

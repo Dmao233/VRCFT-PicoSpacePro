@@ -36,7 +36,13 @@ public sealed class SessionCalibration
     internal float LearnedFloor(PicoShape shape) => _goal[(int)shape];
     internal float LearnedBand(PicoShape shape) => _noise[(int)shape];
 
-    public SessionCalibration() => Reset();
+    private readonly SessionTuning _tuning;
+
+    public SessionCalibration(SessionTuning? tuning = null)
+    {
+        _tuning = tuning ?? SessionTuning.SpacePro;
+        Reset();
+    }
 
     public void Reset(bool manual = false)
     {
@@ -99,10 +105,10 @@ public sealed class SessionCalibration
         float smileL = raw[(int)MouthSmileL], smileR = raw[(int)MouthSmileR];
         float smile = MathF.Max(smileL, smileR);
         bool quiet = Upper(raw) <= 0.15f && raw[(int)TongueOut] < 0.05f;
-        _open &= MathF.Max(left, right) <= 0.44f && MathF.Abs(left - right) <= 0.06f;
-        _eyeQuiet &= quiet && _open && raw[(int)JawOpen] <= 0.28f && smile <= 0.30f
+        _open &= MathF.Max(left, right) <= 0.44f && MathF.Abs(left - right) <= _tuning.RestBlinkAsymmetry;
+        _eyeQuiet &= quiet && _open && raw[(int)JawOpen] <= _tuning.RestJawForEyes && smile <= 0.30f
             && MathF.Abs(m.X) <= 0.14f && MathF.Abs(m.Y) <= 0.25f;
-        _faceQuiet &= quiet && raw[(int)JawOpen] <= 0.24f && smile <= 0.27f && MathF.Abs(smileL - smileR) <= 0.11f
+        _faceQuiet &= quiet && raw[(int)JawOpen] <= _tuning.RestJaw && smile <= 0.27f && MathF.Abs(smileL - smileR) <= 0.11f
             && raw[(int)MouthPucker] <= 0.36f && raw[(int)MouthFunnel] <= 0.13f && raw[(int)CheekPuff] <= 0.16f
             && MathF.Max(raw[(int)MouthPressL], raw[(int)MouthPressR]) <= 0.12f
             && MathF.Max(raw[(int)MouthFrownL], raw[(int)MouthFrownR]) <= 0.14f
@@ -256,25 +262,23 @@ public sealed class SessionCalibration
         return values[lo] + (values[(int)MathF.Ceiling(index)] - values[lo]) * (index - lo);
     }
 
-    private static bool UpperChannel(PicoShape shape) => shape is EyeWideL or EyeWideR or EyeSquintL or EyeSquintR
-        or BrowDownL or BrowDownR or BrowInnerUp or BrowOuterUpL or BrowOuterUpR;
-
     private static float Upper(ReadOnlySpan<float> raw)
     {
         float max = 0;
         for (int i = 0; i < Shapes; i++)
-            if (UpperChannel((PicoShape)i)) max = MathF.Max(max, raw[i]);
+            if (SessionTuning.IsUpper((PicoShape)i)) max = MathF.Max(max, raw[i]);
         return max;
     }
 
-    private static float Cap(PicoShape shape) => shape switch
+    private float Cap(PicoShape shape) => shape switch
     {
         MouthRollLower => 0.56f,
         MouthClose or MouthShrugLower or MouthShrugUpper or MouthStretchL or MouthStretchR or MouthDimpleL or MouthDimpleR => 0.40f,
         JawLeft or JawRight or MouthPucker => 0.30f,
-        JawOpen or MouthSmileL or MouthSmileR or CheekSquintL or CheekSquintR => 0.24f,
+        JawOpen => _tuning.RestJaw,
+        MouthSmileL or MouthSmileR or CheekSquintL or CheekSquintR => 0.24f,
         MouthPressL or MouthPressR or MouthFunnel or MouthFrownL or MouthFrownR or CheekPuff => 0.12f,
-        _ => UpperChannel(shape) ? 0.12f : 0.20f
+        _ => SessionTuning.IsUpper(shape) ? 0.12f : 0.20f
     };
 
     internal float Normalize(int index, float raw)
@@ -286,24 +290,6 @@ public sealed class SessionCalibration
     internal float Shape(PicoShape shape, float value)
     {
         if (_fade == 0) return value;
-        return value + (Respond(shape, value) - value) * _fade;
+        return value + (_tuning.Respond(shape, value) - value) * _fade;
     }
-
-    /// <summary>Expression response of Auto once the face baseline is learned.</summary>
-    internal static float Respond(PicoShape shape, float value)
-    {
-        if (shape is MouthSmileL or MouthSmileR or MouthPucker or CheekPuff)
-            return value <= 0.04f ? value : value <= 0.46f
-                ? 0.04f + (value - 0.04f) * (0.82f / 0.42f)
-                : 0.86f + (value - 0.46f) * (0.14f / 0.54f);
-        if (shape == JawOpen || UpperChannel(shape))
-            return 1f - MathF.Pow(1f - value, shape is EyeSquintL or EyeSquintR ? 2.4f : 1.5f);
-        return value;
-    }
-
-    internal const float BlinkClosed = 0.85f;
-
-    /// <summary>Vertical gain that gives both directions the same reach around the learned center.</summary>
-    internal static float VerticalGain(float centerY, bool up) =>
-        Math.Clamp(0.8f / (up ? 0.32f - centerY : 0.50f + centerY), 1.6f, 3f);
 }

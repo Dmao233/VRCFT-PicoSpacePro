@@ -24,7 +24,7 @@ public sealed class CalibrationLockService(LiveConfigService config, string data
 
     public SnapshotChoice Choose(SessionSnapshot? studio, bool studioLive, bool vrcftRunning, DateTime utcNow)
     {
-        var module = SessionSnapshot.TryRead(Path.Combine(dataRoot, SessionSnapshot.FileName));
+        var module = SessionSnapshot.TryRead(Path.Combine(dataRoot, config.Headset.SnapshotFileName));
         // The module clears its file at startup, so while VRCFT runs the file belongs to this session.
         if (vrcftRunning) return new(module, module == null ? null : "vrcft", false);
         if (studioLive && studio != null) return new(studio, "studio", false);
@@ -38,10 +38,11 @@ public sealed class CalibrationLockService(LiveConfigService config, string data
     {
         var fit = choice.Snapshot;
         if (fit is not { AnyLocked: true }) throw new InvalidOperationException("unlocked");
+        var tuning = config.Headset.Session;
         bool eye = false, face = false;
         config.Update(doc =>
         {
-            var current = LiveConfigService.Parse(doc);
+            var current = config.Parse(doc);
             if (current.CalibrationMode != CalibrationMode.Auto) throw new InvalidOperationException("mode");
             // A part the user switched off is already static. Its current values are kept.
             eye = current.AutoEye && fit.EyeLocked;
@@ -57,9 +58,9 @@ public sealed class CalibrationLockService(LiveConfigService config, string data
                 eyes["GazeRestOffsetX"] = Math.Clamp(fit.CenterX, -0.3f, 0.3f);
                 eyes["GazeRestOffsetY"] = centerY;
                 // Auto derives these three. Personal reads them from the file.
-                eyes["BlinkClosedThreshold"] = SessionCalibration.BlinkClosed;
-                eyes["GazeGainUp"] = SessionCalibration.VerticalGain(centerY, up: true);
-                eyes["GazeGainDown"] = SessionCalibration.VerticalGain(centerY, up: false);
+                eyes["BlinkClosedThreshold"] = tuning.BlinkClosed;
+                eyes["GazeGainUp"] = tuning.VerticalGain(centerY, up: true);
+                eyes["GazeGainDown"] = tuning.VerticalGain(centerY, up: false);
             }
             var channels = new JsonObject();
             if (face)
@@ -76,7 +77,7 @@ public sealed class CalibrationLockService(LiveConfigService config, string data
             {
                 ["SchemaVersion"] = PicoSpaceProConfig.CurrentSchema,
                 ["CalibrationMode"] = nameof(CalibrationMode.Personal),
-                ["Preset"] = ConfigPresets.PersonalName,
+                ["Preset"] = config.Headset.PersonalPreset,
                 ["AutoEye"] = false,
                 ["AutoFace"] = false,
                 ["SessionResponse"] = face,

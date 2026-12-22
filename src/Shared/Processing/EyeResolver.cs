@@ -20,8 +20,9 @@ public readonly record struct ResolvedEyesResult(
 /// + clamped vergence, guarded adaptive baseline tracking, single-eye wink collapse latching,
 /// and restrained physiological eyelid-gaze coupling.
 /// </summary>
-public sealed class EyeResolver
+public sealed class EyeResolver(SessionTuning? sessionTuning = null)
 {
+    private readonly SessionTuning _tuning = sessionTuning ?? SessionTuning.SpacePro;
     private readonly OneEuroFilter _leftGazeX = new();
     private readonly OneEuroFilter _leftGazeY = new();
     private readonly OneEuroFilter _rightGazeX = new();
@@ -103,7 +104,7 @@ public sealed class EyeResolver
         }
         else
         {
-            float closed = auto ? SessionCalibration.BlinkClosed : config.BlinkClosedThreshold;
+            float closed = auto ? _tuning.BlinkClosed : config.BlinkClosedThreshold;
             float l = NormalizeBlink(rawBlinkL, floor.X + smileBonus, closed);
             float r = NormalizeBlink(rawBlinkR, floor.Y + smileBonus, closed);
             bilateral = MathF.Min(l, r);
@@ -112,12 +113,13 @@ public sealed class EyeResolver
             rightOpen = ShapeOpenness(r, config);
         }
 
-        (float lx, float ly) = ShapeStaticGaze(rawLeftX - center.X, rawLeftY - center.Y, config, auto, center.Y);
-        (float rx, float ry) = ShapeStaticGaze(rawRightX - center.X, rawRightY - center.Y, config, auto, center.Y);
+        (float lx, float ly) = ShapeStaticGaze(rawLeftX - center.X, rawLeftY - center.Y, config, auto ? _tuning : null, center.Y);
+        (float rx, float ry) = ShapeStaticGaze(rawRightX - center.X, rawRightY - center.Y, config, auto ? _tuning : null, center.Y);
 
         // 3. Conjugate gaze decomposition + clamped vergence reconstruction
         if (config.Conjugate.Enabled)
         {
+            if (config.Conjugate.FollowOpenEye) FollowOpenEye(ref lx, ref ly, ref rx, ref ry, leftOpen, rightOpen);
             ApplyConjugateAndClampedVergence(ref lx, ref ly, ref rx, ref ry, config.Conjugate);
         }
 
@@ -162,6 +164,24 @@ public sealed class EyeResolver
         return new ResolvedEyesResult(
             new ResolvedEyeState(lx, ly, leftOpen, pupilMm),
             new ResolvedEyeState(rx, ry, rightOpen, pupilMm));
+    }
+
+    /// <summary>Blends the gaze of the eye that is more closed toward the other one. Equal lids change nothing.</summary>
+    public static void FollowOpenEye(ref float lx, ref float ly, ref float rx, ref float ry, float leftOpen, float rightOpen)
+    {
+        // The pupil is hidden below about a tenth of full opening and safely visible from about half.
+        static float Visible(float open) => Math.Clamp((open - 0.10f) / 0.35f, 0f, 1f);
+        float lead = Visible(rightOpen) - Visible(leftOpen);
+        if (lead > 0f)
+        {
+            lx += (rx - lx) * lead;
+            ly += (ry - ly) * lead;
+        }
+        else if (lead < 0f)
+        {
+            rx += (rx - lx) * lead;
+            ry += (ry - ly) * lead;
+        }
     }
 
     public static void ApplyConjugateAndClampedVergence(
@@ -210,7 +230,7 @@ public sealed class EyeResolver
         return open;
     }
 
-    private static (float x, float y) ShapeStaticGaze(float rawX, float rawY, EyeConfig config, bool auto, float centerY)
+    private static (float x, float y) ShapeStaticGaze(float rawX, float rawY, EyeConfig config, SessionTuning? auto, float centerY)
     {
         float dzX = ApplyRadialDeadzoneComponent(rawX, rawY, config.GazeDeadzone, isX: true);
         float dzY = ApplyRadialDeadzoneComponent(rawX, rawY, config.GazeDeadzone, isX: false);
@@ -219,8 +239,8 @@ public sealed class EyeResolver
             ? (config.GazeGainUp > 0f ? config.GazeGainUp : config.GazeGainY)
             : (config.GazeGainDown > 0f ? config.GazeGainDown : config.GazeGainY);
 
-        if (auto)
-            gainY = SessionCalibration.VerticalGain(centerY, dzY >= 0);
+        if (auto != null)
+            gainY = auto.VerticalGain(centerY, dzY >= 0);
 
         float x = Math.Clamp(dzX * config.GazeGainX, -1f, 1f);
         float y = Math.Clamp(dzY * gainY, -1f, 1f);

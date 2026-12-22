@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using VRCFaceTracking;
-using VRCFaceTracking.Core.Library;
 using VRCFaceTracking.Core.Params.Data;
 using VRCFaceTracking.Core.Types;
 using VRCFT.PicoSpacePro.Configuration;
@@ -12,11 +11,14 @@ using VRCFT.PicoSpacePro.Transport;
 namespace VRCFT.PicoSpacePro.Sdk;
 
 /// <summary>
-/// VRCFaceTracking ExtTrackingModule entry point for PICO Space Pro.
-/// Enforces strict (ownsEye, ownsFace) SDK ownership boundaries and VRCFT 6 vs 5.x pupil conventions.
+/// Everything a tracking module does, for either headset. Enforces strict (ownsEye, ownsFace) ownership
+/// boundaries and VRCFT 6 vs 5.x pupil conventions.
+/// Modules hold one of these instead of inheriting from it: VRCFT 5.2 only accepts a class whose direct base is
+/// ExtTrackingModule, and takes the first subclass it finds in the assembly.
 /// </summary>
-public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
+public sealed class TrackingModuleHost(HeadsetProfile headset)
 {
+    private ILogger? Logger;
     private readonly ProcessedTrackingResult _resultBuffer = new();
     private readonly object _lifecycleLock = new();
 
@@ -32,44 +34,47 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
     private int _hostMajorVersion = 6;
     private StreamConnectionState _lastLoggedState = StreamConnectionState.Stopped;
 
-    public override (bool SupportsEye, bool SupportsExpression) Supported => (true, true);
+    public ModuleMetadata Information { get; private set; }
 
-    public override (bool eyeSuccess, bool expressionSuccess) Initialize(bool eyeAvailable, bool expressionAvailable)
+    public (bool eyeSuccess, bool expressionSuccess) Initialize(bool eyeAvailable, bool expressionAvailable, ILogger? logger)
     {
         lock (_lifecycleLock)
         {
+            Logger = logger;
             _ownsEye = eyeAvailable;
             _ownsFace = expressionAvailable;
 
             if (!_ownsEye && !_ownsFace)
             {
-                Logger?.LogInformation("PICO Space Pro module skipped: neither eye nor expression tracking is requested.");
+                Logger?.LogInformation("{Headset} module skipped: neither eye nor expression tracking is requested.", headset.DisplayName);
                 return (false, false);
             }
 
             _hostMajorVersion = DetectHostMajorVersion();
 
-            string moduleDir = Path.GetDirectoryName(typeof(PicoSpaceProTrackingModule).Assembly.Location)
+            string moduleDir = Path.GetDirectoryName(typeof(TrackingModuleHost).Assembly.Location)
                 ?? AppContext.BaseDirectory;
-            string configPath = LiveConfigManager.ResolveDefaultConfigPath(moduleDir);
+            string configPath = LiveConfigManager.ResolveDefaultConfigPath(headset, moduleDir);
 
-            _configManager = new LiveConfigManager(configPath, debounceMs: 200, logger: Logger);
+            _configManager = new LiveConfigManager(configPath, debounceMs: 200, logger: Logger, headset);
             _configManager.LoadOrInitialize(createDefaultIfMissing: true);
 
             PicoSpaceProConfig cfg = _configManager.Current;
             DetectedPicoRuntime detectedRuntime = PicoProcessDetector.Detect();
-            string displayName = PicoProcessDetector.ResolveModuleDisplayName(cfg.ModuleDisplayName, detectedRuntime);
+            string displayName = PicoProcessDetector.ResolveModuleDisplayName(cfg.ModuleDisplayName, detectedRuntime, headset);
 
-            ModuleInformation = new ModuleMetadata
+            WarnAboutOtherModule(moduleDir);
+
+            Information = new ModuleMetadata
             {
                 Name = displayName,
-                StaticImages = ModuleIconLoader.LoadStaticImages(moduleDir)
+                StaticImages = ModuleIconLoader.LoadStaticImages(headset, moduleDir)
             };
 
-            _pipeline = new PspSignalPipeline(cfg);
+            _pipeline = new PspSignalPipeline(cfg, headset);
             _configManager.ConfigReloaded += _pipeline.QueueConfig;
             _configManager.StartWatching();
-            _snapshots = new SessionSnapshotWriter(Path.GetDirectoryName(configPath) ?? moduleDir);
+            _snapshots = new SessionSnapshotWriter(Path.GetDirectoryName(configPath) ?? moduleDir, headset);
             _snapshots.Clear();
 
             var receiverOptions = new UdpReceiverOptions
@@ -80,7 +85,8 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
                 EnableBodyOnly = cfg.Transport.EnableBodyOnly,
                 LocalOnly = cfg.Transport.LocalOnly,
                 StaleTimeoutMs = cfg.Transport.StaleTimeoutMs,
-                DeduplicateTimestamps = cfg.Transport.DeduplicateTimestamps
+                DeduplicateTimestamps = cfg.Transport.DeduplicateTimestamps,
+                AcceptCompactPackets = headset.AcceptCompactPackets
             };
 
             _receiver = new UdpStreamingReceiver(receiverOptions, Logger);
@@ -93,7 +99,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             }
             if (!bound)
             {
-                Logger?.LogError("Failed to bind PICO Space Pro UDP listeners.");
+                Logger?.LogError("Failed to bind {Headset} UDP listeners.", headset.DisplayName);
                 TeardownInternal();
                 return (false, false);
             }
@@ -116,14 +122,8 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
         }
     }
 
-    public override void Update()
+    public void Update()
     {
-        if (Status != ModuleState.Active)
-        {
-            Thread.Sleep(25);
-            return;
-        }
-
         UdpStreamingReceiver? receiver = _receiver;
         PspSignalPipeline? pipeline = _pipeline;
         if (receiver == null || pipeline == null)
@@ -136,7 +136,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
         if (state != _lastLoggedState)
         {
             _lastLoggedState = state;
-            Logger?.LogInformation("PICO Space Pro stream state changed to {State}", state);
+            Logger?.LogInformation("{Headset} stream state changed to {State}", headset.DisplayName, state);
         }
 
         if (!receiver.TryTakeLatestFrame(out PicoTrackingFrame? frame) || frame == null)
@@ -145,28 +145,35 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             return;
         }
 
-        if (pipeline.ApplyPendingConfig())
+        try
         {
-            lock (_lifecycleLock)
+            if (pipeline.ApplyPendingConfig())
             {
-                if (_pipeline != pipeline) return;
-                SyncExternalTongueListener(pipeline.Config.ExternalTongue);
+                lock (_lifecycleLock)
+                {
+                    if (_pipeline != pipeline) return;
+                    SyncExternalTongueListener(pipeline.Config.ExternalTongue);
+                }
             }
-        }
 
-        ExternalTongueSnapshot? extSnapshot = null;
-        ExternalTongueReceiver? extReceiver = _externalTongue;
-        if (extReceiver != null && extReceiver.TryGetFreshSnapshot(out ExternalTongueSnapshot freshExt))
+            ExternalTongueSnapshot? extSnapshot = null;
+            ExternalTongueReceiver? extReceiver = _externalTongue;
+            if (extReceiver != null && extReceiver.TryGetFreshSnapshot(out ExternalTongueSnapshot freshExt))
+            {
+                extSnapshot = freshExt;
+            }
+
+            if (!pipeline.ProcessFrame(frame, _hostMajorVersion, extSnapshot, _resultBuffer)) return;
+        }
+        finally
         {
-            extSnapshot = freshExt;
+            receiver.Recycle(frame);
         }
-
-        if (!pipeline.ProcessFrame(frame, _hostMajorVersion, extSnapshot, _resultBuffer)) return;
         ApplyToUnifiedTracking(UnifiedTracking.Data, _resultBuffer, _ownsEye, _ownsFace);
         _snapshots?.Observe(pipeline.Session, pipeline.Config.CalibrationMode, Environment.TickCount64);
     }
 
-    public override void Teardown()
+    public void Teardown()
     {
         lock (_lifecycleLock)
         {
@@ -234,6 +241,16 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
     {
         Version? ver = typeof(UnifiedTracking).Assembly.GetName().Version;
         return ver?.Major ?? 6;
+    }
+
+    // Both modules listen on the same UDP ports, and Windows gives each datagram to only one of them.
+    private void WarnAboutOtherModule(string moduleDir)
+    {
+        string? libs = Path.GetDirectoryName(moduleDir);
+        if (libs == null) return;
+        foreach (var other in HeadsetProfile.All)
+            if (other != headset && File.Exists(Path.Combine(libs, other.ModuleId, other.DllFileName)))
+                Logger?.LogWarning("The {Other} module is installed as well. Keep only one, or tracking data will go missing.", other.DisplayName);
     }
 
     private void SyncExternalTongueListener(ExternalTongueConfig extCfg)

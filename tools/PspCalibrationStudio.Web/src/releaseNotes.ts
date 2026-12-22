@@ -1,4 +1,4 @@
-import { BellRing, Box, Eye, Lock, MonitorCheck, ScanFace, SlidersHorizontal, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BellRing, Box, Eye, Lock, Mail, MonitorCheck, ScanFace, SlidersHorizontal, Smile, Sparkles, type LucideIcon } from "lucide-react";
 
 type Text = { en: string; zh: string };
 export type LocalRelease = {
@@ -10,6 +10,48 @@ export type LocalRelease = {
 
 /** Newest first. The first entry must describe the version being built. */
 export const releases: LocalRelease[] = [
+  {
+    version: "1.5.0",
+    title: { en: "PICO 4 Pro gets its own module", zh: "PICO 4 Pro 有了专属模块" },
+    lead: {
+      en: "Studio now looks after two headsets. PICO Space Pro tracking stays exactly as it was in 1.4.1.",
+      zh: "Studio 现在同时支持两款头显。PICO Space Pro 的追踪效果与 1.4.1 完全一致。",
+    },
+    items: [
+      {
+        icon: Eye,
+        title: { en: "Two eyes that move on their own", zh: "左右眼各自独立" },
+        body: {
+          en: "The PICO 4 Pro module keeps each eye's own blink and gaze, so winks look crisp and the open eye stays on target.",
+          zh: "PICO 4 Pro 模块保留每只眼睛自己的眨眼和视线，单眼眨眼更干脆，睁着的那只也不会被带偏。",
+        },
+      },
+      {
+        icon: Smile,
+        title: { en: "The whole face, tuned for PICO 4 Pro", zh: "整张脸都为 PICO 4 Pro 调过" },
+        body: {
+          en: "Learns your resting jaw and mouth in 2–3 seconds, then shapes speech, smiles, cheeks and tongue for its lower camera.",
+          zh: "2–3 秒学会你放松时的下巴和嘴型，再按下方相机的特点处理说话、微笑、脸颊和舌头。",
+        },
+      },
+      {
+        icon: ArrowLeftRight,
+        title: { en: "Pick your headset in Modules", zh: "在模块管理里选头显" },
+        body: {
+          en: "Each headset has its own module and settings. Switching backs up the other module, and you can go back in one click.",
+          zh: "两款头显的模块和配置互不影响。切换时会先备份另一个模块，点一下就能换回来。",
+        },
+      },
+      {
+        icon: Mail,
+        title: { en: "Captures name the headset", zh: "采集包会注明头显" },
+        body: {
+          en: "Anonymous calibration ZIPs now say which headset they came from. PICO 4 Pro recordings are especially welcome.",
+          zh: "匿名校准数据包会写明来自哪款头显。PICO 4 Pro 的采集数据尤其欢迎投稿。",
+        },
+      },
+    ],
+  },
   {
     version: "1.4.1",
     title: { en: "Calibrate once, then keep it", zh: "校准一次，就此固定" },

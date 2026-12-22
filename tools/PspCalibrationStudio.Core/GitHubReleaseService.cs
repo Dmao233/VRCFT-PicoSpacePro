@@ -2,13 +2,14 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
 public sealed record GitHubRelease(string ModuleVersion, string StudioVersion, string ReleaseNotes, DateTimeOffset? PublishedAt,
     IReadOnlyDictionary<string, Uri> Assets)
 {
-    public Uri? For(string tfm) => Assets.GetValueOrDefault(GitHubReleaseService.AssetName(tfm));
+    public Uri? For(string tfm, HeadsetProfile? headset = null) => Assets.GetValueOrDefault(GitHubReleaseService.AssetName(tfm, headset));
 }
 
 public sealed class GitHubReleaseService(HttpClient client)
@@ -17,8 +18,11 @@ public sealed class GitHubReleaseService(HttpClient client)
     public const string Latest = "https://api.github.com/repos/Dmao233/VRCFT-PicoSpacePro/releases/latest";
     public const string StudioAsset = "PspCalibrationStudio-win-x64.zip";
 
-    public static string AssetName(string tfm) => tfm is "net7.0" or "net10.0"
-        ? $"VRCFT-PicoSpacePro-{tfm}.zip" : throw new ArgumentException(nameof(tfm));
+    public static readonly string[] Runtimes = ["net7.0", "net10.0"];
+    public static string AssetName(string tfm, HeadsetProfile? headset = null) => Runtimes.Contains(tfm)
+        ? $"{(headset ?? HeadsetProfile.PicoSpacePro).PackageName}-{tfm}.zip" : throw new ArgumentException(nameof(tfm));
+    private static readonly HashSet<string> KnownAssets =
+        [StudioAsset, .. HeadsetProfile.All.SelectMany(p => Runtimes.Select(tfm => AssetName(tfm, p)))];
 
     private static readonly Regex SemVer = new(
         @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*))?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?\z",
@@ -66,7 +70,7 @@ public sealed class GitHubReleaseService(HttpClient client)
         foreach (var item in root.GetProperty("assets").EnumerateArray())
         {
             string name = item.GetProperty("name").GetString() ?? "";
-            if (name != AssetName("net7.0") && name != AssetName("net10.0") && name != StudioAsset) continue;
+            if (!KnownAssets.Contains(name)) continue;
             string url = item.GetProperty("browser_download_url").GetString() ?? "";
             if (url == $"{Repo}/releases/download/{tag}/{name}") assets.Add(name, new Uri(url));
         }
@@ -117,11 +121,12 @@ public sealed class GitHubReleaseService(HttpClient client)
             or InvalidOperationException or KeyNotFoundException) { return null; }
     }
 
-    public async Task<MemoryStream> DownloadAsync(GitHubRelease release, string tfm, IProgress<int> progress, CancellationToken token = default)
+    public async Task<MemoryStream> DownloadAsync(GitHubRelease release, string tfm, IProgress<int> progress,
+        HeadsetProfile? headset = null, CancellationToken token = default)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(60));
-        using var request = Request(release.For(tfm) ?? throw new InvalidOperationException());
+        using var request = Request(release.For(tfm, headset) ?? throw new InvalidOperationException());
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);

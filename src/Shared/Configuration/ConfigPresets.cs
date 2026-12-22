@@ -10,21 +10,20 @@ public static class ConfigPresets
     public const string PspDefaultName = "PspDefault";
 
     public const string PersonalName = "PspCalibrated";
-    public const string MinimalAutoJson = """
-        {
-          "SchemaVersion": 2,
-          "CalibrationMode": "Auto",
-          "Preset": "PspDefault"
-        }
-        """;
+    public const string P4pDefaultName = "P4pDefault";
+    public const string P4pPersonalName = "P4pCalibrated";
 
-    public static PicoSpaceProConfig CreatePreset(string? name) => name?.ToUpperInvariant() switch
+    public static PicoSpaceProConfig CreatePreset(string? name, HeadsetProfile? headset = null)
     {
-        "RAWNEUTRAL" or "RAW" => CreateRawNeutral(),
-        "PSPCALIBRATED" or "PERSONAL" => CreatePersonal(),
-        "LEGACY" => CreateLegacy(),
-        _ => CreatePspDefault()
-    };
+        headset ??= HeadsetProfile.PicoSpacePro;
+        return name?.ToUpperInvariant() switch
+        {
+            "RAWNEUTRAL" or "RAW" => CreateRawNeutral(),
+            "PSPCALIBRATED" or "P4PCALIBRATED" or "PERSONAL" => CreatePersonal(headset),
+            "LEGACY" when headset.HasLegacySchema => CreateLegacy(),
+            _ => headset.CreateDefault()
+        };
+    }
 
     public static PicoSpaceProConfig CreatePspDefault() => new()
     {
@@ -36,11 +35,55 @@ public static class ConfigPresets
         }
     };
 
-    public static PicoSpaceProConfig CreatePersonal()
+    /// <summary>
+    /// PICO 4 Pro has one eye camera per eye, a faster eye signal and a wider native range than Space Pro.
+    /// These defaults keep each eye's own lid and gaze, and correct less everywhere.
+    /// </summary>
+    public static PicoSpaceProConfig CreateP4pDefault() => new()
     {
-        var cfg = CreatePspDefault();
+        Preset = P4pDefaultName,
+        SmileBlinkSlope = 0.28f,
+        SmileBlinkCap = 0.12f,
+        Eye = new EyeConfig
+        {
+            GazeGainX = 1.15f, GazeGainY = 1.30f, GazeGainUp = 1.45f, GazeGainDown = 1.25f,
+            BlinkOpenThreshold = 0.10f,
+            Dynamics = new EyeGazeDynamicsConfig
+            {
+                SaccadeSpeedThreshold = 0.60f, SaccadeStepThreshold = 0.012f,
+                SaccadeFrequencyHz = 32f, FixationFrequencyHz = 10f, StateBlendTimeMs = 30f
+            },
+            // Vertical disparity is never natural, so it is damped more than convergence.
+            Conjugate = new EyeConjugateConfig
+            {
+                ConjugateWeightX = 0.12f, ConjugateWeightY = 0.35f, MaxVergenceDelta = 0.35f, FollowOpenEye = true
+            },
+            // The lids are measured per eye. Following the gaze as well would count the same motion twice.
+            EyelidGazeCoupling = new EyeEyelidGazeCouplingConfig
+            {
+                Enabled = false, DownwardDroopWeight = 0.08f, UpwardLiftWeight = 0.03f
+            },
+            // Bridge a brief dropout only. Two eyes resting half closed after a wink are real here.
+            WinkLatch = new EyeWinkLatchConfig
+            {
+                TriggerHigh = 0.75f, TriggerLow = 0.25f, CollapseLow = 0.40f, SymmetryBand = 0.06f, MaxHoldSeconds = 0.25f
+            }
+        },
+        Filter = new FilterConfig { MinCutoff = 2.4f, Beta = 10f },
+        Symmetry = new SymmetryConfig { BlendFactor = 0.12f, MaxDeltaForBlend = 0.25f },
+        Coupling = new CouplingConfig { FrownJawAttenuation = 0.35f, SmileRollSuppression = 0.40f, SquintBlinkProtection = 0.45f },
+        Tongue = new TongueConfig
+        {
+            ActivationFloor = 0.04f, Gain = 1.05f, Gamma = 0.85f, RiseTimeMs = 40f, FallTimeMs = 110f, HoldMs = 70f
+        }
+    };
+
+    public static PicoSpaceProConfig CreatePersonal(HeadsetProfile? headset = null)
+    {
+        headset ??= HeadsetProfile.PicoSpacePro;
+        var cfg = headset.CreateDefault();
         cfg.CalibrationMode = CalibrationMode.Personal;
-        cfg.Preset = PersonalName;
+        cfg.Preset = headset.PersonalPreset;
         cfg.AutoFace = cfg.AutoEye = false;
         cfg.Eye.AdaptiveBaseline.Enabled = false;
         return cfg;
@@ -279,23 +322,26 @@ public static class ConfigPresets
         return cfg;
     }
 
-    public static PicoSpaceProConfig Load(string json) => Load(json, out _);
+    public static PicoSpaceProConfig Load(string json, HeadsetProfile? headset = null) => Load(json, out _, headset);
 
     // Resolve sparse fields before deserializing. A CLR default cannot tell an omitted
     // field from an explicit zero. This path is shared by the host, Studio and replay.
-    public static PicoSpaceProConfig Load(string json, out List<string> warnings)
+    public static PicoSpaceProConfig Load(string json, out List<string> warnings, HeadsetProfile? headset = null)
     {
+        headset ??= HeadsetProfile.PicoSpacePro;
         var options = PicoSpaceProConfig.SerializerOptions;
         var nodes = new JsonNodeOptions { PropertyNameCaseInsensitive = true };
         var source = JsonNode.Parse(json, nodes, new JsonDocumentOptions
         {
             AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip
         }) as JsonObject ?? throw new JsonException("Expected a configuration object.");
-        int version = source["SchemaVersion"]?.GetValue<int>() ?? 1;
-        if (version > PicoSpaceProConfig.CurrentSchema) throw new JsonException("Unsupported schema.");
-        var name = source["Preset"]?.GetValue<string>() ?? PspDefaultName;
+        int version = source["SchemaVersion"]?.GetValue<int>()
+            ?? (headset.HasLegacySchema ? 1 : PicoSpaceProConfig.CurrentSchema);
+        if (version > PicoSpaceProConfig.CurrentSchema || (version < PicoSpaceProConfig.CurrentSchema && !headset.HasLegacySchema)) throw new JsonException("Unsupported schema.");
+        var name = source["Preset"]?.GetValue<string>() ?? headset.DefaultPreset;
         var mode = source["CalibrationMode"]?.Deserialize<CalibrationMode>(options)
-            ?? CreatePreset(name).CalibrationMode;
+            ?? CreatePreset(name, headset).CalibrationMode;
+        if (mode == CalibrationMode.Legacy && !headset.HasLegacySchema) throw new JsonException("Invalid calibration mode.");
         bool migrate = version < 2 && source["CalibrationMode"] == null;
         bool oldRaw = migrate && mode == CalibrationMode.Raw;
         if (migrate && mode is CalibrationMode.Auto or CalibrationMode.Raw)
@@ -319,8 +365,8 @@ public static class ConfigPresets
 
         var baseline = mode switch
         {
-            CalibrationMode.Auto => CreatePspDefault(),
-            CalibrationMode.Personal => CreatePersonal(),
+            CalibrationMode.Auto => headset.CreateDefault(),
+            CalibrationMode.Personal => CreatePersonal(headset),
             CalibrationMode.Raw => CreateRawNeutral(),
             CalibrationMode.Legacy when oldRaw => CreateRawNeutral(),
             CalibrationMode.Legacy when migrate => CreateV1Overrides(),

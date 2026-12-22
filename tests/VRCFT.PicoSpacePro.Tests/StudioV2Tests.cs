@@ -79,7 +79,7 @@ public sealed class StudioV2Tests : IDisposable
             }
             Write("module.json", JsonSerializer.Serialize(new
             {
-                ModuleInstallerService.ModuleId, Version = version, AuthorName = "Dmao233", DllFileName = "PicoSpaceProModule.dll",
+                HeadsetProfile.PicoSpacePro.ModuleId, Version = version, AuthorName = "Dmao233", DllFileName = "PicoSpaceProModule.dll",
                 DownloadUrl = $"{GitHubReleaseService.Repo}/releases/latest/download/VRCFT-PicoSpacePro-{downloadTfm}.zip"
             }));
             Write("LICENSE", "MITNC-1.0");
@@ -177,7 +177,7 @@ public sealed class StudioV2Tests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Assert.Contains("PspCalibrationStudio/1.4.1", request.Headers.UserAgent.ToString());
+            Assert.Contains("PspCalibrationStudio/1.5.0", request.Headers.UserAgent.ToString());
             return Task.FromResult(reply(request));
         }
     }
@@ -194,7 +194,7 @@ public sealed class StudioV2Tests : IDisposable
         string json = JsonSerializer.Serialize(new
         {
             tag_name = "v1.4.0", body = "Studio: 1.4.1\nModule: 1.4.0",
-            assets = new[] { "net10.0", "net7.0" }.Select(GitHubReleaseService.AssetName)
+            assets = new[] { "net10.0", "net7.0" }.Select(tfm => GitHubReleaseService.AssetName(tfm))
                 .Select(name => new { name, browser_download_url = $"{GitHubReleaseService.Repo}/releases/download/v1.4.0/{name}" })
         });
         using var http = new HttpClient(new FakeHttp(request =>
@@ -411,7 +411,7 @@ public sealed class StudioV2Tests : IDisposable
         Assert.True(Assert.Single(ModuleInstallerService.InspectConnect(_root)).Invalid);
         Assert.ThrowsAny<JsonException>(() => ModuleInstallerService.InspectConnect(_root, true));
         Assert.Equal("{broken", File.ReadAllText(settings));
-        var path = Path.Combine(Dir("CustomLibs", ModuleInstallerService.ModuleId), "VirtualDesktopModule.dll");
+        var path = Path.Combine(Dir("CustomLibs", HeadsetProfile.PicoSpacePro.ModuleId), "VirtualDesktopModule.dll");
         File.WriteAllText(path, "untouched");
         using var package = Package("1.3.0");
         var installer = new ModuleInstallerService(_root);
@@ -425,7 +425,7 @@ public sealed class StudioV2Tests : IDisposable
         var installer = new ModuleInstallerService(_root);
         using var stream = Package("1.3.0");
         installer.Install(stream, "net10.0");
-        string metadata = Path.Combine(_root, "CustomLibs", ModuleInstallerService.ModuleId, "module.json");
+        string metadata = Path.Combine(_root, "CustomLibs", HeadsetProfile.PicoSpacePro.ModuleId, "module.json");
         File.WriteAllText(metadata, File.ReadAllText(metadata).Replace("1.3.0", "1.4.0"));
         Assert.Throws<IOException>(installer.Rollback);
         Assert.Equal("1.4.0", installer.Installed()!.Version);

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { CircleStop, Copy, FolderOpen, ScanSearch, Wrench } from "lucide-react";
-import { rpc, useFrame } from "./bridge";
+import { Copy, FolderOpen, ScanSearch } from "lucide-react";
+import { headsets, rpc, useFrame } from "./bridge";
 import { Pill, SlidingNumber, type Status } from "./components";
 import { configStatus, connectStatus, connectValue, dataRoot, DataLocation } from "./health";
 import type { PanelProps } from "./main";
@@ -50,19 +50,15 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
     running = useFrame((f) => f.running),
     active = useFrame((f) => f.active);
   const h = studio?.health;
+  const { current: headset, other } = headsets(studio);
   const connect = connectStatus(t, h?.connect ?? []);
   const host = h?.host.tfm;
-  const matched = !!host && h?.module?.tfm === host;
+  const conflict = !!h?.conflict;
+  const matched = !!host && h?.module?.tfm === host && !conflict;
   const passed = [connect.ready, active || running, matched, h?.config === "ready" || h?.config === "missing"];
   const count = passed.filter(Boolean).length;
   const ok = t("Ready", "正常"),
     review = t("Needs review", "待处理");
-  const stop = (
-    <button disabled={busy} onClick={() => act(async () => update(await rpc("stop")))}>
-      <CircleStop />
-      {t("Stop VRCFT", "关闭 VRCFT")}
-    </button>
-  );
   return (
     <div className="diagnostics">
       <aside className="summary">
@@ -90,21 +86,12 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
           status={connect.ready ? ok : review}
           hint={
             h?.connect.length
-              ? t("Face tracking uses mode 1 and protocol 2.", "面部追踪使用模式 1、协议 2。")
+              ? connect.ready
+                ? t("Face tracking uses mode 1 and protocol 2.", "面部追踪使用模式 1、协议 2。")
+                : t("Needs mode 1 and protocol 2. Modules can set both.", "需要模式 1、协议 2，可在模块管理中一键设置。")
               : t("Open PICO Connect once to create its settings.", "请先启动一次 PICO Connect 以创建配置。")
           }
           readings={(h?.connect ?? []).map((c) => [connect.name(c.tmp), connectValue(t, c)])}
-          action={
-            connect.repairable && (
-              <button
-                disabled={busy || connect.invalid}
-                onClick={() => act(async () => update(await rpc("repair")))}
-              >
-                <Wrench />
-                {t("Repair", "备份并修复")}
-              </button>
-            )
-          }
         />
         <Check
           index={2}
@@ -132,7 +119,6 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
               t("Port busy", "端口占用")
             ),
           ])}
-          action={running && stop}
         />
         <Check
           index={3}
@@ -140,7 +126,9 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
           state={matched ? "ok" : "warn"}
           status={matched ? ok : review}
           hint={
-            host && h?.module && !matched
+            conflict
+              ? t(`The ${other.name} module is installed too. Keep one in Modules.`, `还装了 ${other.name} 模块，请在模块管理中只留一个。`)
+              : host && h?.module && !matched
               ? t("Runtime mismatch. Reinstall the module.", "运行时不匹配，请重新安装模块。")
               : h?.host.ambiguous
                 ? t("Several runtimes found. Pick one in Modules.", "存在多个运行时，请在模块管理中选择。")
@@ -158,7 +146,7 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
                   : t("Unknown", "未知"),
             ],
             [
-              t("Module", "模块"),
+              headset.name,
               h?.module
                 ? h.module.version + " · " + h.module.tfm
                 : h?.invalidModule
@@ -185,7 +173,7 @@ export function Diagnostics({ t, act, busy, studio, refresh, update }: PanelProp
           status={h?.config === "missing" ? t("Using defaults", "使用默认值") : passed[3] ? ok : review}
           hint={configStatus(t, h?.config)}
           readings={[
-            [t("File", "文件"), "PicoSpaceProConfig.json"],
+            [t("File", "文件"), headset.configFile],
             [t("Folder", "目录"), h?.msix ? "MSIX LocalCache" : dataRoot()],
           ]}
           action={

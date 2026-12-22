@@ -12,7 +12,6 @@ namespace VRCFT.PicoSpacePro.Processing;
 /// </summary>
 public sealed class SessionSnapshot
 {
-    public const string FileName = "PicoSpaceProSessionSnapshot.json";
     public const int CurrentSchema = 1;
     private const int MaxBytes = 64 * 1024;
 
@@ -112,7 +111,8 @@ public sealed class SessionSnapshotWriter
     private long _nextMs = long.MinValue, _retryMs = long.MinValue;
     private Vector2 _blink;
 
-    public SessionSnapshotWriter(string directory) => FilePath = Path.Combine(directory, SessionSnapshot.FileName);
+    public SessionSnapshotWriter(string directory, HeadsetProfile? headset = null) =>
+        FilePath = Path.Combine(directory, (headset ?? HeadsetProfile.PicoSpacePro).SnapshotFileName);
     public string FilePath { get; }
     public int Writes { get; private set; }
 

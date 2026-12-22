@@ -1,7 +1,15 @@
 import { useSyncExternalStore } from "react";
 
 export type T = (en: string, zh: string) => string;
+export type HeadsetId = "PicoSpacePro" | "Pico4Pro";
 export type Health = {
+  headset: HeadsetId;
+  /** The module of the other headset is installed as well, or instead. */
+  otherModule: boolean;
+  /** Both modules are installed and would share UDP 29765. */
+  conflict: boolean;
+  /** Whose module the next rollback brings back. Null when it only removes the current one. */
+  rollbackHeadset: HeadsetId | null;
   host: { tfm: string | null; version: string | null; ambiguous: boolean };
   msix: boolean;
   running: boolean;
@@ -27,13 +35,22 @@ export type Studio = {
   version: string;
   studioState: StudioState | null;
   welcome: "none" | "onboarding" | "whatsNew";
-  bundled: string | null;
+  headsets: { id: HeadsetId; name: string; configFile: string; bundled: string | null }[];
   email: string;
   health: Health;
   locations: boolean[];
   index: number;
   stages: { key: string; titleZh: string; titleEn: string; tipZh: string; tipEn: string }[];
 };
+/** The selected headset and the other one. Names are fixed, so they also work before the desktop answers. */
+export function headsets(studio?: Studio) {
+  const other = studio?.health.headset === "Pico4Pro" ? 0 : 1;
+  const known = studio?.headsets ?? [
+    { id: "PicoSpacePro" as const, name: "PICO Space Pro", configFile: "PicoSpaceProConfig.json", bundled: null },
+    { id: "Pico4Pro" as const, name: "PICO 4 Pro", configFile: "Pico4ProConfig.json", bundled: null },
+  ];
+  return { all: known, current: known[1 - other], other: known[other] };
+}
 export type Release = {
   releaseNotes: string;
   publishedAt: string | null;

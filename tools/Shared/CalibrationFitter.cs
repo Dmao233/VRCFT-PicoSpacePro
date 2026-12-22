@@ -8,9 +8,10 @@ internal static class CalibrationFitter
     internal static PicoSpaceProConfig BuildSuggestedConfig(
         List<float>[] rawNeutral,
         List<float>[] rawAll,
-        bool hasExplicitNeutral)
+        bool hasExplicitNeutral,
+        HeadsetProfile? headset = null)
     {
-        var suggested = ConfigPresets.CreatePersonal();
+        var suggested = ConfigPresets.CreatePersonal(headset);
         for (int i = 0; i < PicoShapeConstants.ShapeCount; i++)
         {
             var shape = (PicoShape)i;
@@ -87,9 +88,12 @@ internal static class CalibrationFitter
             }
         }
 
-        float maxBlink = MathF.Max(
-            Percentile(rawAll[(int)PicoShape.EyeBlinkL], 0.98f),
-            Percentile(rawAll[(int)PicoShape.EyeBlinkR], 0.98f));
+        // One threshold serves both eyes. With a camera per eye it has to be reachable by the weaker one,
+        // or that lid would never close completely.
+        float blinkL = Percentile(rawAll[(int)PicoShape.EyeBlinkL], 0.98f);
+        float blinkR = Percentile(rawAll[(int)PicoShape.EyeBlinkR], 0.98f);
+        float maxBlink = suggested.Eye.Conjugate.FollowOpenEye && MathF.Min(blinkL, blinkR) >= 0.55f
+            ? MathF.Min(blinkL, blinkR) : MathF.Max(blinkL, blinkR);
         if (maxBlink >= 0.55f && maxBlink < 0.98f)
         {
             suggested.Eye.BlinkClosedThreshold = MathF.Round(Math.Clamp(maxBlink * 0.92f, 0.55f, 0.92f), 3);

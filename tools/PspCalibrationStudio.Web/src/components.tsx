@@ -1,6 +1,7 @@
 import { memo, useId, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
+import type { HeadsetId } from "./bridge";
 
 // Settles in roughly 200 ms without visible overshoot.
 export const spring = { type: "spring", stiffness: 560, damping: 42, mass: 0.7 } as const;
@@ -50,11 +51,38 @@ export function Segmented({
     <div className={"segmented " + className} role="group" aria-label={label}>
       {labels.map((item, i) => (
         <button key={i} aria-pressed={selected === i} disabled={disabled} onClick={() => onSelect(i)}>
-          {selected === i && <motion.i className="pill" layoutId={id} transition={spring} />}
+          {selected === i && <motion.i className="pill" layoutId={id} layoutDependency={selected} transition={spring} />}
           <span>{item}</span>
         </button>
       ))}
     </div>
+  );
+}
+
+/** Which headset everything in Studio is about. */
+export function HeadsetPicker({
+  label,
+  all,
+  current,
+  disabled,
+  onSelect,
+}: {
+  label: string;
+  all: { id: HeadsetId; name: string }[];
+  /** Undefined until the desktop has answered. */
+  current?: HeadsetId;
+  disabled: boolean;
+  onSelect: (id: HeadsetId) => void;
+}) {
+  return (
+    <Segmented
+      className="headsets"
+      label={label}
+      labels={all.map((h) => h.name)}
+      selected={all.findIndex((h) => h.id === current)}
+      disabled={disabled}
+      onSelect={(i) => onSelect(all[i].id)}
+    />
   );
 }
 

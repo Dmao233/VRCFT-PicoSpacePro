@@ -28,7 +28,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lets the loader tests run the host's own module loading code. -->
+    <AssemblyMetadata Include="VrcftSdkRoot" Value="$(VrcftSdkRoot)" />
+    <Content Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\VRCFT.PicoSpacePro\VRCFT.PicoSpacePro.csproj" SetTargetFramework="TargetFramework=net10.0" />
+    <!-- The same shared sources again, so its types stay out of the global namespace. -->
+    <ProjectReference Include="../../src/VRCFT.Pico4Pro/VRCFT.Pico4Pro.csproj" SetTargetFramework="TargetFramework=net10.0" Aliases="P4pModule" />
     <ProjectReference Include="..\..\tools\PspReplayCalibrator\PspReplayCalibrator.csproj" />
     <!-- Tests also reference the real module. Keep Studio's standalone schema out of the global namespace. -->
     <ProjectReference Include="../../tools/Shared/PspCalibration.Models.csproj" Aliases="StudioModels" />

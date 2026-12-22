@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
-public sealed record StudioState(bool OnboardingCompleted, string? LastSeenVersion);
+public sealed record StudioState(bool OnboardingCompleted, string? LastSeenVersion, Headset Headset = Headset.PicoSpacePro);
 
 /// <summary>What Studio has already shown on this PC. Kept apart from the tracking config, and holds nothing personal.</summary>
 public sealed class StudioStateService(string folder)
@@ -21,11 +22,16 @@ public sealed class StudioStateService(string folder)
             var doc = AtomicJson.Read(FilePath);
             string? seen = doc["LastSeenVersion"]?.GetValue<string>();
             return new(doc["OnboardingCompleted"]?.GetValue<bool>() ?? false,
-                seen != null && GitHubReleaseService.ValidVersion(seen) ? seen : null);
+                seen != null && GitHubReleaseService.ValidVersion(seen) ? seen : null,
+                ParseHeadset((doc["Headset"] as JsonValue)?.ToString()));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
             or InvalidOperationException or FormatException) { return null; }
     }
+
+    /// <summary>Only the exact names count. Anything else, including a number, means the default.</summary>
+    public static Headset ParseHeadset(string? name) =>
+        HeadsetProfile.All.FirstOrDefault(p => p.Id == name)?.Headset ?? Headset.PicoSpacePro;
 
     private StudioState Save(StudioState state)
     {
@@ -33,19 +39,23 @@ public sealed class StudioStateService(string folder)
         {
             ["SchemaVersion"] = CurrentSchema,
             ["OnboardingCompleted"] = state.OnboardingCompleted,
-            ["LastSeenVersion"] = state.LastSeenVersion
+            ["LastSeenVersion"] = state.LastSeenVersion,
+            ["Headset"] = state.Headset.ToString()
         });
         return state;
     }
 
     /// <summary>The guide ends with this version's highlights, so its announcement counts as seen too.</summary>
-    public StudioState CompleteOnboarding(string version) => Save(new(true, version));
-    public StudioState AcknowledgeRelease(string version) => Save(new(Read()?.OnboardingCompleted ?? false, version));
+    public StudioState CompleteOnboarding(string version) => Save((Read() ?? New) with { OnboardingCompleted = true, LastSeenVersion = version });
+    public StudioState AcknowledgeRelease(string version) => Save((Read() ?? New) with { LastSeenVersion = version });
+
+    /// <summary>Remembers the headset without marking the guide or an announcement as seen.</summary>
+    public StudioState SelectHeadset(Headset headset) => Save((Read() ?? New) with { Headset = headset });
+    private static StudioState New => new(false, null);
 
     /// <summary>An installed module or a live config means the user knew this app before it kept state.</summary>
-    public static bool HasInstallation(IEnumerable<DataLocation> locations) => locations.Any(l =>
-        Directory.Exists(Path.Combine(l.Root, "CustomLibs", ModuleInstallerService.ModuleId))
-        || File.Exists(new LiveConfigService(l.Root).ConfigPath));
+    public static bool HasInstallation(IEnumerable<DataLocation> locations) => locations.Any(l => HeadsetProfile.All.Any(p =>
+        Directory.Exists(Path.Combine(l.Root, "CustomLibs", p.ModuleId)) || File.Exists(Path.Combine(l.Root, p.ConfigFileName))));
 
     /// <summary>At most one welcome per launch: the guide for a new user, the announcement for everyone else.</summary>
     public static string Welcome(StudioState? state, bool hasInstallation, string version) => state switch

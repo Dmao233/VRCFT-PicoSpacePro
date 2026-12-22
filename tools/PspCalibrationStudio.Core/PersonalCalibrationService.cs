@@ -36,7 +36,7 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
         // A disconnected or frozen sensor must not turn missing gaze into maximum gain.
         if (Enumerable.Range(0, all.Length).All(i => all[i].Max() - all[i].Min() < 0.05f))
             throw new InvalidDataException("flat");
-        var fitted = CalibrationFitter.BuildSuggestedConfig(neutral, all, true);
+        var fitted = CalibrationFitter.BuildSuggestedConfig(neutral, all, true, config.Headset);
         var eye = LiveConfigService.ToJson(fitted.Eye);
         string[] fields = ["GazeRestOffsetX", "GazeRestOffsetY", "BlinkOpenThreshold", "BlinkOpenThresholdL",
                            "BlinkOpenThresholdR", "BlinkClosedThreshold",
@@ -47,7 +47,7 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
             ["AutoFace"] = false, ["AutoEye"] = false, ["SessionResponse"] = false, ["Preset"] = fitted.Preset, ["Channels"] = LiveConfigService.ToJson(fitted.Channels)
         };
         var before = config.Read();
-        var current = LiveConfigService.Effective(before);
+        var current = config.Effective(before);
         var changes = new List<CalibrationChange>();
         var overrides = new JsonObject { ["AdaptiveBaseline"] = new JsonObject { ["Enabled"] = false } };
         foreach (var field in fields)
@@ -81,10 +81,10 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
     public void Apply(CalibrationPreview preview) => config.Update(doc =>
     {
         if (preview.Original != doc.ToJsonString()) throw new InvalidOperationException("changed");
-        if (LiveConfigService.Effective(doc)["CalibrationMode"]!.GetValue<string>() == "Raw")
+        if (config.Effective(doc)["CalibrationMode"]!.GetValue<string>() == "Raw")
         {
             // An old RawNeutral file may explicitly disable every shaping stage.
-            var personal = LiveConfigService.ToJson(ConfigPresets.CreatePersonal());
+            var personal = LiveConfigService.ToJson(ConfigPresets.CreatePersonal(config.Headset));
             foreach (string key in new[] { "Transport", "ExternalTongue", "ModuleDisplayName", "RecenterNonce" }) personal.Remove(key);
             AtomicJson.Merge(doc, personal);
         }

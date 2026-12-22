@@ -3,6 +3,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
@@ -13,33 +14,69 @@ public sealed record ConnectStatus(bool Tmp, int? Mode, int? Protocol, bool Inva
 
 public sealed record InstalledModule(string Version, string Tfm);
 
-public sealed class ModuleInstallerService(string dataRoot)
+/// <summary>
+/// Installs the module of one headset. Every other PICO module, including the one for the other headset, is moved
+/// to a backup in the same transaction, because all of them listen on UDP 29765.
+/// </summary>
+public sealed class ModuleInstallerService(string dataRoot, HeadsetProfile? headset = null)
 {
-    public const string ModuleId = "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812";
-    private const string Dll = "PicoSpaceProModule.dll";
+    private readonly HeadsetProfile _headset = headset ?? HeadsetProfile.PicoSpacePro;
+    private const string Marker = "installed";
     private const string Metadata = "module.json";
     private static readonly string[] LegacyIds = ["4d885bd8-e97f-4e0d-be40-55c8503e0620", "8322e16d-c38b-42f0-8d35-68f27227b442"];
     private static readonly string[] LegacyDlls = ["Pico4SAFTExtTrackingModule.dll", "UnifiedPicoModule.dll"];
     private readonly string _libs = Path.Combine(dataRoot, "CustomLibs");
     private readonly string _backup = Path.Combine(dataRoot, "Backup");
-    private string Target => Path.Combine(_libs, ModuleId);
+    private string Folder(HeadsetProfile profile) => Path.Combine(_libs, profile.ModuleId);
+    private string Target => Folder(_headset);
     private string? Latest => Directory.Exists(_backup) ? Directory.EnumerateDirectories(_backup, "Studio_*")
-        .Where(d => File.Exists(Path.Combine(d, "installed"))).OrderDescending(StringComparer.Ordinal).FirstOrDefault() : null;
+        .Where(d => File.Exists(Path.Combine(d, Marker))).OrderDescending(StringComparer.Ordinal).FirstOrDefault() : null;
     public bool CanRollback => Latest != null;
+
+    /// <summary>Installed modules of the other headsets.</summary>
+    public IEnumerable<HeadsetProfile> Others => HeadsetProfile.All.Where(p => p != _headset && Directory.Exists(Folder(p)));
+
+    /// <summary>Which headset's module the next rollback brings back, or null when it only removes the current one.</summary>
+    public Headset? RollbackHeadset
+    {
+        get
+        {
+            if (Latest is not { } backup) return null;
+            string previous = Path.Combine(backup, "previous");
+            var back = HeadsetProfile.All.Where(p => Directory.Exists(Path.Combine(previous, p.ModuleId))).ToArray();
+            // Two came back together only if they were installed together. The current one then stays the point of view.
+            return (back.Contains(_headset) ? _headset : back.FirstOrDefault())?.Headset;
+        }
+    }
+
+    /// <summary>
+    /// The marker of an install holds the version. PICO 4 Pro adds its module id on a second line. Space Pro keeps
+    /// the v1.4 form, so an older Studio can still roll it back.
+    /// </summary>
+    private static (string Version, HeadsetProfile Headset) ReadMarker(string backup)
+    {
+        string[] lines = File.ReadAllLines(Path.Combine(backup, Marker));
+        if (lines.Length == 0) throw new IOException("protected");
+        if (lines.Length == 1) return (lines[0], HeadsetProfile.PicoSpacePro);
+        return (lines[0], HeadsetProfile.All.FirstOrDefault(p => p.ModuleId == lines[1]) ?? throw new IOException("protected"));
+    }
+
+    private string MarkerFor(string version) =>
+        _headset == HeadsetProfile.PicoSpacePro ? version : version + "\n" + _headset.ModuleId;
 
     public InstalledModule? Installed()
     {
         if (!Directory.Exists(Target)) return null;
         var doc = AtomicJson.Read(Path.Combine(Target, Metadata));
-        using var dll = File.OpenRead(Path.Combine(Target, Dll));
+        using var dll = File.OpenRead(Path.Combine(Target, _headset.DllFileName));
         return Validate(doc, dll);
     }
 
-    private static InstalledModule Validate(JsonObject meta, Stream stream)
+    private InstalledModule Validate(JsonObject meta, Stream stream)
     {
         using var pe = new PEReader(stream, PEStreamOptions.LeaveOpen);
         var reader = pe.GetMetadataReader();
-        if (reader.GetString(reader.GetAssemblyDefinition().Name) != Path.GetFileNameWithoutExtension(Dll))
+        if (reader.GetString(reader.GetAssemblyDefinition().Name) != _headset.AssemblyName)
             throw new InvalidDataException();
         string? tfm = null;
         foreach (var handle in reader.GetAssemblyDefinition().GetCustomAttributes())
@@ -59,9 +96,9 @@ public sealed class ModuleInstallerService(string dataRoot)
             };
         }
         string version = meta["Version"]?.ToString() ?? "";
-        if (tfm == null || meta["ModuleId"]?.ToString() != ModuleId || meta["AuthorName"]?.ToString() != "Dmao233"
-            || meta["DllFileName"]?.ToString() != Dll || !GitHubReleaseService.ValidVersion(version)
-            || meta["DownloadUrl"]?.ToString() != $"{GitHubReleaseService.Repo}/releases/latest/download/{GitHubReleaseService.AssetName(tfm)}")
+        if (tfm == null || meta["ModuleId"]?.ToString() != _headset.ModuleId || meta["AuthorName"]?.ToString() != "Dmao233"
+            || meta["DllFileName"]?.ToString() != _headset.DllFileName || !GitHubReleaseService.ValidVersion(version)
+            || meta["DownloadUrl"]?.ToString() != $"{GitHubReleaseService.Repo}/releases/latest/download/{GitHubReleaseService.AssetName(tfm, _headset)}")
             throw new InvalidDataException("metadata");
         return new(version, tfm);
     }
@@ -81,7 +118,7 @@ public sealed class ModuleInstallerService(string dataRoot)
         string file = Path.Combine(dir, Metadata);
         string meta = File.Exists(file) ? File.ReadAllText(file) : "";
         if (meta.Contains("VirtualDesktop", ignore)) return false;
-        return name.Equals(ModuleId, ignore) || LegacyIds.Contains(name, StringComparer.OrdinalIgnoreCase) ||
+        return HeadsetProfile.All.Any(p => name.Equals(p.ModuleId, ignore)) || LegacyIds.Contains(name, StringComparer.OrdinalIgnoreCase) ||
                LegacyDlls.Any(dll => meta.Contains(dll, ignore) || File.Exists(Path.Combine(dir, dll)));
     }
 
@@ -106,10 +143,11 @@ public sealed class ModuleInstallerService(string dataRoot)
 
     public InstalledModule Install(Stream archive, string tfm, string? expectedVersion = null)
     {
+        string Dll = _headset.DllFileName;
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.Entries.Count > 4 || zip.Entries.Select(e => e.FullName).Distinct().Count() != zip.Entries.Count ||
             zip.Entries.Any(e => e.Length > 16_000_000 ||
-            e.FullName is not (Dll or Metadata or "LICENSE" or "PicoSpaceProConfig.example.json")))
+            (e.FullName != Dll && e.FullName != ExampleConfig && e.FullName is not (Metadata or "LICENSE"))))
             throw new InvalidDataException("archive");
         var entries = zip.Entries.ToDictionary(e => e.FullName);
         if (!entries.ContainsKey(Metadata) || !entries.ContainsKey(Dll) || !entries.ContainsKey("LICENSE"))
@@ -122,7 +160,33 @@ public sealed class ModuleInstallerService(string dataRoot)
         var module = Validate(meta, assembly);
         if (module.Tfm != tfm || (expectedVersion != null && GitHubReleaseService.Compare(module.Version, expectedVersion) != 0))
             throw new InvalidDataException("mismatch");
+        Commit(module, stage =>
+        {
+            foreach (var entry in entries.Values) entry.ExtractToFile(Path.Combine(stage, entry.Name));
+        });
+        return module;
+    }
 
+    private string ExampleConfig => Path.GetFileNameWithoutExtension(_headset.ConfigFileName) + ".example.json";
+
+    /// <summary>Keeps the installed module of this headset and backs up the others. Rolling back restores both.</summary>
+    public void KeepOnly()
+    {
+        var module = Installed() ?? throw new InvalidOperationException();
+        Commit(module, stage =>
+        {
+            foreach (string file in Directory.GetFiles(Target)) File.Copy(file, Path.Combine(stage, Path.GetFileName(file)));
+            foreach (string folder in Directory.GetDirectories(Target))
+            {
+                Guard(folder);
+                string copy = Directory.CreateDirectory(Path.Combine(stage, Path.GetFileName(folder))).FullName;
+                foreach (string file in Directory.GetFiles(folder)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+            }
+        });
+    }
+
+    private void Commit(InstalledModule module, Action<string> fill)
+    {
         Directory.CreateDirectory(_libs);
         Directory.CreateDirectory(_backup);
         Guard(_libs);
@@ -133,13 +197,15 @@ public sealed class ModuleInstallerService(string dataRoot)
         string backup = Path.Combine(_backup, $"Studio_{DateTime.UtcNow:yyyyMMddHHmmssfffffff}_{Guid.NewGuid():N}");
         string stage = Directory.CreateDirectory(Path.Combine(backup, "stage")).FullName;
         string previous = Directory.CreateDirectory(Path.Combine(backup, "previous")).FullName;
-        foreach (var entry in entries.Values) entry.ExtractToFile(Path.Combine(stage, entry.Name));
-        new LiveConfigService(dataRoot).EnsureCreated();
+        fill(stage);
+        new LiveConfigService(dataRoot, _headset).EnsureCreated();
         MoveAll(conflicts.Select(dir => (dir, Path.Combine(previous, Path.GetFileName(dir)))).Append((stage, Target)),
-            () => File.WriteAllText(Path.Combine(backup, "installed"), module.Version));
-        return module;
+            () => File.WriteAllText(Path.Combine(backup, Marker), MarkerFor(module.Version)));
     }
 
+    /// <summary>
+    /// Undoes the last install, whichever headset it was for, so switching headsets can be taken back in one step.
+    /// </summary>
     public void Rollback()
     {
         string backup = Latest ?? throw new InvalidOperationException();
@@ -148,22 +214,26 @@ public sealed class ModuleInstallerService(string dataRoot)
         Guard(_backup);
         Guard(backup);
         Guard(previous);
+        var (version, installed) = ReadMarker(backup);
+        string target = Folder(installed);
         var dirs = Directory.GetDirectories(previous);
-        if (!Directory.Exists(Target) || !IsPico(Target) || dirs.Any(dir => !IsPico(dir)))
+        if (!Directory.Exists(target) || !IsPico(target) || dirs.Any(dir => !IsPico(dir)))
             throw new IOException("protected");
         // An unrelated upgrade after this transaction must not be replaced by a stale rollback.
-        if (Installed()?.Version != File.ReadAllText(Path.Combine(backup, "installed")))
+        if (new ModuleInstallerService(dataRoot, installed).Installed()?.Version != version)
             throw new IOException("changed");
         var moves = dirs.Select(dir => (dir, Path.Combine(_libs, Path.GetFileName(dir))));
-        MoveAll(moves.Prepend((Target, Path.Combine(backup, "removed"))),
-            () => File.Move(Path.Combine(backup, "installed"), Path.Combine(backup, "restored")));
+        MoveAll(moves.Prepend((target, Path.Combine(backup, "removed"))),
+            () => File.Move(Path.Combine(backup, Marker), Path.Combine(backup, "restored")));
     }
 
-    public static IReadOnlyList<ConnectStatus> InspectConnect(string roaming, bool repair = false)
+    public static IReadOnlyList<ConnectStatus> InspectConnect(string roaming, bool repair = false, HeadsetProfile? headset = null)
     {
         var result = new List<ConnectStatus>();
         foreach (bool tmp in new[] { false, true })
         {
+            // The TMP build exists for Space Pro only. Its settings say nothing about a PICO 4 Pro.
+            if (tmp && headset == HeadsetProfile.Pico4Pro) continue;
             string path = Path.Combine(roaming, tmp ? "PICO Connect TMP" : "PICO Connect", "settings.json");
             if (!File.Exists(path)) continue;
             try

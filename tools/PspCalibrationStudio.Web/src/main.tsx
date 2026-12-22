@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, X } from "lucide-react";
 import { version } from "../package.json";
-import { command, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
+import { command, headsets, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
 import { Dot, Segmented, SlidingNumber } from "./components";
 import { Capture } from "./Capture";
 import { Diagnostics } from "./Diagnostics";
@@ -93,6 +93,10 @@ function App() {
     if (!studio?.studioState?.onboardingCompleted || studio.studioState.lastSeenVersion !== studio.version)
       remember("completeOnboarding");
   };
+  const name = headsets(studio).current.name;
+  useEffect(() => {
+    document.title = name + " Studio";
+  }, [name]);
   useEffect(() => {
     document.documentElement.lang = zh ? "zh-CN" : "en";
     localStorage.language = zh ? "zh" : "en";
@@ -139,6 +143,7 @@ function App() {
     access: t("Access denied. Check folder permissions.", "访问被拒绝，请检查文件夹权限。"),
     stream: t("Wait for a live tracking signal.", "请等待追踪信号。"),
     running: t("Stop VRCFT before installing.", "安装前请关闭 VRCFT。"),
+    recording: t("Finish or cancel the capture first.", "请先完成或取消当前采集。"),
     changed: t("Settings changed. Review the new preview.", "配置已更改，请重新核对预览。"),
     invalid: t("Check the settings file for invalid JSON.", "请检查配置文件中的 JSON 格式。"),
     package: t("Invalid package or incompatible runtime.", "安装包无效或运行时不兼容。"),
@@ -168,7 +173,7 @@ function App() {
           <span className="emblem">
             <img src="/icon.png" alt="" draggable={false} />
           </span>
-          <strong>PICO Space Pro</strong>
+          <strong>{headsets(studio).current.name}</strong>
           <button
             className="edition"
             title={t("Release notes", "更新公告")}
@@ -243,7 +248,8 @@ function App() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18, ease: "easeOut" }}
       >
-        <Panel key={studio?.index ?? 0} {...{ t, studio, busy, act, update, refresh, setup }} openNews={() => open("news")} openGuide={() => open("guide")} />
+        {/* Loaded settings belong to one headset. Modules has nothing to reload, and keeps its selector animation. */}
+        <Panel key={(studio?.index ?? 0) + (tab ? headsets(studio).current.id : "")} {...{ t, studio, busy, act, update, refresh, setup }} openNews={() => open("news")} openGuide={() => open("guide")} />
       </motion.main>
       <AnimatePresence>
         {sheet === "guide" && (

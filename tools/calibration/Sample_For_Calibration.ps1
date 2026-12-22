@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.4.1 - Zero-Dependency Windows WPF GUI Calibration Collector
+    VRCFT-PicoSpacePro v1.5.0 - Zero-Dependency Windows WPF GUI Calibration Collector
     PICO Space Pro 零依赖可视化 10 步标准表情采样器 (Windows PowerShell 5.1+ / WPF)
 .DESCRIPTION
     Listens on UDP 29765 (StreamingHeader16) and UDP 29763 (StreamingBodyOnly), replies
@@ -28,7 +28,7 @@ Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$Script:CollectorVersion = "1.4.1"
+$Script:CollectorVersion = "1.5.0"
 $Script:SubmissionEmail = "gucenfang@icloud.com"
 $Script:Culture = [System.Globalization.CultureInfo]::InvariantCulture
 $Script:ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -760,7 +760,7 @@ function Get-RunningVrcftProcesses {
 [xml]$Xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="VRCFT-PicoSpacePro v1.4.1 — 校准表情采样器 / Calibration Collector"
+        Title="VRCFT-PicoSpacePro v1.5.0 — 校准表情采样器 / Calibration Collector"
         Width="940" Height="760" MinWidth="820" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="#0F172A" Foreground="#F8FAFC"
@@ -887,7 +887,7 @@ function Get-RunningVrcftProcesses {
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="PICO Space Pro 校准表情采样器" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
-                            <TextBlock Text="VRCFT-PicoSpacePro v1.4.1 · Zero-Python Calibration Collector" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                            <TextBlock Text="VRCFT-PicoSpacePro v1.5.0 · Zero-Python Calibration Collector" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0"/>
                         </StackPanel>
                     </DockPanel>
 

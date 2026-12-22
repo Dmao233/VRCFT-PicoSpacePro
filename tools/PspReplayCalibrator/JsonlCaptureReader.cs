@@ -8,7 +8,8 @@ public sealed record CaptureFrameRecord(
     string Stage,
     float[] Shapes,
     int LineNumber,
-    WireProtocolKind Protocol = WireProtocolKind.Unknown);
+    WireProtocolKind Protocol = WireProtocolKind.Unknown,
+    string? Headset = null);
 
 /// <summary>
 /// Parses .jsonl captures produced by psp_face_probe.py (both continuous probe logs and 10-stage sample files).
@@ -66,7 +67,8 @@ public static class JsonlCaptureReader
                 if (tsNs <= 0) continue;
                 string stage = ExtractStage(root);
                 Enum.TryParse<WireProtocolKind>(root.TryGetProperty("format", out var format) ? format.ToString() : null, out var protocol);
-                records.Add(new CaptureFrameRecord(tsNs, stage, shapes, lineNo, protocol));
+                records.Add(new CaptureFrameRecord(tsNs, stage, shapes, lineNo, protocol,
+                    root.TryGetProperty("headset", out var headset) ? headset.ToString() : null));
             }
             catch (JsonException)
             {

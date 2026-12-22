@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, Check, ChevronRight, CircleStop, Eye, Lock, PackageCheck, ScanFace, Smile, Sparkles, Waves, Wrench, Zap } from "lucide-react";
 import { Avatar, helloLabel } from "./Avatar";
 import { useFrame, type T } from "./bridge";
-import { Dot, Segmented, type Status } from "./components";
+import { Dot, HeadsetPicker, Segmented, type Status } from "./components";
 import { connectStatus, connectValue } from "./health";
 import { releases } from "./releaseNotes";
 import type { Setup } from "./setup";
@@ -44,10 +44,10 @@ export function Onboarding({
   const [guided, chooseGuided] = useState(false);
   const [feature, show] = useState(0);
   const streaming = useFrame((f) => f.active || f.running);
-  const { h, host, module, bundled, settled, upgrade } = setup;
+  const { h, host, module, bundled, settled, upgrade, headset, other } = setup;
   const connect = connectStatus(t, h?.connect ?? []);
   const shown = h?.connect.find((c) => !c.ready) ?? h?.connect[0];
-  const installed = settled && !upgrade;
+  const installed = settled && !upgrade && !h?.conflict;
   const checks = [connect.ready, streaming, settled, h?.config === "ready" || h?.config === "missing"].filter(Boolean).length;
   const latest = releases[0];
 
@@ -82,13 +82,20 @@ export function Onboarding({
     {
       name: t("Install", "安装"),
       clip: "greet",
-      title: t("First, the tracking module", "先装好追踪模块"),
+      title: t("Which headset do you wear?", "你用的是哪款头显？"),
       lead: t(
-        "Studio picks the build for your VRCFT, backs up older PICO modules, and never touches VirtualDesktop.",
-        "Studio 会匹配你的 VRCFT 版本，并备份旧的 PICO 模块，不会改动 VirtualDesktop。",
+        "Each one has its own module. Studio installs the right build and backs up other PICO modules. VirtualDesktop stays untouched.",
+        "两款头显各有专属模块。Studio 会装好匹配的版本，并备份其他 PICO 模块，不会改动 VirtualDesktop。",
       ),
       body: (
         <>
+          <HeadsetPicker
+            label={t("Headset", "头显")}
+            all={setup.all}
+            current={h && headset.id}
+            disabled={busy || !h}
+            onSelect={setup.select}
+          />
           {h && !host && (
             <Segmented
               className="runtime"
@@ -101,7 +108,7 @@ export function Onboarding({
           <div className="tasks">
             <Task
               state={installed ? "ok" : h ? "warn" : "off"}
-              title={t("Tracking module", "追踪模块")}
+              title={t(`${headset.name} module`, `${headset.name} 模块`)}
               note={
                 !h
                   ? t("Checking this PC", "正在检查本机")
@@ -111,7 +118,9 @@ export function Onboarding({
                       ? t("Close VRCFT before installing", "安装前需要先关闭 VRCFT")
                       : !setup.tfm
                         ? t("Choose your VRCFT version above", "请先在上方选择 VRCFT 版本")
-                        : module
+                        : h.otherModule
+                          ? t(`Replaces the ${other.name} module, which is backed up`, `会替换 ${other.name} 模块，并先备份`)
+                          : module
                           ? t(`v${module.version} is installed`, `已安装 v${module.version}`)
                           : t("Not installed yet", "尚未安装")
               }
@@ -124,7 +133,7 @@ export function Onboarding({
               ) : (
                 <button className="primary" disabled={setup.blocked} onClick={() => setup.install("bundle")}>
                   <PackageCheck />
-                  {(module ? t("Upgrade to ", "升级到 ") : t("Install ", "安装 ")) + "v" + bundled}
+                  {(module && upgrade ? t("Upgrade to ", "升级到 ") : t("Install ", "安装 ")) + "v" + bundled}
                 </button>
               ))}
             </Task>
@@ -284,7 +293,7 @@ export function Onboarding({
         <Avatar name={clip} take={step} label={clip === "hello" ? helloLabel(t) : t("Demonstration avatar", "示范角色")} />
         <div className="nameplate">
           <Dot state={installed && connect.ready ? "ok" : h ? "warn" : "off"} />
-          <b>PICO Space Pro</b>
+          <b>{headset.name}</b>
         </div>
       </div>
       <div className="guideBody">

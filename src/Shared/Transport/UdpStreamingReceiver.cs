@@ -24,21 +24,26 @@ public sealed record UdpReceiverOptions
     public bool LocalOnly { get; init; } = true;
     public int StaleTimeoutMs { get; init; } = 1500;
     public bool DeduplicateTimestamps { get; init; } = true;
+    public bool AcceptCompactPackets { get; init; }
 }
 
 /// <summary>
 /// Non-blocking UDP receiver for PICO Connect StreamingHeader16 (29765) and StreamingBodyOnly (29763).
 /// Delivers latest snapshots lock-free to the VRCFT Update() loop and replies to MARCO\0 heartbeats with POLO.
+/// The receive buffer and the frames are reused. Return a taken frame with <see cref="Recycle"/>.
 /// </summary>
 public sealed class UdpStreamingReceiver : IDisposable
 {
+    private const int MaxDatagram = 65536;
+    private const int MaxPooled = 8;
     private static readonly byte[] MarcoPayload = "MARCO\0"u8.ToArray();
     private static readonly byte[] MarcoShortPayload = "MARCO"u8.ToArray();
     private static readonly byte[] PoloPayload = Encoding.ASCII.GetBytes("POLO");
 
     private readonly UdpReceiverOptions _options;
     private readonly ILogger? _logger;
-    private readonly List<UdpClient> _clients = [];
+    private readonly List<Socket> _clients = [];
+    private readonly Stack<PicoTrackingFrame> _pool = new(MaxPooled);
     private readonly List<Task> _tasks = [];
     private CancellationTokenSource? _cts;
 
@@ -125,16 +130,28 @@ public sealed class UdpStreamingReceiver : IDisposable
         return true;
     }
 
-    public bool TryGetLatestFrame(out PicoTrackingFrame? frame)
-    {
-        frame = Volatile.Read(ref _latestFrame);
-        return frame != null;
-    }
-
     public bool TryTakeLatestFrame(out PicoTrackingFrame? frame)
     {
         frame = Interlocked.Exchange(ref _latestFrame, null);
         return frame != null;
+    }
+
+    /// <summary>Hands a processed frame back. The caller must not read it afterwards. Skipping this only costs an allocation.</summary>
+    public void Recycle(PicoTrackingFrame frame)
+    {
+        lock (_pool)
+        {
+            if (_pool.Count < MaxPooled) _pool.Push(frame);
+        }
+    }
+
+    private PicoTrackingFrame Rent()
+    {
+        lock (_pool)
+        {
+            if (_pool.TryPop(out var frame)) return frame;
+        }
+        return new PicoTrackingFrame();
     }
 
     public void Stop()
@@ -146,9 +163,8 @@ public sealed class UdpStreamingReceiver : IDisposable
             cts.Dispose();
         }
 
-        foreach (UdpClient client in _clients)
+        foreach (Socket client in _clients)
         {
-            try { client.Close(); } catch { }
             try { client.Dispose(); } catch { }
         }
 
@@ -182,10 +198,10 @@ public sealed class UdpStreamingReceiver : IDisposable
         boundPort = 0;
         try
         {
-            var client = new UdpClient();
-            client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            client.Client.Bind(new IPEndPoint(bindAddr, port));
-            boundPort = ((IPEndPoint)client.Client.LocalEndPoint!).Port;
+            var client = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            client.Bind(new IPEndPoint(bindAddr, port));
+            boundPort = ((IPEndPoint)client.LocalEndPoint!).Port;
             _clients.Add(client);
             _tasks.Add(Task.Run(() => ReceiveLoopAsync(client, protocol, _cts!.Token)));
             _logger?.LogInformation("Listening for PICO {Protocol} on {Address}:{Port}", protocol, bindAddr, boundPort);
@@ -198,14 +214,35 @@ public sealed class UdpStreamingReceiver : IDisposable
         }
     }
 
-    private async Task ReceiveLoopAsync(UdpClient client, WireProtocolKind protocol, CancellationToken ct)
+    private async Task ReceiveLoopAsync(Socket client, WireProtocolKind protocol, CancellationToken ct)
     {
+        byte[] buffer = new byte[MaxDatagram];
+        var any = new IPEndPoint(IPAddress.Any, 0);
+        IPEndPoint sender = any;
+#if NET8_0_OR_GREATER
+        // Receiving into a SocketAddress is allocation-free. The end point is rebuilt only when the sender changes.
+        var address = new SocketAddress(AddressFamily.InterNetwork);
+        SocketAddress? known = null;
+#endif
+        PicoTrackingFrame frame = Rent();
         while (!ct.IsCancellationRequested)
         {
-            UdpReceiveResult result;
+            int length;
             try
             {
-                result = await client.ReceiveAsync(ct).ConfigureAwait(false);
+#if NET8_0_OR_GREATER
+                length = await client.ReceiveFromAsync(buffer.AsMemory(), SocketFlags.None, address, ct).ConfigureAwait(false);
+                if (!address.Equals(known))
+                {
+                    known = new SocketAddress(address.Family, address.Size);
+                    address.Buffer.Span[..address.Size].CopyTo(known.Buffer.Span);
+                    sender = (IPEndPoint)any.Create(known);
+                }
+#else
+                var received = await client.ReceiveFromAsync(buffer.AsMemory(), SocketFlags.None, sender, ct).ConfigureAwait(false);
+                length = received.ReceivedBytes;
+                sender = (IPEndPoint)received.RemoteEndPoint;
+#endif
             }
             catch (OperationCanceledException)
             {
@@ -225,18 +262,17 @@ public sealed class UdpStreamingReceiver : IDisposable
                 continue;
             }
 
-            if (_options.LocalOnly && !IPAddress.IsLoopback(result.RemoteEndPoint.Address))
+            if (_options.LocalOnly && !IPAddress.IsLoopback(sender.Address))
             {
                 Interlocked.Increment(ref _rejectedNonLocalPackets);
                 continue;
             }
 
-            ReadOnlySpan<byte> buffer = result.Buffer;
-            if (IsMarcoHeartbeat(buffer))
+            if (IsMarcoHeartbeat(buffer.AsSpan(0, length)))
             {
                 try
                 {
-                    await client.SendAsync(PoloPayload, PoloPayload.Length, result.RemoteEndPoint).ConfigureAwait(false);
+                    await client.SendToAsync(PoloPayload.AsMemory(), SocketFlags.None, sender, ct).ConfigureAwait(false);
                     Interlocked.Increment(ref _heartbeatReplies);
                 }
                 catch
@@ -247,16 +283,11 @@ public sealed class UdpStreamingReceiver : IDisposable
                 continue;
             }
 
-            bool decoded = protocol switch
-            {
-                WireProtocolKind.StreamingHeader16 => StreamingHeader16Decoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!, result.RemoteEndPoint),
-                WireProtocolKind.StreamingBodyOnly => StreamingBodyOnlyDecoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!, result.RemoteEndPoint),
-                _ => false
-            };
-
-            if (decoded)
+            if (PicoPacketDecoder.TryDecode(protocol, buffer.AsSpan(0, length), frame, _options.AcceptCompactPackets)
+                && TryAcceptFrame(frame, sender))
             {
                 Interlocked.Increment(ref _receivedFrames);
+                frame = Rent();
             }
         }
     }
@@ -277,7 +308,8 @@ public sealed class UdpStreamingReceiver : IDisposable
             _lastProtocol = frame.Protocol;
             _lastAcceptedSourceTimestamp = frame.FaceTimestamp;
             Volatile.Write(ref _lastReceivedStopwatchTicks, frame.ReceivedStopwatchTicks);
-            Volatile.Write(ref _latestFrame, frame);
+            // A frame nobody took in time goes straight back to the pool.
+            if (Interlocked.Exchange(ref _latestFrame, frame) is { } missed) Recycle(missed);
             return true;
         }
     }

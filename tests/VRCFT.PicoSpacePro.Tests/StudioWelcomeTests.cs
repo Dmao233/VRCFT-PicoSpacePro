@@ -1,6 +1,8 @@
+extern alias StudioModels;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VRCFT.PicoSpacePro.CalibrationStudio.Core;
+using StudioModels::VRCFT.PicoSpacePro.Configuration;
 using Xunit;
 
 namespace VRCFT.PicoSpacePro.Tests;
@@ -23,7 +25,7 @@ public sealed class StudioWelcomeTests : IDisposable
         Assert.Equal(StudioStateService.Onboarding, Route(service));
         Assert.Equal(new StudioState(true, Current), service.CompleteOnboarding(Current));
         Assert.Equal(StudioStateService.None, Route(service));
-        Assert.Equal(StudioStateService.WhatsNew, StudioStateService.Welcome(service.Read(), true, "1.5.0"));
+        Assert.Equal(StudioStateService.WhatsNew, StudioStateService.Welcome(service.Read(), true, "1.6.0"));
         Assert.Empty(Directory.GetFiles(_root, "*.tmp"));
     }
 
@@ -32,7 +34,7 @@ public sealed class StudioWelcomeTests : IDisposable
     [InlineData(false)]
     public void ExistingUserSeesTheAnnouncementOnceAndMaySkipTheGuide(bool module)
     {
-        if (module) Directory.CreateDirectory(Path.Combine(_root, "CustomLibs", ModuleInstallerService.ModuleId));
+        if (module) Directory.CreateDirectory(Path.Combine(_root, "CustomLibs", HeadsetProfile.PicoSpacePro.ModuleId));
         else new LiveConfigService(_root).EnsureCreated();
         var service = new StudioStateService(_root);
         Assert.Equal(StudioStateService.WhatsNew, Route(service));
@@ -67,12 +69,12 @@ public sealed class StudioWelcomeTests : IDisposable
     }
 
     [Fact]
-    public void StateFileHoldsThreeFieldsAndNoPersonalData()
+    public void StateFileHoldsFourFieldsAndNoPersonalData()
     {
         var service = new StudioStateService(_root);
         service.CompleteOnboarding(Current);
         var json = JsonNode.Parse(File.ReadAllText(service.FilePath))!.AsObject();
-        Assert.Equal(["SchemaVersion", "OnboardingCompleted", "LastSeenVersion"], json.Select(p => p.Key));
+        Assert.Equal(["SchemaVersion", "OnboardingCompleted", "LastSeenVersion", "Headset"], json.Select(p => p.Key));
         Assert.Equal(1, json["SchemaVersion"]!.GetValue<int>());
         File.WriteAllText(service.FilePath, """{"LastSeenVersion":"../../etc"}""");
         Assert.Null(service.Read()!.LastSeenVersion);

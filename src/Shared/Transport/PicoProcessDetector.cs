@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.Transport;
 
@@ -48,19 +49,17 @@ public static class PicoProcessDetector
         return DetectedPicoRuntime.None;
     }
 
-    public static string ResolveModuleDisplayName(string? configuredDisplayName, DetectedPicoRuntime runtime)
+    public static string ResolveModuleDisplayName(string? configuredDisplayName, DetectedPicoRuntime runtime, HeadsetProfile headset)
     {
         if (!string.IsNullOrWhiteSpace(configuredDisplayName))
         {
             return configuredDisplayName.Trim();
         }
 
-        return runtime switch
-        {
-            DetectedPicoRuntime.PicoConnectTmp => "PICO Space Pro",
-            DetectedPicoRuntime.PicoConnect => "PICO Space Pro (PICO Connect)",
-            _ => "PICO Space Pro"
-        };
+        // Space Pro normally runs with the TMP build, so the standard build is worth naming.
+        return headset.Headset == Headset.PicoSpacePro && runtime == DetectedPicoRuntime.PicoConnect
+            ? headset.DisplayName + " (PICO Connect)"
+            : headset.DisplayName;
     }
 
     private static bool HasAnyProcess(string[] names)

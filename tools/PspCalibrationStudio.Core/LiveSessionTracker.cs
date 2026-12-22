@@ -8,10 +8,11 @@ namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 /// Runs the module's own session estimator on packets Studio receives while VRCFT is closed.
 /// Clock, source and gap handling follow PspSignalPipeline, so both reach the same fit.
 /// </summary>
-public sealed class LiveSessionTracker
+public sealed class LiveSessionTracker(HeadsetProfile? headset = null)
 {
     private const float FirstDt = 1f / 90f;
-    private readonly SessionCalibration _session = new();
+    private readonly HeadsetProfile _headset = headset ?? HeadsetProfile.PicoSpacePro;
+    private readonly SessionCalibration _session = new((headset ?? HeadsetProfile.PicoSpacePro).Session);
     private long _timestamp;
     private double _received;
     private int _port;
@@ -38,8 +39,8 @@ public sealed class LiveSessionTracker
             return;
         }
 
-        double dt = _timestamp == 0 ? FirstDt : (timestamp - _timestamp) / 1_000_000_000d;
-        if (_timestamp != 0 && packet.RecvMonoSec - _received > 0.15) dt = Math.Max(dt, packet.RecvMonoSec - _received);
+        double dt = _timestamp == 0 ? FirstDt : PicoTrackingFrame.SecondsBetween(timestamp - _timestamp, packet.RecvMonoSec - _received,
+            _headset.SourceClockIsNanoseconds);
         _timestamp = timestamp;
         _received = packet.RecvMonoSec;
         _port = packet.Port;

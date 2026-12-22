@@ -501,13 +501,34 @@ main > div {
   font-size: 40px;
   margin: 12px 0 12px;
 }
-.heroCopy .eyebrow {
-  color: var(--accent);
-}
 .heroCopy p {
   font-size: 15px;
   line-height: 1.65;
   max-width: 34em;
+}
+.headsets {
+  margin-bottom: 4px;
+}
+.guideStep .headsets {
+  margin-top: 16px;
+}
+.caution {
+  display: flex;
+  gap: 9px;
+  margin-top: 12px;
+  color: var(--soft);
+}
+.heroCopy .caution {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.caution svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  stroke-width: 1.7;
+  color: var(--amber);
 }
 .runtime {
   margin-top: 18px;
