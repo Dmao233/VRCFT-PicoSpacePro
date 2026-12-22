@@ -136,6 +136,19 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
                   )}
             </p>
           )}
+          {studio && studio.locations.length > 1 && (
+            <div className="locationNotice" role="status">
+              <FolderOpen />
+              <span>{t("Multiple VRCFT data folders found. Target:", "检测到多个 VRCFT 数据目录，当前安装目标：")}</span>
+              <DataLocation
+                t={t}
+                locations={studio.locations}
+                index={studio.index}
+                disabled={busy || running}
+                onChange={(index) => act(async () => update(await rpc("location", { index }), index))}
+              />
+            </div>
+          )}
           {h && !host && (
             <Segmented
               className="runtime"

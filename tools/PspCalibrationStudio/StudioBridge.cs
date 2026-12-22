@@ -35,12 +35,14 @@ internal sealed class StudioBridge : IDisposable
     private CalibrationPreview? _preview;
     private GitHubRelease? _release;
     private bool _ready;
+    private bool _launchRecorded;
     private bool _committing;
     private long _lastSent;
     public HealthSnapshot? Health { get; private set; }
 
     public StudioBridge()
     {
+        _index = VrcftHostDetector.SelectPreferredDataLocationIndex(_locations);
         _headset = HeadsetProfile.For(_state.Read()?.Headset ?? Headset.PicoSpacePro);
         _capture.SelectHeadset(_headset);
     }
@@ -166,7 +168,14 @@ internal sealed class StudioBridge : IDisposable
         {
             case "ready":
                 _ready = true;
-                var state = _state.Read();
+                StudioState? state;
+                if (!_launchRecorded)
+                {
+                    _launchRecorded = true;
+                    try { state = await Task.Run(_state.RecordLaunch); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { state = _state.Read(); }
+                }
+                else state = _state.Read();
                 return new
                 {
                     studioState = state,
@@ -192,6 +201,12 @@ internal sealed class StudioBridge : IDisposable
                 return new { health = Health, release = ReleaseView() };
             case "completeOnboarding": return await Task.Run(() => _state.CompleteOnboarding(CalibrationConstants.StudioVersion));
             case "acknowledgeRelease": return await Task.Run(() => _state.AcknowledgeRelease(CalibrationConstants.StudioVersion));
+            case "dismissStar": return await Task.Run(_state.DismissStarPrompt);
+            case "openStar":
+                StudioState? starred = null;
+                try { starred = await Task.Run(_state.MarkStarClicked); }
+                finally { StudioController.OpenRepo(GitHubReleaseService.Repo); }
+                return starred;
             case "location":
                 int index = args.GetProperty("index").GetInt32();
                 if (index < 0 || index >= _locations.Count || _capture.Recording) throw new ArgumentException();

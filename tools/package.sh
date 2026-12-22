@@ -158,7 +158,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.5.0 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.5.1 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -262,7 +262,7 @@ PY
 
   cat > "${stage_dir}/README_Calibrator.txt" <<'EOF'
 ================================================================
-  Studio v1.5.0 for PICO Space Pro and PICO 4 Pro  ·  Windows x64
+  Studio v1.5.1 for PICO Space Pro and PICO 4 Pro  ·  Windows x64
 ================================================================
 
 [简体中文]

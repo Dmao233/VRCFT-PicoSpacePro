@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title VRCFT-PicoSpacePro v1.5.0 - Calibration Collector
+title VRCFT-PicoSpacePro v1.5.1 - Calibration Collector
 
 set "PS_SCRIPT=%~dp0Sample_For_Calibration.ps1"
 if not exist "%PS_SCRIPT%" (

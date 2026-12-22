@@ -18,6 +18,20 @@ public sealed class GitHubReleaseService(HttpClient client)
     public const string Latest = "https://api.github.com/repos/Dmao233/VRCFT-PicoSpacePro/releases/latest";
     public const string StudioAsset = "PspCalibrationStudio-win-x64.zip";
 
+    /// <summary>Strictly validates that an external repository URL targets the official GitHub repo over HTTPS.</summary>
+    public static bool IsAllowedRepoUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.IsDefaultPort
+        && string.IsNullOrEmpty(uri.UserInfo)
+        && string.IsNullOrEmpty(uri.Query)
+        && string.IsNullOrEmpty(uri.Fragment)
+        && string.Equals(uri.AbsolutePath.TrimEnd('/'), "/Dmao233/VRCFT-PicoSpacePro", StringComparison.Ordinal);
+
+    public static Uri ValidateRepoUrl(string? url) =>
+        IsAllowedRepoUrl(url) ? new Uri(url!, UriKind.Absolute) : throw new ArgumentException("Disallowed external URL.", nameof(url));
+
     public static readonly string[] Runtimes = ["net7.0", "net10.0"];
     public static string AssetName(string tfm, HeadsetProfile? headset = null) => Runtimes.Contains(tfm)
         ? $"{(headset ?? HeadsetProfile.PicoSpacePro).PackageName}-{tfm}.zip" : throw new ArgumentException(nameof(tfm));

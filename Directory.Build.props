@@ -8,9 +8,9 @@
     <Authors>Dmao233</Authors>
     <!-- SPDX-License-Identifier: LicenseRef-MITNC-1.0 (MIT + NO CLAUDE) -->
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <Version>1.5.0</Version>
-    <AssemblyVersion>1.5.0.0</AssemblyVersion>
-    <FileVersion>1.5.0.0</FileVersion>
+    <Version>1.5.1</Version>
+    <AssemblyVersion>1.5.1.0</AssemblyVersion>
+    <FileVersion>1.5.1.0</FileVersion>
     <!-- Keep the local checkout out of symbol paths and CallerFilePath values in every Release assembly. -->
     <PathMap Condition="'$(Configuration)' == 'Release'">$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>

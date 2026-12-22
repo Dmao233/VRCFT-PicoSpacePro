@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BellRing, Box, Eye, Lock, Mail, MonitorCheck, ScanFace, SlidersHorizontal, Smile, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BellRing, Box, Eye, Lock, Mail, MonitorCheck, ScanFace, SlidersHorizontal, Smile, Sparkles, Star, type LucideIcon } from "lucide-react";
 
 type Text = { en: string; zh: string };
 export type LocalRelease = {
@@ -10,6 +10,48 @@ export type LocalRelease = {
 
 /** Newest first. The first entry must describe the version being built. */
 export const releases: LocalRelease[] = [
+  {
+    version: "1.5.1",
+    title: { en: "Quick link to GitHub", zh: "新增 GitHub 星标快捷入口" },
+    lead: {
+      en: "A small Studio polish release. Both PICO Space Pro and PICO 4 Pro tracking modules remain unchanged from 1.5.0.",
+      zh: "一次轻量的 Studio 体验更新。PICO Space Pro 与 PICO 4 Pro 的面捕追踪算法与 1.5.0 完全一致。",
+    },
+    items: [
+      {
+        icon: Star,
+        title: { en: "Permanent GitHub Star shortcut", zh: "顶栏常驻 GitHub Star 快捷入口" },
+        body: {
+          en: "Click the star icon in the title bar at any time to open the project repository in your default browser.",
+          zh: "点击顶栏星标图标，随时在默认浏览器中直达项目仓库页面。",
+        },
+      },
+      {
+        icon: BellRing,
+        title: { en: "One-time second-launch reminder", zh: "第二次启动时的一次性轻提醒" },
+        body: {
+          en: "New users see a single gentle Star reminder on their second launch. Starring or choosing Maybe later dismisses it for good.",
+          zh: "新用户在第二次启动时会收到一次轻提醒；点星或选择「下次一定」后永久不再打扰。",
+        },
+      },
+      {
+        icon: MonitorCheck,
+        title: { en: "Startup crash log & native dialog", zh: "启动异常崩溃日志与原生弹窗提示" },
+        body: {
+          en: "Unexpected startup errors now write to crash.log and show a clear native error dialog with troubleshooting steps instead of exiting silently.",
+          zh: "遇到启动或运行异常时自动写入 crash.log 并弹出原生排查提示，不再静默无反应。",
+        },
+      },
+      {
+        icon: ArrowLeftRight,
+        title: { en: "Smart dual VRCFT folder detection", zh: "双 VRCFT 目录自动识别与快捷切换" },
+        body: {
+          en: "Automatically picks the active folder when both Standard (%APPDATA%) and Microsoft Store (MSIX) installs exist, with a quick switcher right on the home screen.",
+          zh: "同时存在常规/Steam 版与微软商店 MSIX 版目录时，自动优先匹配正在使用的一套，并可在首页直接切换安装目标。",
+        },
+      },
+    ],
+  },
   {
     version: "1.5.0",
     title: { en: "PICO 4 Pro gets its own module", zh: "PICO 4 Pro 有了专属模块" },

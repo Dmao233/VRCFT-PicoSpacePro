@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using System.Security;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -24,24 +25,131 @@ public sealed class VrcftHostDetector
         foreach (var package in Subdirs(Path.Combine(local, "Packages"), Family + "*"))
         {
             string path = Path.Combine(package, "LocalCache", "Roaming", App);
-            if (Directory.Exists(path)) results.Add(new(path, true));
+            if (SafeDirectoryExists(path)) results.Add(new(path, true));
         }
-        if (results.Count > 1 && !UsedByHost(root)) results.RemoveAt(0);
         return results;
     }
 
-    // Studio keeps its own state file here. That alone does not make it a VRCFT data folder.
-    private static bool UsedByHost(string root)
+    /// <summary>
+    /// Chooses the most likely active VRCFT data location when both standard (%APPDATA%) and MSIX folders exist:
+    /// 1) Matches a running VRCFaceTracking process (WindowsApps/MSIX vs standalone/Steam);
+    /// 2) Otherwise picks the folder with the most recent VRCFT log, CustomLibs, or host file activity;
+    /// 3) Falls back to index 0 (%APPDATA%) when neither has host activity.
+    /// </summary>
+    public static int SelectPreferredDataLocationIndex(
+        IReadOnlyList<DataLocation> locations,
+        IEnumerable<string>? runningProcessPaths = null)
     {
-        if (!Directory.Exists(root)) return false;
-        var entries = Directory.GetFileSystemEntries(root);
-        return entries.Length != 1 || Path.GetFileName(entries[0]) != StudioStateService.FileName;
+        if (locations.Count <= 1) return 0;
+
+        var processPaths = (runningProcessPaths ?? GetRunningProcessPaths())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToArray();
+        if (processPaths.Length > 0)
+        {
+            bool hasMsixProc = processPaths.Any(IsMsixProcessPath);
+            bool hasStandardProc = processPaths.Any(p => !IsMsixProcessPath(p));
+            if (hasMsixProc != hasStandardProc)
+            {
+                for (int i = 0; i < locations.Count; i++)
+                    if (locations[i].Msix == hasMsixProc) return i;
+            }
+        }
+
+        int bestIndex = -1;
+        DateTime bestTime = DateTime.MinValue;
+        for (int i = 0; i < locations.Count; i++)
+        {
+            if (LatestHostActivityUtc(locations[i].Root) is { } stamp && stamp > bestTime)
+            {
+                bestTime = stamp;
+                bestIndex = i;
+            }
+        }
+        return bestIndex >= 0 ? bestIndex : 0;
+    }
+
+    internal static bool IsMsixProcessPath(string path) =>
+        path.Contains(Family, StringComparison.OrdinalIgnoreCase)
+        || path.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase);
+
+    private static string[] GetRunningProcessPaths()
+    {
+        var paths = new List<string>();
+        try
+        {
+            foreach (var process in Process.GetProcessesByName(App))
+            {
+                using (process)
+                {
+                    try
+                    {
+                        if (process.MainModule?.FileName is { Length: > 0 } file) paths.Add(file);
+                    }
+                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException) { }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return [.. paths];
+    }
+
+    /// <summary>Returns the newest UTC write time of actual VRCFT files (excluding Studio's own state file).</summary>
+    public static DateTime? LatestHostActivityUtc(string root)
+    {
+        if (!SafeDirectoryExists(root)) return null;
+        DateTime? latest = null;
+        void Consider(DateTime stamp)
+        {
+            if (latest == null || stamp > latest.Value) latest = stamp;
+        }
+        void ScanFiles(string dir, string? excludeFileName = null)
+        {
+            foreach (string file in SafeFiles(dir))
+            {
+                if (excludeFileName != null && string.Equals(Path.GetFileName(file), excludeFileName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (SafeLastWriteUtc(file) is { } ts) Consider(ts);
+            }
+        }
+
+        ScanFiles(Path.Combine(root, "Logs"));
+        string libs = Path.Combine(root, "CustomLibs");
+        if (SafeDirectoryExists(libs))
+        {
+            ScanFiles(libs);
+            foreach (string sub in Subdirs(libs, "*"))
+            {
+                if (SafeLastWriteUtc(sub) is { } dirTs) Consider(dirTs);
+                ScanFiles(sub);
+            }
+        }
+        ScanFiles(root, excludeFileName: StudioStateService.FileName);
+        return latest;
+    }
+
+    private static bool SafeDirectoryExists(string path)
+    {
+        try { return Directory.Exists(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException) { return false; }
+    }
+
+    private static DateTime? SafeLastWriteUtc(string path)
+    {
+        try { return File.GetLastWriteTimeUtc(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException) { return null; }
+    }
+
+    private static string[] SafeFiles(string dir)
+    {
+        try { return Directory.Exists(dir) ? Directory.GetFiles(dir) : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException) { return []; }
     }
 
     private static string[] Subdirs(string root, string pattern)
     {
-        try { return Directory.GetDirectories(root, pattern); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+        try { return Directory.Exists(root) ? Directory.GetDirectories(root, pattern) : []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException) { return []; }
     }
 
     public static string? Infer(Version v) => v switch
@@ -117,7 +225,7 @@ public sealed class VrcftHostDetector
                 catch (IOException) { }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
         return null;
     }
 

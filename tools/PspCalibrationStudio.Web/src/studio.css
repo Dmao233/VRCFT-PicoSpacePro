@@ -402,6 +402,19 @@ nav svg {
 .signal .mono {
   color: var(--ink);
 }
+.starButton {
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  padding: 0;
+  border-radius: 9px;
+}
+.starButton.starred {
+  color: var(--amber);
+}
+.starButton.starred:hover:enabled {
+  color: #ffd089;
+}
 .language {
   margin-right: 6px;
   padding: 2px;
@@ -529,6 +542,28 @@ main > div {
   margin-top: 2px;
   stroke-width: 1.7;
   color: var(--amber);
+}
+.locationNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: #102229;
+  font-size: 12px;
+  color: var(--soft);
+}
+.locationNotice svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.locationNotice select {
+  max-width: 100%;
 }
 .runtime {
   margin-top: 18px;
@@ -1821,6 +1856,46 @@ input[type="range"]:disabled {
 }
 .fresh4 p {
   font-size: 12px;
+}
+
+/* Star reminder */
+.starPrompt {
+  max-width: 456px;
+  grid-template-rows: auto auto;
+}
+.starPromptBody {
+  padding: 28px 30px 22px;
+}
+.starBadge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: #113a46;
+  color: var(--amber);
+}
+.starBadge svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.8;
+}
+.starPrompt h1 {
+  font-size: 21px;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+.starHint {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--third);
+}
+.starPrompt footer {
+  padding: 14px 22px 18px 30px;
+  border-top: 1px solid var(--line);
 }
 
 /* Diagnostics */

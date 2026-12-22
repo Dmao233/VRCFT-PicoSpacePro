@@ -1,19 +1,19 @@
 <div align="center">
 
 <a href="https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest">
-  <img src="docs/images/hero-banner-zh.png" alt="VRCFT-PicoSpacePro v1.5.0 — PICO Space Pro 与 PICO 4 Pro 的 VRCFT 眼动面捕模块与桌面 Studio" width="100%" />
+  <img src="docs/images/hero-banner-zh.png" alt="VRCFT-PicoSpacePro v1.5.1 — PICO Space Pro 与 PICO 4 Pro 的 VRCFT 眼动面捕模块与桌面 Studio" width="100%" />
 </a>
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.5.0-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.5.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#安装方式)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
 
 **简体中文** · [English](README.md)
 
-[快速安装](#安装方式) · [两款模块](#两款头显两个模块) · [Studio 全览](#studio-v150) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
+[快速安装](#安装方式) · [两款模块](#两款头显两个模块) · [Studio 全览](#studio-v151) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
 
 </div>
 
@@ -57,10 +57,10 @@
 
 ---
 
-## Studio v1.5.0
+## Studio v1.5.1
 
 <div align="center">
-  <img src="docs/images/studio-showcase-zh.png" alt="Studio v1.5.0 四页全览" width="100%" />
+  <img src="docs/images/studio-showcase-zh.png" alt="Studio v1.5.1 四页全览" width="100%" />
 </div>
 
 - **选择你的头显**（v1.5.0 新增）：在**模块管理**顶部选 PICO Space Pro 或 PICO 4 Pro，模块、配置、校准和导出都会跟着切换。如果装着另一个模块，Studio 会提示，安装时先备份，点一下就能换回来。
@@ -77,7 +77,7 @@
 ### 方式一：使用 Studio（推荐，零依赖单文件）
 
 1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载 **`PspCalibrationStudio-win-x64.zip`** 并完整解压。
-2. 双击运行 **`PspCalibrationStudio.exe`**（内置两款头显的 `v1.5.0` 离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。
+2. 双击运行 **`PspCalibrationStudio.exe`**（内置两款头显的 `v1.5.1` 离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。首次运行若被系统拦截或无反应，请右键 `PspCalibrationStudio.exe` → **属性** → 勾选底部 **解除锁定**，或检查 Windows Defender / 杀毒软件放行。
 3. 在首页 **模块管理** 选好头显并点击 **安装**，Studio 会自动匹配你的 VRCFT 版本、备份其他 PICO 模块并核对 PICO Connect 配置（`faceTrackingMode = 1`、`faceTrackingTransferProtocol = 2`）。
 4. 在 PICO Connect 中连接头显 → 启动 **SteamVR** → 打开 **VRCFaceTracking** → 进 VRChat 放松面部并平视 2–3 秒即可自动完成会话校准。
 5. 只有你自己戴的话，校准一两次就够了：在 Studio 的 **镜前调参** 点击 **固化并关闭自动校准**，之后不会再自动重校。
@@ -103,6 +103,8 @@
 
 打开 VRCFaceTracking → **Module Registry** → **从 `.zip` 安装模块**（或解压至 `%APPDATA%\VRCFaceTracking\CustomLibs\` 下的对应文件夹：PICO Space Pro 为 `6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812`，PICO 4 Pro 为 `d710bc63-6912-4650-8050-0286fd46d1c8`）。请移除其他 PICO 模块（它们共用 UDP `29765`），再重启 VRCFT。
 
+> **手动 `.zip` 升级避坑提示**：如果 VRCFT 中已安装并加载了旧版模块，请先在 **Module Registry** 中点击 **Uninstall（卸载）** 旧版并**重启 VRCFT**，再导入新版 `.zip`。直接覆盖正在加载的 DLL 会触发上游 VRCFT 删除锁定文件时闪退。
+
 </details>
 
 ---
@@ -124,7 +126,7 @@
 | **30 Hz 阶梯抖动 & 嘴部串扰** | 原始 30 Hz 阶跃生硬，`MouthL/R` 同时抬头 | 双态临界阻尼弹簧（**0% 超调**）+ 滤波后 `MouthL/R` 互斥清零（`3,133 → 0 帧`） |
 | **舌头近二值阶跃** | 吐舌瞬间弹出/闪烁 | 非对称包络 + 短丢帧 Hold 保持（连续过渡帧显著提升） |
 
-*以上为 PICO Space Pro 在 `v1.4.0` 的实测数据，`v1.5.0` 中它的 `Auto` 信号处理保持不变。*
+*以上为 PICO Space Pro 在 `v1.4.0` 的实测数据，`v1.5.1` 中它的 `Auto` 信号处理保持不变。*
 
 ### 三层互斥校准体系（绝不二次扣底）
 
@@ -138,10 +140,10 @@
 ## 信号处理架构
 
 <div align="center">
-  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.5.0 端到端信号处理架构" width="100%" />
+  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.5.1 端到端信号处理架构" width="100%" />
 </div>
 
-- **零分配高性能热路径**：从收到数据包到输出权重，托管堆分配 **`0 bytes`**。221 / 221 项 xUnit 测试覆盖两个模块、Space Pro 与 v1.4.1 的一致性、双 TFM 程序集审计、跨人平台、10 秒持续表情抗漂移、原子热重载与断流重置。
+- **零分配高性能热路径**：从收到数据包到输出权重，托管堆分配 **`0 bytes`**。247 / 247 项 xUnit 测试覆盖两个模块、Space Pro 与 v1.4.1 的一致性、双 TFM 程序集审计、跨人平台、10 秒持续表情抗漂移、原子热重载与断流重置。
 - **一套核心，两个独立 DLL**：共享源码分别编译进两个模块，没有复制代码，也没有需要宿主解析的公共程序集。测试会用 VRCFT 5.2 自己的加载代码同时加载两者。
 - **原生双协议支持**：同时支持 `StreamingHeader16`（UDP `29765`，912 字节包）与 `StreamingBodyOnly`（UDP `29763`，892 字节包），内置 `MARCO\0 → POLO` 本机回环心跳应答。PICO 4 Pro 模块还能接收只含 72 个权重（288 字节）的数据包，缺少时间戳也能正常工作。
 - **严格宿主边界**：遵循 `(ownsEye, ownsFace)` 通道隔离；VRCFT `6.0+` 无实测瞳孔时输出 `0f`（避免误缩瞳），VRCFT `5.x` 输出中性 `3.5f`；预留可选外部方向舌头 `TJR1/TJR2` UDP 扩展口（`127.0.0.1:45682`，默认关闭）。
@@ -184,9 +186,9 @@
 </details>
 
 <details>
-<summary><strong>3. 之前安装过 2.0.0 内部测试版，为什么模块管理没有自动提示更新到 1.5.0？</strong></summary>
+<summary><strong>3. 之前安装过 2.0.0 内部测试版，为什么模块管理没有自动提示更新到 1.5.1？</strong></summary>
 
-由于正式版本号 `1.5.0` 低于内部测试编号 `2.0.0`，已装过 `2.0.0` 测试版的机器只需在 Studio 首页 **模块管理** 点击一次 **重装内置版** 即可切换至正式版。
+由于正式版本号 `1.5.1` 低于内部测试编号 `2.0.0`，已装过 `2.0.0` 测试版的机器只需在 Studio 首页 **模块管理** 点击一次 **重装内置版** 即可切换至正式版。
 
 </details>
 
@@ -198,8 +200,9 @@
 </details>
 
 <details>
-<summary><strong>5. 历史版本更新记录（v1.4.1 – v1.0.1）</strong></summary>
+<summary><strong>5. 历史版本更新记录（v1.5.0 – v1.0.1）</strong></summary>
 
+- **`v1.5.0`**：推出 PICO 4 Pro 专属独立模块（左右眼独立追踪与下方相机面部调校），并在 Studio 支持双头显切换与自动备份。
 - **`v1.4.1`**：眼部与脸部自动校准可分别开关，新增一键固化、新手指引与更新公告。
 - **`v1.4.0`**：上线跨人 2–3 秒会话自校准引擎，以及集模块管理、3D 引导校准、镜前调参与系统诊断于一体的 Studio。
 - **`v1.3.0`**：推出首版独立 `.NET 10` 单文件桌面采集工具 `PspCalibrationStudio.exe` 与定制应用图标。

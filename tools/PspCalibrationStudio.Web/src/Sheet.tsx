@@ -11,12 +11,14 @@ export function Sheet({
   t,
   className,
   title,
+  dismissOnScrim = false,
   onClose,
   children,
 }: {
   t: T;
   className: string;
   title: string;
+  dismissOnScrim?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -34,6 +36,9 @@ export function Sheet({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
+      onClick={(e) => {
+        if (dismissOnScrim && e.target === e.currentTarget) onClose();
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}

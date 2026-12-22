@@ -49,6 +49,7 @@ internal sealed class StudioController
     internal static Stream Resource(string name) =>
         Assembly.GetExecutingAssembly().GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);
     internal static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+    internal static void OpenRepo(string url) => Open(GitHubReleaseService.ValidateRepoUrl(url).AbsoluteUri);
     private T Require<T>(string name) where T : class => MainWindow.FindName(name) as T ?? throw new InvalidOperationException(name);
     private string L(string en, string zh) => _zh ? zh : en;
     private void TryAction(Action action)
@@ -108,60 +109,69 @@ internal sealed class StudioController
 
     private async Task StartAsync()
     {
-        _failed = false;
-        Localize();
-        var host = Require<Grid>("WebHost");
         try
         {
-            _runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();
-            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PspCalibrationStudio", "WebView2"));
-            var view = _view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(14, 27, 32) };
-            view.Margin = new Thickness(3);
-            host.Children.Add(view);
-            await view.EnsureCoreWebView2Async(env);
-            view.AllowExternalDrop = false;
-            var web = view.CoreWebView2;
-            web.Settings.AreDevToolsEnabled = web.Settings.AreDefaultContextMenusEnabled = web.Settings.IsZoomControlEnabled = false;
-            web.Settings.AreBrowserAcceleratorKeysEnabled = web.Settings.AreHostObjectsAllowed = false;
-            web.NavigationStarting += (_, e) => e.Cancel = e.Uri != Home;
-            web.NewWindowRequested += (_, e) => e.Handled = true;
-            web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
-            web.WebResourceRequested += (_, e) =>
-            {
-                var asset = e.Request.Uri switch
-                {
-                    Home => ("Studio.index.html", "text/html; charset=utf-8"),
-                    Home + "icon.png" => ("PspCalibrationStudio.Assets.app_icon_512.png", "image/png"),
-                    _ => ("", "")
-                };
-                e.Response = asset.Item1.Length == 0 ? env.CreateWebResourceResponse(null, 404, "Missing", "") :
-                    env.CreateWebResourceResponse(Resource(asset.Item1), 200, "OK", "Content-Type: " + asset.Item2 +
-                    "\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'");
-            };
-            web.WebMessageReceived += (_, e) =>
-            {
-                if (e.Source != Home) return;
-                // File selection and caption dragging can start nested Windows message loops.
-                // Leave WebView2's callback before dispatching either command.
-                var message = e.WebMessageAsJson;
-                MainWindow.Dispatcher.InvokeAsync(() => _bridge.Receive(message));
-            };
-            Require<Border>("Fallback").Visibility = Visibility.Collapsed;
-            MainWindow.WindowStyle = WindowStyle.None;
-            WindowChrome.SetWindowChrome(MainWindow, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(5),
-                GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0) });
-            _bridge.Attach(MainWindow, web);
-            web.Navigate(Home);
-        }
-        catch (Exception)
-        {
-            host.Children.Clear();
-            _view?.Dispose();
-            _view = null;
-            _failed = true;
-            Require<Border>("Fallback").Visibility = Visibility.Visible;
+            _failed = false;
             Localize();
+            var host = Require<Grid>("WebHost");
+            try
+            {
+                _runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();
+                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PspCalibrationStudio", "WebView2"));
+                var view = _view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(14, 27, 32) };
+                view.Margin = new Thickness(3);
+                host.Children.Add(view);
+                await view.EnsureCoreWebView2Async(env);
+                view.AllowExternalDrop = false;
+                var web = view.CoreWebView2;
+                web.Settings.AreDevToolsEnabled = web.Settings.AreDefaultContextMenusEnabled = web.Settings.IsZoomControlEnabled = false;
+                web.Settings.AreBrowserAcceleratorKeysEnabled = web.Settings.AreHostObjectsAllowed = false;
+                web.NavigationStarting += (_, e) => e.Cancel = e.Uri != Home;
+                web.NewWindowRequested += (_, e) => e.Handled = true;
+                web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+                web.WebResourceRequested += (_, e) =>
+                {
+                    var asset = e.Request.Uri switch
+                    {
+                        Home => ("Studio.index.html", "text/html; charset=utf-8"),
+                        Home + "icon.png" => ("PspCalibrationStudio.Assets.app_icon_512.png", "image/png"),
+                        _ => ("", "")
+                    };
+                    e.Response = asset.Item1.Length == 0 ? env.CreateWebResourceResponse(null, 404, "Missing", "") :
+                        env.CreateWebResourceResponse(Resource(asset.Item1), 200, "OK", "Content-Type: " + asset.Item2 +
+                        "\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'");
+                };
+                web.WebMessageReceived += (_, e) =>
+                {
+                    if (e.Source != Home) return;
+                    // File selection and caption dragging can start nested Windows message loops.
+                    // Leave WebView2's callback before dispatching either command.
+                    var message = e.WebMessageAsJson;
+                    MainWindow.Dispatcher.InvokeAsync(() => _bridge.Receive(message));
+                };
+                Require<Border>("Fallback").Visibility = Visibility.Collapsed;
+                MainWindow.WindowStyle = WindowStyle.None;
+                WindowChrome.SetWindowChrome(MainWindow, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(5),
+                    GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0) });
+                _bridge.Attach(MainWindow, web);
+                web.Navigate(Home);
+            }
+            catch (Exception)
+            {
+                host.Children.Clear();
+                _view?.Dispose();
+                _view = null;
+                _failed = true;
+                Require<Border>("Fallback").Visibility = Visibility.Visible;
+                Localize();
+            }
+        }
+        catch (Exception ex)
+        {
+            Program.ReportAndShowCrash(ex, "window-loaded");
+            Environment.ExitCode = 1;
+            Application.Current?.Shutdown(1);
         }
     }
 }

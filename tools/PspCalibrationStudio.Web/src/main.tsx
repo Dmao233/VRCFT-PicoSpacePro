@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, X } from "lucide-react";
+import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, Star, X } from "lucide-react";
 import { version } from "../package.json";
 import { command, headsets, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
 import { Dot, Segmented, SlidingNumber } from "./components";
@@ -11,6 +11,8 @@ import { Modules } from "./Modules";
 import { Tuning } from "./Tuning";
 import { Announcement } from "./Announcement";
 import { Onboarding } from "./Onboarding";
+import { StarPrompt } from "./StarPrompt";
+import { applyStarClick, applyStarDismiss, resolveInitialSheet, resolveSheetAfterNewsClose, type SheetKind } from "./starState";
 import { useSetup, type Setup } from "./setup";
 import "./studio.css";
 
@@ -58,8 +60,10 @@ function App() {
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
   const [notice, show] = useState("");
-  const [sheet, open] = useState<"guide" | "news">();
+  const [sheet, open] = useState<SheetKind>();
+  const [starDismissedInSession, setStarDismissedInSession] = useState(false);
   const guiding = sheet === "guide";
+  const starred = !!studio?.studioState?.starClicked;
   const recording = useFrame((f) => f.tick.mode === 1 || f.tick.mode === 2);
   const update = (health: Health, index?: number) => set((s) => s && { ...s, health, index: index ?? s.index });
   const refresh = async () => update(await rpc("status", { discover: true }));
@@ -79,12 +83,13 @@ function App() {
   };
   const setup = useSetup({ studio, act, busy, update, announce: () => open("news") });
   // Remember what was shown. Losing this file only means showing it once more.
-  const remember = (method: "completeOnboarding" | "acknowledgeRelease") =>
+  const remember = (method: "completeOnboarding" | "acknowledgeRelease" | "dismissStar" | "openStar") =>
     rpc<StudioState>(method)
-      .then((studioState) => set((s) => s && { ...s, studioState }))
+      .then((studioState) => set((s) => (s && studioState ? { ...s, studioState } : s)))
       .catch(() => fail("state"));
   const closeNews = () => {
-    open(undefined);
+    const nextSheet = resolveSheetAfterNewsClose(studio?.studioState, starDismissedInSession);
+    open(nextSheet);
     if (studio && studio.studioState?.lastSeenVersion !== studio.version) remember("acknowledgeRelease");
   };
   const finishGuide = (next?: number) => {
@@ -92,6 +97,18 @@ function App() {
     if (next !== undefined) select(next);
     if (!studio?.studioState?.onboardingCompleted || studio.studioState.lastSeenVersion !== studio.version)
       remember("completeOnboarding");
+  };
+  const dismissStar = () => {
+    setStarDismissedInSession(true);
+    open(undefined);
+    set((s) => (s ? { ...s, studioState: applyStarDismiss(s.studioState) } : s));
+    remember("dismissStar");
+  };
+  const openStar = () => {
+    setStarDismissedInSession(true);
+    if (sheet === "star") open(undefined);
+    set((s) => (s ? { ...s, studioState: applyStarClick(s.studioState) } : s));
+    remember("openStar");
   };
   const name = headsets(studio).current.name;
   useEffect(() => {
@@ -106,7 +123,7 @@ function App() {
     rpc<Studio>("ready")
       .then((next) => {
         set(next);
-        if (next.welcome !== "none") open(next.welcome === "onboarding" ? "guide" : "news");
+        open(resolveInitialSheet(next.welcome, next.studioState, false));
       })
       .catch((e) => fail(String(e)));
   }, []);
@@ -226,6 +243,15 @@ function App() {
         </nav>
         <div className="controls">
           <Signal t={t} />
+          <button
+            className={"quiet starButton" + (starred ? " starred" : "")}
+            title={starred ? t("Starred on GitHub · Open repository", "已在 GitHub 点星 · 打开仓库") : t("Star on GitHub", "在 GitHub 点个 Star")}
+            aria-label={starred ? t("Starred on GitHub · Open repository", "已在 GitHub 点星 · 打开仓库") : t("Star on GitHub", "在 GitHub 点个 Star")}
+            aria-pressed={starred}
+            onClick={openStar}
+          >
+            <Star fill={starred ? "currentColor" : "none"} />
+          </button>
           <Segmented
             className="language"
             label={t("Language", "语言")}
@@ -275,6 +301,7 @@ function App() {
             onClose={closeNews}
           />
         )}
+        {sheet === "star" && <StarPrompt key="star" t={t} onStar={openStar} onDismiss={dismissStar} />}
       </AnimatePresence>
       <AnimatePresence>
         {toast && (

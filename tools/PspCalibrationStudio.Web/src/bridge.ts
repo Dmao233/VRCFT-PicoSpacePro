@@ -20,7 +20,13 @@ export type Health = {
   canRollback: boolean;
   connect: { tmp: boolean; mode: number | null; protocol: number | null; ready: boolean; invalid: boolean }[];
 };
-export type StudioState = { onboardingCompleted: boolean; lastSeenVersion: string | null };
+export type StudioState = {
+  onboardingCompleted: boolean;
+  lastSeenVersion: string | null;
+  launchCount?: number;
+  starPromptDismissed?: boolean;
+  starClicked?: boolean;
+};
 /** What the module, or Studio's own receiver, has learned so far. */
 export type Fit = {
   available: boolean;

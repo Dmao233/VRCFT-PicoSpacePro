@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.5.0 Windows One-Click Installer & Replacement Tool
+    VRCFT-PicoSpacePro v1.5.1 Windows One-Click Installer & Replacement Tool
     PICO Space Pro 专版 VRCFaceTracking 一键安装 / 安全替换脚本 (零外部依赖)
 #>
 [CmdletBinding()]
@@ -21,7 +21,7 @@ try {
 } catch { }
 
 $ModuleId = "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"
-$ModuleVersion = "1.5.0"
+$ModuleVersion = "1.5.1"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppData = $env:APPDATA
 if ([string]::IsNullOrWhiteSpace($AppData)) {
@@ -700,25 +700,72 @@ function Resolve-PayloadDirectory {
         $ScriptDir
     )
     foreach ($cand in $candidates) {
-        if ((Test-Path (Join-Path $cand "PicoSpaceProModule.dll")) -and (Test-Path (Join-Path $cand "module.json"))) {
-            return $cand
+        $dllPath = Join-Path $cand "PicoSpaceProModule.dll"
+        $metaPath = Join-Path $cand "module.json"
+        $licPath = Join-Path $cand "LICENSE"
+        if (-not (Test-Path $licPath)) {
+            $licPath = Join-Path $ScriptDir "LICENSE"
+        }
+        if ((Test-Path $dllPath) -and (Test-Path $metaPath) -and (Test-Path $licPath)) {
+            try {
+                $dllInfo = Get-Item -Path $dllPath -ErrorAction Stop
+                if ($dllInfo.Length -le 0) { continue }
+                $null = (Get-Content -Path $metaPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json)
+                $null = Get-Content -Path $licPath -TotalCount 1 -ErrorAction Stop
+                return $cand
+            } catch {
+                throw "安装包文件损坏或不可读 ($cand)：$($_.Exception.Message) / Payload unreadable."
+            }
         }
     }
-    throw "找不到 $SelectedTfm 安装文件包 (PicoSpaceProModule.dll / module.json)。请确保完整解压了 OneClick 压缩包。/ Payload for $SelectedTfm not found."
+    throw "找不到完整的 $SelectedTfm 安装文件包 (PicoSpaceProModule.dll / module.json / LICENSE)。请确保完整解压了 OneClick 压缩包。/ Complete payload for $SelectedTfm not found."
+}
+
+function Restore-BackedUpModules {
+    param([string]$BackupDir)
+    if ([string]::IsNullOrWhiteSpace($BackupDir) -or (-not (Test-Path $BackupDir))) {
+        return
+    }
+    Write-Warn "安装失败，正在自动还原已移出的旧模块 / Install failed; restoring backed-up modules..."
+    $backed = Get-ChildItem -Path $BackupDir -Directory -ErrorAction SilentlyContinue
+    foreach ($dir in $backed) {
+        $dest = Join-Path $CustomLibsDir $dir.Name
+        if (-not (Test-Path $dest)) {
+            try {
+                Move-Item -Path $dir.FullName -Destination $dest -Force -ErrorAction Stop
+                Write-Ok "已还原旧模块 / Restored: $($dir.Name)"
+            } catch {
+                Write-Warn "还原 $($dir.Name) 失败：$($_.Exception.Message)"
+            }
+        }
+    }
 }
 
 function Install-ModuleFiles {
-    param([string]$SelectedTfm)
+    param(
+        [string]$SelectedTfm,
+        [string]$PayloadDir
+    )
     Write-Step "4/6" "安装 VRCFT-PicoSpacePro ($SelectedTfm) / Installing module files..."
-    $payloadDir = Resolve-PayloadDirectory -SelectedTfm $SelectedTfm
+    if ([string]::IsNullOrWhiteSpace($PayloadDir)) {
+        $PayloadDir = Resolve-PayloadDirectory -SelectedTfm $SelectedTfm
+    }
 
     New-Item -ItemType Directory -Path $TargetModuleDir -Force | Out-Null
 
-    Copy-Item -Path (Join-Path $payloadDir "PicoSpaceProModule.dll") -Destination (Join-Path $TargetModuleDir "PicoSpaceProModule.dll") -Force
-    Copy-Item -Path (Join-Path $payloadDir "module.json") -Destination (Join-Path $TargetModuleDir "module.json") -Force
+    Copy-Item -Path (Join-Path $PayloadDir "PicoSpaceProModule.dll") -Destination (Join-Path $TargetModuleDir "PicoSpaceProModule.dll") -Force
+    Copy-Item -Path (Join-Path $PayloadDir "module.json") -Destination (Join-Path $TargetModuleDir "module.json") -Force
+
+    $licSrc = Join-Path $PayloadDir "LICENSE"
+    if (-not (Test-Path $licSrc)) {
+        $licSrc = Join-Path $ScriptDir "LICENSE"
+    }
+    if (Test-Path $licSrc) {
+        Copy-Item -Path $licSrc -Destination (Join-Path $TargetModuleDir "LICENSE") -Force
+    }
 
     $exampleCandidates = @(
-        (Join-Path $payloadDir "PicoSpaceProConfig.example.json"),
+        (Join-Path $PayloadDir "PicoSpaceProConfig.example.json"),
         (Join-Path $ScriptDir "PicoSpaceProConfig.example.json")
     )
     $exampleSrc = $null
@@ -836,8 +883,14 @@ try {
     Stop-VrcftProcesses
     Select-VrcftDataRoot
     $selectedTfm = Select-TargetFramework
+    $payloadDir = Resolve-PayloadDirectory -SelectedTfm $selectedTfm
     $backupPath = Backup-ConflictingPicoModules
-    $exampleCfg = Install-ModuleFiles -SelectedTfm $selectedTfm
+    try {
+        $exampleCfg = Install-ModuleFiles -SelectedTfm $selectedTfm -PayloadDir $payloadDir
+    } catch {
+        Restore-BackedUpModules -BackupDir $backupPath
+        throw
+    }
     Configure-LiveJson -ExampleConfigPath $exampleCfg
     Configure-PicoConnectSettings
 

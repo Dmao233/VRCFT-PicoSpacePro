@@ -36,6 +36,8 @@ export function DataLocation({
   disabled: boolean;
   onChange: (index: number) => void;
 }) {
+  const msixCount = locations.filter(Boolean).length;
+  let msixRank = 0;
   return (
     <select
       aria-label={t("Data location", "数据目录")}
@@ -43,11 +45,19 @@ export function DataLocation({
       value={index}
       onChange={(e) => onChange(Number(e.target.value))}
     >
-      {locations.map((msix, i) => (
-        <option key={i} value={i}>
-          {msix ? "MSIX " + i : "%APPDATA%"}
-        </option>
-      ))}
+      {locations.map((msix, i) => {
+        if (msix) msixRank += 1;
+        const label = msix
+          ? msixCount > 1
+            ? t(`Microsoft Store (MSIX ${msixRank})`, `微软商店 (MSIX ${msixRank})`)
+            : t("Microsoft Store (MSIX)", "微软商店 (MSIX)")
+          : t("Standard (%APPDATA%)", "常规（Steam / 独立版）");
+        return (
+          <option key={i} value={i}>
+            {label}
+          </option>
+        );
+      })}
     </select>
   );
 }
