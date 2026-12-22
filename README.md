@@ -5,6 +5,12 @@
 </a>
 
 <br />
+<br />
+
+<a href="https://github.com/benaclejames/VRCFaceTracking"><img src="docs/images/vrcft-official-icon.png" alt="VRCFaceTracking icon" width="88" /></a>
+
+**Eye and face tracking modules for [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking)**<br />
+Import one `.zip` and go. The desktop app is optional.
 
 [![Release](https://img.shields.io/badge/Release-v1.5.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
@@ -13,15 +19,33 @@
 
 [简体中文](README_zh.md) · **English**
 
-[Installation](#installation) · [Two Modules](#two-headsets-two-modules) · [Studio Tour](#studio-v151) · [Benchmark](#cross-user-zero-config-benchmark) · [Architecture](#signal-processing-architecture) · [Calibration Data](#community-calibration-submissions) · [FAQ](#faq)
+[Modules or Studio?](#modules-first-desktop-app-optional) · [Installation](#installation) · [What You Should See](#what-it-looks-like-when-it-works) · [Two Modules](#two-headsets-two-modules) · [Studio Tour](#studio-v151) · [Benchmark](#cross-user-zero-config-benchmark) · [Architecture](#signal-processing-architecture) · [Calibration Data](#community-calibration-submissions) · [FAQ](#faq)
 
 </div>
 
 ---
 
-Two dedicated **[VRCFaceTracking](https://docs.vrcft.io/)** eye and face tracking modules, one for **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) and one for **PICO 4 Pro** (PICO OS 5 / PICO Connect 10.6.x), with one desktop **Studio** to install, calibrate and tune them.
+Two dedicated **[VRCFaceTracking](https://docs.vrcft.io/)** eye and face tracking modules, one for **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x) and one for **PICO 4 Pro** (PICO OS 5 / PICO Connect 10.6.x). An optional desktop **Studio** can install, calibrate and tune them for you.
 
-No Python and no JSON editing. Put on the headset, relax and look ahead for 2–3 seconds, and the module learns your resting eyelids, gaze center, jaw and mouth. Once it looks right, **Save and lock** keeps that fit. Works on **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**.
+No Python and no manual tuning. Put on the headset, relax and look ahead for 2–3 seconds, and the module learns your resting eyelids, gaze center, jaw and mouth. Works on **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**.
+
+---
+
+## Modules First, Desktop App Optional
+
+**This project is two standalone VRCFaceTracking modules.** VRCFaceTracking loads the module for your headset, and the module does all of the tracking.
+
+**You do not need to download the desktop app.** Get the module `.zip` for your headset from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest), import it in VRCFaceTracking, and you are done. `PspCalibrationStudio.exe` is only a helper that makes updates, guided calibration and anonymous feedback exports easier.
+
+| | Route A: module ZIP only | Route B: with Studio |
+| :--- | :--- | :--- |
+| **Desktop app** | **Not needed** | Optional helper, `PspCalibrationStudio.exe` |
+| **Install** | Import one `.zip` in VRCFaceTracking | One click, picks the right version for you |
+| **Update** | Uninstall the old version, restart VRCFT, import the new `.zip` | One click |
+| **Calibration** | Automatic in 2–3 seconds | The same, plus guided calibration, live tuning and **Save and lock** |
+| **Feedback pack** | – | Exports an anonymous ZIP |
+| **Tracking quality** | **Identical** | **Identical**: Studio installs the very same module |
+| | [Install with Route A](#route-a-module-zip-only-no-desktop-app) | [Install with Route B](#route-b-with-the-optional-studio-app) |
 
 ---
 
@@ -59,6 +83,8 @@ What the PICO 4 Pro defaults change, in a **simulated** signal run through the s
 
 ## Studio v1.5.1
 
+Studio is an optional helper. The modules track exactly the same without it.
+
 <div align="center">
   <img src="docs/images/studio-showcase-en.png" alt="Studio v1.5.1 Four-Tab Showcase" width="100%" />
 </div>
@@ -74,7 +100,32 @@ What the PICO 4 Pro defaults change, in a **simulated** signal run through the s
 
 ## Installation
 
-### Option 1: Studio (Recommended, Single-File Zero-Dependency)
+Pick one route. Both end with the same module running inside VRCFaceTracking.
+
+### Route A: Module ZIP Only (No Desktop App)
+
+1. Download the one ZIP that matches your headset and VRCFaceTracking version:
+
+   | VRCFaceTracking Version | PICO Space Pro | PICO 4 Pro |
+   | :--- | :--- | :--- |
+   | **VRCFT 6.0 / 5.4.5+ (Steam / `.NET 10`)** | [`VRCFT-PicoSpacePro-net10.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip) | [`VRCFT-Pico4Pro-net10.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-Pico4Pro-net10.0.zip) |
+   | **VRCFT 5.2.x (Legacy / `.NET 7`)** | [`VRCFT-PicoSpacePro-net7.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net7.0.zip) | [`VRCFT-Pico4Pro-net7.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-Pico4Pro-net7.0.zip) |
+
+2. Open VRCFaceTracking → **Module Registry** → **Install Module from `.zip`** (the **+** button next to the search box in VRCFT 6.0) and choose the file. Do not extract it first.
+3. Remove every other PICO module, because they share UDP `29765`, and restart VRCFT.
+4. Check that PICO Connect sends face tracking data: `faceTrackingMode = 1` and `faceTrackingTransferProtocol = 2` ([where to find them](#faq), item 2). Studio does this check for you in Route B.
+5. Connect your headset in PICO Connect → launch **SteamVR** → open **VRCFaceTracking** → relax and look straight ahead for 2–3 seconds in VRChat. [This is what you should see](#what-it-looks-like-when-it-works).
+
+> **Important when upgrading via manual `.zip` import**: If an older version of this module is already installed and loaded, click **Uninstall** on it in VRCFT's Module Registry and **restart VRCFT first** before importing the new `.zip`. Overwriting a loaded DLL directly inside VRCFT can cause VRCFT's built-in installer to crash on the locked file.
+
+<details>
+<summary><strong>Prefer copying files yourself?</strong></summary>
+
+Extract the ZIP to `%APPDATA%\VRCFaceTracking\CustomLibs\`, into the folder `6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812` for PICO Space Pro or `d710bc63-6912-4650-8050-0286fd46d1c8` for PICO 4 Pro, then restart VRCFT.
+
+</details>
+
+### Route B: With the Optional Studio App
 
 1. Download **`PspCalibrationStudio-win-x64.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract it to a regular folder.
 2. Launch **`PspCalibrationStudio.exe`** (self-contained `.NET 10` + offline WebView2 UI with the `v1.5.1` modules for both headsets embedded — no `.NET` runtime or Python needed). If Windows blocks the first launch, right-click `PspCalibrationStudio.exe` → **Properties** → check **Unblock**, or allow it in Windows Defender / your antivirus.
@@ -83,7 +134,7 @@ What the PICO 4 Pro defaults change, in a **simulated** signal run through the s
 5. If you are the only wearer, calibrating once or twice is enough: open **Tuning** in Studio and click **Save and lock** to keep this fit and turn automatic calibration off.
 
 <details>
-<summary><strong>Option 2: Lightweight Windows One-Click Batch Installer & Rollback (PICO Space Pro only)</strong></summary>
+<summary><strong>Another way without Studio: Windows One-Click Batch Installer & Rollback (PICO Space Pro only)</strong></summary>
 
 1. Download **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract it completely (do not double-click inside an archive viewer).
 2. Run **`Install_OneClick.bat`** to auto-detect your VRCFT host (`net10.0` vs `net7.0`, never silently falling back to `net10.0`), back up old PICO modules safely, install `v1.5.1`, and verify PICO Connect settings.
@@ -91,21 +142,31 @@ What the PICO 4 Pro defaults change, in a **simulated** signal run through the s
 
 </details>
 
-<details>
-<summary><strong>Option 3: Manual .zip Import Inside VRCFaceTracking</strong></summary>
+---
 
-Download the exact bundle matching your headset and VRCFaceTracking version from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest):
+## What It Looks Like When It Works
 
-| VRCFaceTracking Version | PICO Space Pro | PICO 4 Pro |
-| :--- | :--- | :--- |
-| **VRCFT 6.0 / 5.4.5+ (Steam / `.NET 10`)** | `VRCFT-PicoSpacePro-net10.0.zip` | `VRCFT-Pico4Pro-net10.0.zip` |
-| **VRCFT 5.2.x (Legacy / `.NET 7`)** | `VRCFT-PicoSpacePro-net7.0.zip` | `VRCFT-Pico4Pro-net7.0.zip` |
+Real VRCFaceTracking 6.0 windows with the PICO Space Pro module `v1.5.1`, shown in Chinese. The PICO 4 Pro module appears under its own name and icon.
 
-Open VRCFaceTracking → **Module Registry** → **Install Module from `.zip`** (or extract to `%APPDATA%\VRCFaceTracking\CustomLibs\`, into the folder `6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812` for PICO Space Pro or `d710bc63-6912-4650-8050-0286fd46d1c8` for PICO 4 Pro). Remove every other PICO module, because they share UDP `29765`, and restart VRCFT.
+**1. Home page: the module is active**
 
-> **Important when upgrading via manual `.zip` import**: If an older version of this module is already installed and loaded, click **Uninstall** on it in VRCFT's Module Registry and **restart VRCFT first** before importing the new `.zip`. Overwriting a loaded DLL directly inside VRCFT can cause VRCFT's built-in installer to crash on the locked file.
+<p align="center">
+  <img src="docs/images/vrcft-paired-home.png" alt="VRCFaceTracking home page with the PICO Space Pro module switched on, eye and face tracking active, and OSC sending 95 messages per second" width="760" />
+</p>
 
-</details>
+- The headset picture and name appear under **Modules**, with the switch on.
+- `眼追已激活` means eye tracking is active, and `面捕已激活` means face tracking is active.
+- The outgoing OSC rate (`传出`) is above zero. The exact number varies.
+
+**2. Module Registry: the module is installed**
+
+<p align="center">
+  <img src="docs/images/vrcft-paired-registry.png" alt="VRCFaceTracking Module Registry showing PICO Space Pro by Dmao233 as Installed, version 1.5.1" width="760" />
+</p>
+
+- **PICO Space Pro** by `Dmao233` is marked **Installed**, and the version (`版本号`) is `1.5.1`.
+
+Something different on your screen? See the [FAQ](#faq).
 
 ---
 
@@ -181,7 +242,7 @@ Use **`PspCalibrationStudio.exe`** to reinstall automatically, or manually insta
 Check these three items:
 1. Ensure `%APPDATA%\PICO Connect\settings.json` has `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2` (PICO Connect TMP 20.6.7 resets `mode = 2` to `0`; Studio enforces `mode = 1`);
 2. Launch order: **PICO Connect → SteamVR → VRCFaceTracking**;
-3. Open the **Diagnostics** tab in Studio to see which of the 4 checks needs attention.
+3. If you use Studio, open its **Diagnostics** tab to see which of the 4 checks needs attention.
 
 </details>
 
@@ -195,7 +256,7 @@ Because public versions (`1.5.1`) are lower than the internal test number, machi
 <details>
 <summary><strong>4. I own both headsets, or switched from one to the other</strong></summary>
 
-Pick the headset in **Modules** and install. The other module moves to a backup and your settings for both are kept. **Back to …** undoes the switch. If you installed both by hand, Studio shows a warning and offers to keep only the selected one.
+In Studio, pick the headset in **Modules** and install. The other module moves to a backup and your settings for both are kept. **Back to …** undoes the switch. If you installed both by hand, Studio shows a warning and offers to keep only the selected one. Without Studio, uninstall the other module in VRCFT's Module Registry, restart VRCFT, then import the ZIP for the headset you are using.
 
 </details>
 
@@ -228,7 +289,7 @@ dotnet test VRCFT-PicoSpacePro.sln -c Release
 ```
 
 Generated artifacts under `artifacts/`:
-- `PspCalibrationStudio-win-x64.zip` (Recommended all-in-one desktop Studio)
+- `PspCalibrationStudio-win-x64.zip` (Optional all-in-one desktop Studio)
 - `VRCFT-PicoSpacePro-Windows-OneClick.zip` (PICO Space Pro batch installer & rollback)
 - `VRCFT-PicoSpacePro-net10.0.zip` and `VRCFT-Pico4Pro-net10.0.zip` (Standalone modules for VRCFT 6.0 / 5.4.5+)
 - `VRCFT-PicoSpacePro-net7.0.zip` and `VRCFT-Pico4Pro-net7.0.zip` (Standalone modules for VRCFT 5.2.x)
@@ -241,4 +302,6 @@ Generated artifacts under `artifacts/`:
 
 - **Author**: [Dmao233](https://github.com/Dmao233)
 - **License**: Licensed under [**MITNC-1.0** (`LicenseRef-MITNC-1.0`, MIT + NO CLAUDE)](LICENSE).
-- **Trademarks & Artwork**: Independent community project with no affiliation to PICO or ByteDance. The bundled headset icons show official PICO product artwork: the PICO Space Pro icon is derived from local PICO Connect client assets, and the PICO 4 Pro icon is the one known from the community's 2023 VRCFT module. PICO trademarks and product designs belong to their respective owners.
+- **Independent Project**: This is an independent community module. It is not an official VRCFaceTracking or PICO project, and has no affiliation with either team or with ByteDance.
+- **VRCFaceTracking Icon**: The icon shown in this README comes from [benaclejames/VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) (Apache-2.0, Copyright 2024 benaclejames) and is used only to identify the host application. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+- **Trademarks & Artwork**: The bundled headset icons show official PICO product artwork: the PICO Space Pro icon is derived from local PICO Connect client assets, and the PICO 4 Pro icon is the one known from the community's 2023 VRCFT module. PICO trademarks and product designs belong to their respective owners.

@@ -5,6 +5,12 @@
 </a>
 
 <br />
+<br />
+
+<a href="https://github.com/benaclejames/VRCFaceTracking"><img src="docs/images/vrcft-official-icon.png" alt="VRCFaceTracking 图标" width="88" /></a>
+
+**基于 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) 的眼动与面捕模块**<br />
+导入一个 `.zip` 就能用，桌面应用可装可不装。
 
 [![Release](https://img.shields.io/badge/Release-v1.5.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
@@ -13,15 +19,33 @@
 
 **简体中文** · [English](README.md)
 
-[快速安装](#安装方式) · [两款模块](#两款头显两个模块) · [Studio 全览](#studio-v151) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
+[要装客户端吗](#模块为主桌面应用可选) · [快速安装](#安装方式) · [成功的样子](#安装成功后的样子) · [两款模块](#两款头显两个模块) · [Studio 全览](#studio-v151) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
 
 </div>
 
 ---
 
-两个专属的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，分别面向 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）和 **PICO 4 Pro**（PICO OS 5 / PICO Connect 10.6.x），并配有一个桌面 **Studio**，负责安装、校准和调参。
+两个专属的 **[VRCFaceTracking](https://docs.vrcft.io/)** 眼动与面部追踪模块，分别面向 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）和 **PICO 4 Pro**（PICO OS 5 / PICO Connect 10.6.x）。另有一个可选的桌面 **Studio**，可以帮你安装、校准和调参。
 
-不需要 Python，也不用手改 JSON。戴上头显，放松平视 2–3 秒，模块就能学会你的睁眼底噪、视线中心、下巴位置和静息嘴型。效果满意后点一下**固化**，就会一直保持。原生兼容 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**。
+不需要 Python，也不用手动调参。戴上头显，放松平视 2–3 秒，模块就能学会你的睁眼底噪、视线中心、下巴位置和静息嘴型。原生兼容 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**。
+
+---
+
+## 模块为主，桌面应用可选
+
+**本项目就是两款独立的 VRCFaceTracking 追踪模块。** VRCFaceTracking 加载你头显对应的模块，全部追踪工作都由模块完成。
+
+**完全不需要下载桌面应用。** 在 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载对应头显的模块 `.zip`，在 VRCFaceTracking 里导入就能用。`PspCalibrationStudio.exe` 只是辅助工具，让更新模块、引导校准和导出匿名反馈包更省心。
+
+| | 路线 A：只装模块 ZIP | 路线 B：使用 Studio |
+| :--- | :--- | :--- |
+| **桌面应用** | **不需要** | 可选辅助工具 `PspCalibrationStudio.exe` |
+| **安装** | 在 VRCFaceTracking 里导入一个 `.zip` | 一键安装，自动选对版本 |
+| **更新** | 卸载旧版并重启 VRCFT，再导入新版 `.zip` | 一键更新 |
+| **校准** | 2–3 秒自动完成 | 同样自动，另有引导校准、镜前调参和**一键固化** |
+| **反馈包** | – | 可导出匿名 ZIP |
+| **追踪效果** | **完全一致** | **完全一致**，Studio 安装的就是同一个模块 |
+| | [按路线 A 安装](#路线-a只装模块-zip免下载桌面应用) | [按路线 B 安装](#路线-b使用可选的-studio-桌面应用) |
 
 ---
 
@@ -59,6 +83,8 @@
 
 ## Studio v1.5.1
 
+Studio 是可选的辅助工具，不装它，模块的追踪效果也完全一样。
+
 <div align="center">
   <img src="docs/images/studio-showcase-zh.png" alt="Studio v1.5.1 四页全览" width="100%" />
 </div>
@@ -74,7 +100,32 @@
 
 ## 安装方式
 
-### 方式一：使用 Studio（推荐，零依赖单文件）
+两条路线任选其一，最后在 VRCFaceTracking 里运行的是同一个模块。
+
+### 路线 A：只装模块 ZIP（免下载桌面应用）
+
+1. **严格按你的头显和 VRCFaceTracking 版本**，下载对应的一个压缩包：
+
+   | VRCFaceTracking 版本 | PICO Space Pro | PICO 4 Pro |
+   | :--- | :--- | :--- |
+   | **VRCFT 6.0 / 5.4.5+（Steam 版 / `.NET 10`）** | [`VRCFT-PicoSpacePro-net10.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net10.0.zip) | [`VRCFT-Pico4Pro-net10.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-Pico4Pro-net10.0.zip) |
+   | **VRCFT 5.2.x（旧版 / `.NET 7`）** | [`VRCFT-PicoSpacePro-net7.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-PicoSpacePro-net7.0.zip) | [`VRCFT-Pico4Pro-net7.0.zip`](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-Pico4Pro-net7.0.zip) |
+
+2. 打开 VRCFaceTracking → **Module Registry**（中文界面叫「官方模块库」）→ **从 `.zip` 安装模块**（VRCFT 6.0 是搜索框旁的 **+** 按钮），选中刚下载的文件，不用先解压。
+3. 移除其他 PICO 模块（它们共用 UDP `29765`），再重启 VRCFT。
+4. 确认 PICO Connect 会发送面捕数据：`faceTrackingMode = 1`、`faceTrackingTransferProtocol = 2`（[在哪里看](#常见问题)，见第 2 条）。路线 B 里 Studio 会替你核对这一步。
+5. 在 PICO Connect 中连接头显 → 启动 **SteamVR** → 打开 **VRCFaceTracking** → 进 VRChat 放松面部并平视 2–3 秒。[成功后应该长这样](#安装成功后的样子)。
+
+> **手动 `.zip` 升级避坑提示**：如果 VRCFT 中已安装并加载了旧版模块，请先在 **Module Registry** 中点击 **Uninstall（卸载）** 旧版并**重启 VRCFT**，再导入新版 `.zip`。直接覆盖正在加载的 DLL 会触发上游 VRCFT 删除锁定文件时闪退。
+
+<details>
+<summary><strong>想自己复制文件？</strong></summary>
+
+把 ZIP 解压至 `%APPDATA%\VRCFaceTracking\CustomLibs\` 下的对应文件夹：PICO Space Pro 为 `6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812`，PICO 4 Pro 为 `d710bc63-6912-4650-8050-0286fd46d1c8`，然后重启 VRCFT。
+
+</details>
+
+### 路线 B：使用可选的 Studio 桌面应用
 
 1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载 **`PspCalibrationStudio-win-x64.zip`** 并完整解压。
 2. 双击运行 **`PspCalibrationStudio.exe`**（内置两款头显的 `v1.5.1` 离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。首次运行若被系统拦截或无反应，请右键 `PspCalibrationStudio.exe` → **属性** → 勾选底部 **解除锁定**，或检查 Windows Defender / 杀毒软件放行。
@@ -83,7 +134,7 @@
 5. 只有你自己戴的话，校准一两次就够了：在 Studio 的 **镜前调参** 点击 **固化并关闭自动校准**，之后不会再自动重校。
 
 <details>
-<summary><strong>方式二：Windows 批处理一键安装 / 回滚包（仅 PICO Space Pro）</strong></summary>
+<summary><strong>另一种免 Studio 的方式：Windows 批处理一键安装 / 回滚包（仅 PICO Space Pro）</strong></summary>
 
 1. 下载 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 中的 **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** 并完整解压至普通文件夹（勿在压缩包预览中直接双击）。
 2. 双击 **`Install_OneClick.bat`** 自动完成进程检测、宿主版本识别（精准区分 `net10.0` 与 `net7.0`，绝不盲选）、旧 PICO 模块备份、模块安装与 PICO Connect 协议校验。
@@ -91,21 +142,31 @@
 
 </details>
 
-<details>
-<summary><strong>方式三：在 VRCFaceTracking 内手动导入 .zip 模块包</strong></summary>
+---
 
-请**严格按你的头显和 VRCFaceTracking 版本**在 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载对应压缩包：
+## 安装成功后的样子
 
-| VRCFaceTracking 版本 | PICO Space Pro | PICO 4 Pro |
-| :--- | :--- | :--- |
-| **VRCFT 6.0 / 5.4.5+（Steam 版 / `.NET 10`）** | `VRCFT-PicoSpacePro-net10.0.zip` | `VRCFT-Pico4Pro-net10.0.zip` |
-| **VRCFT 5.2.x（旧版 / `.NET 7`）** | `VRCFT-PicoSpacePro-net7.0.zip` | `VRCFT-Pico4Pro-net7.0.zip` |
+以下是 VRCFaceTracking 6.0 中加载 PICO Space Pro 模块 `v1.5.1` 的真实截图。PICO 4 Pro 模块会显示自己的名称和图标。
 
-打开 VRCFaceTracking → **Module Registry** → **从 `.zip` 安装模块**（或解压至 `%APPDATA%\VRCFaceTracking\CustomLibs\` 下的对应文件夹：PICO Space Pro 为 `6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812`，PICO 4 Pro 为 `d710bc63-6912-4650-8050-0286fd46d1c8`）。请移除其他 PICO 模块（它们共用 UDP `29765`），再重启 VRCFT。
+**1. 主页：模块已激活**
 
-> **手动 `.zip` 升级避坑提示**：如果 VRCFT 中已安装并加载了旧版模块，请先在 **Module Registry** 中点击 **Uninstall（卸载）** 旧版并**重启 VRCFT**，再导入新版 `.zip`。直接覆盖正在加载的 DLL 会触发上游 VRCFT 删除锁定文件时闪退。
+<p align="center">
+  <img src="docs/images/vrcft-paired-home.png" alt="VRCFaceTracking 主页：PICO Space Pro 模块开关已打开，眼追与面捕已激活，OSC 每秒传出 95 条" width="760" />
+</p>
 
-</details>
+- **Modules** 下出现头显图标和名称，右侧开关亮起。
+- 名称下方显示 `眼追已激活` 和 `面捕已激活`。
+- OSC 状态的「传出」大于 0，具体数值会浮动。
+
+**2. 模块库：模块已安装**
+
+<p align="center">
+  <img src="docs/images/vrcft-paired-registry.png" alt="VRCFaceTracking 模块库：Dmao233 的 PICO Space Pro 显示 Installed，版本号 1.5.1" width="760" />
+</p>
+
+- `Dmao233` 的 **PICO Space Pro** 标记为 **Installed**，版本号为 `1.5.1`。
+
+和你看到的不一样？请看[常见问题](#常见问题)。
 
 ---
 
@@ -181,7 +242,7 @@
 请确认：
 1. PICO Connect / PICO Connect TMP 的 `%APPDATA%\PICO Connect\settings.json` 中 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`（实测 PICO Connect TMP 20.6.7 写入 `mode = 2` 会被重置为 `0`，本工具已强制锁定 `mode = 1`）；
 2. 启动顺序为 **PICO Connect 连接头显 → 启动 SteamVR → 启动 VRCFaceTracking**；
-3. 打开 Studio 的 **系统诊断** 页签，4 项检查会直接指出具体卡点。
+3. 如果装了 Studio，打开它的 **系统诊断** 页签，4 项检查会直接指出具体卡点。
 
 </details>
 
@@ -195,7 +256,7 @@
 <details>
 <summary><strong>4. 两款头显都有，或者从一款换到另一款？</strong></summary>
 
-在 **模块管理** 选好头显再安装即可。另一个模块会移到备份，两边的配置都会保留，点 **恢复 …** 就能撤销切换。如果你手动装了两个模块，Studio 会给出警告，并可一键只保留当前选中的那个。
+用 Studio 时，在 **模块管理** 选好头显再安装即可。另一个模块会移到备份，两边的配置都会保留，点 **恢复 …** 就能撤销切换。如果你手动装了两个模块，Studio 会给出警告，并可一键只保留当前选中的那个。不用 Studio 时，先在 VRCFT 的 Module Registry 卸载另一个模块并重启 VRCFT，再导入当前头显的 ZIP。
 
 </details>
 
@@ -228,7 +289,7 @@ dotnet test VRCFT-PicoSpacePro.sln -c Release
 ```
 
 输出产物位于 `artifacts/`：
-- `PspCalibrationStudio-win-x64.zip`（推荐，一体化桌面应用）
+- `PspCalibrationStudio-win-x64.zip`（可选，一体化桌面应用）
 - `VRCFT-PicoSpacePro-Windows-OneClick.zip`（PICO Space Pro 批处理安装/回滚包）
 - `VRCFT-PicoSpacePro-net10.0.zip` 与 `VRCFT-Pico4Pro-net10.0.zip`（VRCFT 6.0 / 5.4.5+ 独立模块包）
 - `VRCFT-PicoSpacePro-net7.0.zip` 与 `VRCFT-Pico4Pro-net7.0.zip`（VRCFT 5.2.x 独立模块包）
@@ -241,4 +302,6 @@ dotnet test VRCFT-PicoSpacePro.sln -c Release
 
 - **作者**：[Dmao233](https://github.com/Dmao233)
 - **开源协议**：本项目源代码采用 [**MITNC-1.0**（`LicenseRef-MITNC-1.0`，MIT + NO CLAUDE）](LICENSE) 协议发布。
-- **第三方美术与协议声明**：本项目为独立社区开源项目，与 PICO / 字节跳动无官方隶属关系；模块内置的头显图为 PICO 官方产品图：PICO Space Pro 的图源自本地 PICO Connect 客户端资源，PICO 4 Pro 的图沿用社区 2023 年 VRCFT 模块所用的那张，其商标与产品外观归 PICO 所有。
+- **独立项目声明**：本项目是独立的社区模块，不是 VRCFaceTracking 或 PICO 的官方项目，与两者及字节跳动均无隶属关系。
+- **VRCFaceTracking 图标**：本 README 中的图标来自 [benaclejames/VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking)（Apache-2.0，Copyright 2024 benaclejames），仅用于标明本模块所依附的宿主程序，详见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
+- **第三方美术与商标声明**：模块内置的头显图为 PICO 官方产品图：PICO Space Pro 的图源自本地 PICO Connect 客户端资源，PICO 4 Pro 的图沿用社区 2023 年 VRCFT 模块所用的那张，其商标与产品外观归 PICO 所有。
