@@ -24,6 +24,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
     private UdpStreamingReceiver? _receiver;
     private ExternalTongueReceiver? _externalTongue;
     private PspSignalPipeline? _pipeline;
+    private SessionSnapshotWriter? _snapshots;
     private WindowsTimerResolutionGuard? _timerGuard;
 
     private bool _ownsEye;
@@ -68,6 +69,8 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             _pipeline = new PspSignalPipeline(cfg);
             _configManager.ConfigReloaded += _pipeline.QueueConfig;
             _configManager.StartWatching();
+            _snapshots = new SessionSnapshotWriter(Path.GetDirectoryName(configPath) ?? moduleDir);
+            _snapshots.Clear();
 
             var receiverOptions = new UdpReceiverOptions
             {
@@ -81,7 +84,14 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             };
 
             _receiver = new UdpStreamingReceiver(receiverOptions, Logger);
-            if (!_receiver.Start())
+            bool bound = _receiver.Start();
+            // Studio releases the ports within half a second of seeing this process start.
+            for (int attempt = 0; !bound && attempt < 6; attempt++)
+            {
+                Thread.Sleep(250);
+                bound = _receiver.Start();
+            }
+            if (!bound)
             {
                 Logger?.LogError("Failed to bind PICO Space Pro UDP listeners.");
                 TeardownInternal();
@@ -153,6 +163,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
 
         if (!pipeline.ProcessFrame(frame, _hostMajorVersion, extSnapshot, _resultBuffer)) return;
         ApplyToUnifiedTracking(UnifiedTracking.Data, _resultBuffer, _ownsEye, _ownsFace);
+        _snapshots?.Observe(pipeline.Session, pipeline.Config.CalibrationMode, Environment.TickCount64);
     }
 
     public override void Teardown()
@@ -271,6 +282,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
         _timerGuard = null;
 
         _pipeline = null;
+        _snapshots = null;
         _ownsEye = false;
         _ownsFace = false;
     }

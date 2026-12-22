@@ -1,20 +1,28 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Activity, Box, Minus, SlidersHorizontal, Smile, X } from "lucide-react";
+import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, X } from "lucide-react";
 import { version } from "../package.json";
-import { command, rpc, useFrame, type Health, type Studio, type T } from "./bridge";
+import { command, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
 import { Dot, Segmented, SlidingNumber } from "./components";
 import { Capture } from "./Capture";
 import { Diagnostics } from "./Diagnostics";
 import { Modules } from "./Modules";
 import { Tuning } from "./Tuning";
+import { Announcement } from "./Announcement";
+import { Onboarding } from "./Onboarding";
+import { useSetup, type Setup } from "./setup";
 import "./studio.css";
 
+/** Runs one operation at a time and reports it in the toast. A returned string replaces the message. */
+export type Act = (fn: () => Promise<unknown>, message?: string) => void;
 export type PanelProps = {
   t: T;
   studio?: Studio;
-  act: (fn: () => Promise<unknown>, message?: string) => void;
+  act: Act;
+  setup: Setup;
+  openNews: () => void;
+  openGuide: () => void;
   busy: boolean;
   refresh: () => Promise<void>;
   update: (health: Health, index?: number) => void;
@@ -50,23 +58,41 @@ function App() {
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
   const [notice, show] = useState("");
+  const [sheet, open] = useState<"guide" | "news">();
+  const guiding = sheet === "guide";
   const recording = useFrame((f) => f.tick.mode === 1 || f.tick.mode === 2);
   const update = (health: Health, index?: number) => set((s) => s && { ...s, health, index: index ?? s.index });
   const refresh = async () => update(await rpc("status", { discover: true }));
-  async function act(fn: () => Promise<unknown>, message = "") {
+  const act: Act = async (fn, message = "") => {
     if (busy) return;
     lock(true);
     fail("");
     show("");
     try {
-      await fn();
-      show(message);
+      const result = await fn();
+      show(typeof result === "string" ? result : message);
     } catch (e) {
       fail(String(e));
     } finally {
       lock(false);
     }
-  }
+  };
+  const setup = useSetup({ studio, act, busy, update, announce: () => open("news") });
+  // Remember what was shown. Losing this file only means showing it once more.
+  const remember = (method: "completeOnboarding" | "acknowledgeRelease") =>
+    rpc<StudioState>(method)
+      .then((studioState) => set((s) => s && { ...s, studioState }))
+      .catch(() => fail("state"));
+  const closeNews = () => {
+    open(undefined);
+    if (studio && studio.studioState?.lastSeenVersion !== studio.version) remember("acknowledgeRelease");
+  };
+  const finishGuide = (next?: number) => {
+    open(undefined);
+    if (next !== undefined) select(next);
+    if (!studio?.studioState?.onboardingCompleted || studio.studioState.lastSeenVersion !== studio.version)
+      remember("completeOnboarding");
+  };
   useEffect(() => {
     document.documentElement.lang = zh ? "zh-CN" : "en";
     localStorage.language = zh ? "zh" : "en";
@@ -74,13 +100,16 @@ function App() {
   }, [zh]);
   useEffect(() => {
     rpc<Studio>("ready")
-      .then(set)
+      .then((next) => {
+        set(next);
+        if (next.welcome !== "none") open(next.welcome === "onboarding" ? "guide" : "news");
+      })
       .catch((e) => fail(String(e)));
   }, []);
   useEffect(() => {
     if (!studio) return;
-    rpc("listen", { enabled: tab === 1 || tab === 3 }).catch(() => fail("failed"));
-    if (tab === 3 || tab === 0) {
+    rpc("listen", { enabled: tab !== 0 }).catch(() => fail("failed"));
+    if (tab === 3 || tab === 0 || guiding) {
       let scans = 0;
       const scan = () =>
         rpc<Health>("status", { discover: ++scans % 4 === 0 })
@@ -90,7 +119,7 @@ function App() {
       const timer = setInterval(scan, 4000);
       return () => clearInterval(timer);
     }
-  }, [tab, !!studio]);
+  }, [tab, !!studio, guiding]);
   useEffect(() => {
     if (notice || error) {
       const timer = setTimeout(() => {
@@ -105,7 +134,7 @@ function App() {
       "Open PspCalibrationStudio.exe to connect to the desktop.",
       "请运行 PspCalibrationStudio.exe 连接桌面服务。",
     ),
-    profile: t("Apply a profile in Calibration first.", "请先在引导校准中应用个人校准。"),
+    profile: t("No Personal profile yet. Save and lock in Auto, or finish Calibration.", "还没有个人精校，请先固化当前校准或完成引导校准。"),
     offline: t("GitHub is unavailable. Offline tools are ready.", "无法连接 GitHub，仍可使用离线功能。"),
     access: t("Access denied. Check folder permissions.", "访问被拒绝，请检查文件夹权限。"),
     stream: t("Wait for a live tracking signal.", "请等待追踪信号。"),
@@ -115,6 +144,12 @@ function App() {
     package: t("Invalid package or incompatible runtime.", "安装包无效或运行时不兼容。"),
     incomplete: t("Repeat all ten stages with a steady signal.", "请保持信号稳定，重新完成十个动作。"),
     host: t("Check the VRCFT version and select its runtime.", "请核对 VRCFT 版本并选择对应运行时。"),
+    unlocked: t(
+      "Nothing learned yet. Put on the headset and look straight ahead for 2–3 s.",
+      "还没有完成锁锚，请戴上头显放松平视 2–3 秒后再试。",
+    ),
+    mode: t("Switch to Auto first.", "请先切换到自动通用模式。"),
+    state: t("Could not save. This may be shown again next time.", "无法保存记录，下次启动可能会再次显示。"),
   };
   const toast = error
     ? (errors[error] ?? t("Action failed. Check diagnostics and try again.", "操作失败，请检查系统诊断后重试。"))
@@ -134,11 +169,26 @@ function App() {
             <img src="/icon.png" alt="" draggable={false} />
           </span>
           <strong>PICO Space Pro</strong>
-          <span className="edition">
+          <button
+            className="edition"
+            title={t("Release notes", "更新公告")}
+            aria-label={t("Release notes", "更新公告") + " v" + (studio?.version ?? version)}
+            disabled={recording || !!sheet}
+            onClick={() => open("news")}
+          >
             <span>Studio </span>v{studio?.version ?? version}
-          </span>
+          </button>
+          <button
+            className="quiet guideButton"
+            title={t("Quick guide", "新手指引")}
+            aria-label={t("Quick guide", "新手指引")}
+            disabled={recording || !!sheet}
+            onClick={() => open("guide")}
+          >
+            <BookOpen />
+          </button>
         </div>
-        <nav>
+        <nav inert={!!sheet}>
           <Segmented
             label={t("Workspace", "工作区")}
             className={recording ? "locked" : ""}
@@ -188,12 +238,38 @@ function App() {
       </header>
       <motion.main
         key={tab}
+        inert={!!sheet}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18, ease: "easeOut" }}
       >
-        <Panel key={studio?.index ?? 0} {...{ t, studio, busy, act, update, refresh }} />
+        <Panel key={studio?.index ?? 0} {...{ t, studio, busy, act, update, refresh, setup }} openNews={() => open("news")} openGuide={() => open("guide")} />
       </motion.main>
+      <AnimatePresence>
+        {sheet === "guide" && (
+          <Onboarding
+            key="guide"
+            {...{ t, setup, busy }}
+            onNews={() => {
+              finishGuide();
+              open("news");
+            }}
+            onFinish={finishGuide}
+          />
+        )}
+        {sheet === "news" && (
+          <Announcement
+            key="news"
+            {...{ t, studio, setup, act, busy }}
+            offerGuide={!!studio && !studio.studioState?.onboardingCompleted}
+            onGuide={() => {
+              closeNews();
+              open("guide");
+            }}
+            onClose={closeNews}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {toast && (
           <motion.aside

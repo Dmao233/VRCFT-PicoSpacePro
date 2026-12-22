@@ -93,6 +93,10 @@ for tfm in ["net10.0", "net7.0"]:
                          (root / f"src/VRCFT.PicoSpacePro/bin/Release/{tfm}/PicoSpaceProModule.dll").read_bytes()})
     check(archive.read_bytes() in image, f"Missing embedded {tfm} ZIP")
     with zipfile.ZipFile(archive) as package:
+        # The compressed ZIP inside Studio can hide a local CodeView symbol path.
+        module = package.read("PicoSpaceProModule.dll")
+        check(str(root).encode() not in module and root.as_posix().encode() not in module,
+              f"Local build path embedded in {tfm} module")
         meta = json.loads(package.read("module.json"))
         check(meta["Version"] == version and meta["AuthorName"] == "Dmao233", "Module metadata mismatch")
         check(meta["DownloadUrl"].endswith("/" + archive.name), "Cross-runtime URL")

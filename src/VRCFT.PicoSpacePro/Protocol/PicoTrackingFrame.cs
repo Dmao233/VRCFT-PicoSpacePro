@@ -15,8 +15,9 @@ public sealed class PicoTrackingFrame
     public WireProtocolKind Protocol { get; init; }
     public int SourceId { get; internal set; }
     public bool HasValidShapes => PicoShapeConstants.IsValid(Shapes);
-    public bool IsClockResetFrom(long previous) => previous - FaceTimestamp >= 1_000_000_000L ||
-        (FaceTimestamp < 50_000_000L && previous - FaceTimestamp > 150_000_000L);
+    public bool IsClockResetFrom(long previous) => IsClockReset(previous, FaceTimestamp);
+    public static bool IsClockReset(long previous, long current) => previous - current >= 1_000_000_000L ||
+        (current < 50_000_000L && previous - current > 150_000_000L);
     public int HeaderTrackingType { get; init; }
     public int HeaderVersion { get; init; }
     public long HeaderTimestamp { get; init; }

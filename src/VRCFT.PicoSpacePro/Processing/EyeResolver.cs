@@ -103,7 +103,7 @@ public sealed class EyeResolver
         }
         else
         {
-            float closed = auto ? 0.85f : config.BlinkClosedThreshold;
+            float closed = auto ? SessionCalibration.BlinkClosed : config.BlinkClosedThreshold;
             float l = NormalizeBlink(rawBlinkL, floor.X + smileBonus, closed);
             float r = NormalizeBlink(rawBlinkR, floor.Y + smileBonus, closed);
             bilateral = MathF.Min(l, r);
@@ -220,7 +220,7 @@ public sealed class EyeResolver
             : (config.GazeGainDown > 0f ? config.GazeGainDown : config.GazeGainY);
 
         if (auto)
-            gainY = Math.Clamp(0.8f / (dzY >= 0 ? 0.32f - centerY : 0.50f + centerY), 1.6f, 3f);
+            gainY = SessionCalibration.VerticalGain(centerY, dzY >= 0);
 
         float x = Math.Clamp(dzX * config.GazeGainX, -1f, 1f);
         float y = Math.Clamp(dzY * gainY, -1f, 1f);

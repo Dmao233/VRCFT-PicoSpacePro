@@ -1,19 +1,19 @@
 <div align="center">
 
 <a href="https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest">
-  <img src="docs/images/hero-banner-en.png" alt="VRCFT-PicoSpacePro v1.4.0 — Universal Eye & Face Tracking Engine and All-in-One Studio for PICO Space Pro" width="100%" />
+  <img src="docs/images/hero-banner-en.png" alt="VRCFT-PicoSpacePro v1.4.1 — Universal Eye & Face Tracking Engine and All-in-One Studio for PICO Space Pro" width="100%" />
 </a>
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.4.0-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.4.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#installation)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
 
 [简体中文](README_zh.md) · **English**
 
-[Installation](#installation) · [Studio Tour](#pico-space-pro-studio-v140) · [Benchmark](#cross-user-zero-config-benchmark) · [Architecture](#signal-processing-architecture) · [Calibration Data](#community-calibration-submissions) · [FAQ](#faq)
+[Installation](#installation) · [Studio Tour](#pico-space-pro-studio-v141) · [Benchmark](#cross-user-zero-config-benchmark) · [Architecture](#signal-processing-architecture) · [Calibration Data](#community-calibration-submissions) · [FAQ](#faq)
 
 </div>
 
@@ -21,19 +21,20 @@
 
 A dedicated **[VRCFaceTracking](https://docs.vrcft.io/)** universal eye and face tracking module engineered specifically for **PICO Space Pro** (PICO OS 6 / PICO Connect 20.x).
 
-Instead of hardcoding a single wearer's resting bias, `v1.4.0` introduces a **2–3 second session auto-calibration engine** paired with the all-in-one **PICO Space Pro Studio** desktop app. No Python, no manual JSON editing — put on your headset, relax and look forward for a moment, and the module automatically adapts eye blink floors, vertical gaze center, and resting mouth baselines for any wearer across both **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**.
+Instead of hardcoding a single wearer's resting bias, the module pairs a **2–3 second session auto-calibration engine** with the all-in-one **PICO Space Pro Studio** desktop app. No Python, no manual JSON editing — put on your headset, relax and look forward for a moment, and the module automatically adapts eye blink floors, vertical gaze center, and resting mouth baselines for any wearer. New in `v1.4.1`: once the fit looks right, **Save and lock** it in one click and automatic calibration stays off. Works on both **VRCFT 6.0 / 5.4.5+ (`.NET 10`)** and **VRCFT 5.2.x (`.NET 7`)**.
 
 ---
 
-## PICO Space Pro Studio v1.4.0
+## PICO Space Pro Studio v1.4.1
 
 <div align="center">
-  <img src="docs/images/studio-showcase-en.png" alt="PICO Space Pro Studio v1.4.0 Four-Tab Showcase" width="100%" />
+  <img src="docs/images/studio-showcase-en.png" alt="PICO Space Pro Studio v1.4.1 Four-Tab Showcase" width="100%" />
 </div>
 
 - **Modules & Online Updates**: Auto-detects Steam, custom-path, and MSIX VRCFaceTracking installations along with the exact runtime (`net10.0` vs `net7.0`). Installs or upgrades the embedded module in one click, safely backs up conflicting legacy PICO modules without touching VirtualDesktop, checks GitHub Releases on demand, and supports instant rollback.
+- **First-Run Guide & Release Notes** *(new in v1.4.1)*: New users get a four-step guide from install to first mirror. After an upgrade, Studio opens with what changed, and a newer GitHub release shows its notes before you download anything. Both can be reopened from the title bar.
 - **Guided Calibration with 3D Demonstrations**: Default `Auto` mode works out of the box. For enthusiasts wanting a tailored curve, copy a 3D avatar as it performs each of the 10 capture stages, with live meters showing what the headset reads, to apply a personal calibration profile in one click or export an anonymized ZIP for community tuning.
-- **Live Mirror Tuning (200 ms Hot-Reload)**: Switch between `Auto`, `Personal`, and `Raw` live in front of a VRChat mirror. Includes one-click **Recenter**, Auto Face Baseline, Smile-Blink Guard, Conjugate Gaze, Wink Collapse Latch, and a live tongue response curve preview — changes apply atomically in ~200 ms with zero VRCFT restart.
+- **Live Mirror Tuning (200 ms Hot-Reload)**: Switch between `Auto`, `Personal`, and `Raw` live in front of a VRChat mirror. Eye and face auto-calibration have separate switches (`AutoEye`, `AutoFace`), and **Save and lock** turns the current fit into a fixed `Personal` profile. Includes one-click **Recenter**, Smile-Blink Guard, Conjugate Gaze, Wink Collapse Latch, and a live tongue response curve preview — changes apply atomically in ~200 ms with zero VRCFT restart.
 - **4-Point Preflight Diagnostics**: Verify PICO Connect protocol (`Mode 1 · Protocol 2`), live UDP `29765 / 29763` packet rate, host runtime match, and config hot-reload status at a glance, with one-click copy of a sanitized diagnostic report.
 
 ---
@@ -43,15 +44,16 @@ Instead of hardcoding a single wearer's resting bias, `v1.4.0` introduces a **2�
 ### Option 1: PICO Space Pro Studio (Recommended, Single-File Zero-Dependency)
 
 1. Download **`PspCalibrationStudio-win-x64.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract it to a regular folder.
-2. Launch **`PspCalibrationStudio.exe`** (self-contained `.NET 10` + offline WebView2 UI with both `v1.4.0` module payloads embedded — no `.NET` runtime or Python needed).
+2. Launch **`PspCalibrationStudio.exe`** (self-contained `.NET 10` + offline WebView2 UI with both `v1.4.1` module payloads embedded — no `.NET` runtime or Python needed).
 3. On the **Modules** home screen, click **Install / Reinstall bundled**. Studio matches your VRCFT runtime, backs up legacy PICO modules, and verifies PICO Connect settings (`faceTrackingMode = 1`, `faceTrackingTransferProtocol = 2`).
 4. Connect PICO Space Pro → launch **SteamVR** → open **VRCFaceTracking** → relax and look straight ahead for 2–3 seconds in VRChat for automatic session lock.
+5. If you are the only wearer, calibrating once or twice is enough: open **Tuning** in Studio and click **Save and lock** to keep this fit and turn automatic calibration off.
 
 <details>
 <summary><strong>Option 2: Lightweight Windows One-Click Batch Installer & Rollback</strong></summary>
 
 1. Download **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract it completely (do not double-click inside an archive viewer).
-2. Run **`Install_OneClick.bat`** to auto-detect your VRCFT host (`net10.0` vs `net7.0`, never silently falling back to `net10.0`), back up old PICO modules safely, install `v1.4.0`, and verify PICO Connect settings.
+2. Run **`Install_OneClick.bat`** to auto-detect your VRCFT host (`net10.0` vs `net7.0`, never silently falling back to `net10.0`), back up old PICO modules safely, install `v1.4.1`, and verify PICO Connect settings.
 3. Run **`Uninstall_Rollback.bat`** anytime to uninstall and optionally restore the latest backup under `%APPDATA%\VRCFaceTracking\Backup\ReplacedPicoModules_*` (keeps your config by default).
 
 </details>
@@ -89,10 +91,12 @@ Multi-user 90 Hz real-device captures on **PICO Space Pro + PICO Connect 20.6.7 
 | **30 Hz Stepped Gaze & Mouth Crosstalk** | Stepped jumps & simultaneous `MouthL/R` activation | Dual-state critically-damped spring (**0% overshoot**) + post-filter `MouthL/R` exclusion (**`3,133 → 0` frames**) |
 | **Near-Binary `TongueOut` Snapping** | Instant pop-in/out & flicker on drop frames | Asymmetric rise/fall envelope + short-drop hold window |
 
+*Measured on `v1.4.0`. The `Auto` signal path is unchanged in `v1.4.1`.*
+
 ### Three-Tier Mutually Exclusive Calibration Model
 
-- **`Auto` (Default)**: Zero static per-user offsets; learns eye and face anchors in memory per session (resets cleanly on `≥ 5s` disconnect or one-click **Recenter**, never persisting stale headset-fit bias to disk).
-- **`Personal` (Studio Fit)**: Fitted via Studio's 10-stage live capture; mutually disables online auto-baseline so offsets and curves are applied strictly once (zero double-subtraction).
+- **`Auto` (Default)**: Zero static per-user offsets; learns eye and face anchors per session and resets cleanly on `≥ 5s` disconnect or one-click **Recenter**. `AutoEye` and `AutoFace` can be switched off independently. The learned numbers are written to `PicoSpaceProSessionSnapshot.json` for Studio, and are never applied to your config unless you lock them.
+- **`Personal` (Fixed)**: Created by **Save and lock** from the current `Auto` session, which keeps the same look, or fitted via Studio's 10-stage live capture. Online calibration is off, so offsets and curves are applied strictly once (zero double-subtraction). **Restore** or `Auto` brings back the previous behavior at any time.
 - **`Raw` (Passthrough)**: Unmodified hardware signal for direct A/B mirror comparison.
 - **Seamless `SchemaVersion = 2` Migration**: Shipped `v1.x` default configs automatically upgrade in memory to `Auto`; user-customized `v1.x` files stay intact under `Legacy` and are never silently overwritten.
 
@@ -101,10 +105,10 @@ Multi-user 90 Hz real-device captures on **PICO Space Pro + PICO Connect 20.6.7 
 ## Signal Processing Architecture
 
 <div align="center">
-  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.4.0 End-to-End Signal Architecture" width="100%" />
+  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.4.1 End-to-End Signal Architecture" width="100%" />
 </div>
 
-- **Zero-Allocation Hot Path**: Verified **`0 managed bytes`** allocated over 900 consecutive frames, backed by **110 / 110 xUnit tests** covering dual-TFM assembly reference audits, cross-user blink plateaus, 10s prolonged expression anti-drift, atomic frame-boundary hot-reload, and disconnect resets.
+- **Zero-Allocation Hot Path**: Verified **`0 managed bytes`** allocated over 900 consecutive frames, backed by **155 / 155 xUnit tests** covering dual-TFM assembly reference audits, cross-user blink plateaus, 10s prolonged expression anti-drift, atomic frame-boundary hot-reload, and disconnect resets.
 - **Native Dual Protocol Support**: Decodes both `StreamingHeader16` (UDP `29765`, 912 B) and `StreamingBodyOnly` (UDP `29763`, 892 B) with built-in loopback `MARCO\0 → POLO` handshake.
 - **Strict Host Ownership**: Respects `(ownsEye, ownsFace)` isolation; writes `0f` pupil diameter on VRCFT `6.0+` (avoiding constricted pupils) and neutral `3.5f` on VRCFT `5.x`; includes an opt-in `TJR1/TJR2` external directional tongue UDP bridge (`127.0.0.1:45682`, disabled by default).
 
@@ -146,15 +150,16 @@ Check these three items:
 </details>
 
 <details>
-<summary><strong>3. Installed an internal 2.0.0 test build earlier and Studio does not prompt to update to 1.4.0?</strong></summary>
+<summary><strong>3. Installed an internal 2.0.0 test build earlier and Studio does not prompt to update to 1.4.1?</strong></summary>
 
-Because the release version was set to minor iteration `1.4.0`, machines with the `2.0.0` test build simply need one click on **Reinstall bundled** on the **Modules** tab.
+Because the release version was set to minor iteration `1.4.1`, machines with the `2.0.0` test build simply need one click on **Reinstall bundled** on the **Modules** tab.
 
 </details>
 
 <details>
-<summary><strong>4. Release History (v1.3.0 – v1.0.1)</strong></summary>
+<summary><strong>4. Release History (v1.4.0 – v1.0.1)</strong></summary>
 
+- **`v1.4.0`**: Cross-user 2–3 s session auto-calibration, all-in-one Studio with module manager, 3D guided calibration, live tuning, and diagnostics.
 - **`v1.3.0`**: Introduced standalone `.NET 10` single-file `PspCalibrationStudio.exe` with custom multi-resolution app icon.
 - **`v1.2.0`**: Added zero-Python Windows PowerShell WPF graphical calibration collector.
 - **`v1.1.1`**: Isolated `net7.0` / `net10.0` `DownloadUrl`, hardened installer host detection for custom roots & MSIX, added permanent `AssemblyReferenceAuditTests`.
@@ -169,7 +174,7 @@ Because the release version was set to minor iteration `1.4.0`, machines with th
 Prerequisites: `.NET 10 SDK` + `Node.js 20+` (for building the Studio offline web UI).
 
 ```bash
-# 1. Build solution and run all 110 xUnit tests
+# 1. Build solution and run all 155 xUnit tests
 dotnet build VRCFT-PicoSpacePro.sln -c Release
 dotnet test VRCFT-PicoSpacePro.sln -c Release
 

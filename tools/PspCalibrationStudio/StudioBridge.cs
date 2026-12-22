@@ -20,6 +20,7 @@ internal sealed class StudioBridge : IDisposable
     private readonly VrcftHostDetector _detector = new();
     private readonly CalibrationSessionController _capture = new();
     private readonly HttpClient _http = new();
+    private readonly StudioStateService _state = new(Path.Combine(Roaming, "VRCFaceTracking"));
     private readonly SemaphoreSlim _gate = new(1);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly string _captures = Path.Combine(Local, "PspCalibrationStudio", "captures");
@@ -103,7 +104,7 @@ internal sealed class StudioBridge : IDisposable
             {
                 HttpRequestException or TaskCanceledException => "offline",
                 UnauthorizedAccessException => "access",
-                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" } => ex.Message,
+                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" } => ex.Message,
                 InvalidDataException { Message: "incomplete" or "flat" } => "incomplete",
                 InvalidDataException or BadImageFormatException => "package",
                 JsonException => "invalid",
@@ -119,6 +120,13 @@ internal sealed class StudioBridge : IDisposable
         var releases = new GitHubReleaseService(_http);
         var installer = new ModuleInstallerService(Location.Root);
         var config = new LiveConfigService(Location.Root);
+        var locker = new CalibrationLockService(config, Location.Root);
+        // The live estimator belongs to this thread. Copy its fit before moving file and process work off it.
+        Func<SnapshotChoice> Fit()
+        {
+            var (fit, live) = (_capture.SessionFit, _capture.Live);
+            return () => locker.Choose(fit, live, VrcftHostDetector.IsRunning(), DateTime.UtcNow);
+        }
         switch (method)
         {
             case "ready":
@@ -126,13 +134,20 @@ internal sealed class StudioBridge : IDisposable
                 using (var json = StudioController.Resource("Studio.module.json"))
                 using (var meta = JsonDocument.Parse(json))
                 using (var bundle = typeof(StudioBridge).Assembly.GetManifestResourceStream("Studio.net7.0.zip"))
+                {
+                    var state = _state.Read();
                     return new
                     {
+                        studioState = state,
+                        welcome = StudioStateService.Welcome(state, StudioStateService.HasInstallation(_locations), CalibrationConstants.StudioVersion),
                         version = CalibrationConstants.StudioVersion, stages = CalibrationConstants.CanonicalStages,
                         email = CalibrationConstants.SubmissionEmail,
                         bundled = bundle == null ? null : meta.RootElement.GetProperty("Version").GetString(),
                         locations = _locations.Select(l => l.Msix), index = _index, health = await RefreshAsync()
                     };
+                }
+            case "completeOnboarding": return await Task.Run(() => _state.CompleteOnboarding(CalibrationConstants.StudioVersion));
+            case "acknowledgeRelease": return await Task.Run(() => _state.AcknowledgeRelease(CalibrationConstants.StudioVersion));
             case "location":
                 int index = args.GetProperty("index").GetInt32();
                 if (index < 0 || index >= _locations.Count || _capture.Recording) throw new ArgumentException();
@@ -153,7 +168,7 @@ internal sealed class StudioBridge : IDisposable
                 var installed = Health?.Module?.Version;
                 return new
                 {
-                    _release.ModuleVersion, _release.StudioVersion, _release.Notes,
+                    _release.ModuleVersion, _release.StudioVersion, _release.ReleaseNotes, _release.PublishedAt,
                     net7 = _release.For("net7.0") != null, net10 = _release.For("net10.0") != null,
                     moduleUpdate = installed == null || GitHubReleaseService.Compare(_release.ModuleVersion, installed) > 0,
                     studioUpdate = _release.Assets.ContainsKey(GitHubReleaseService.StudioAsset)
@@ -210,8 +225,20 @@ internal sealed class StudioBridge : IDisposable
             case "folder": Directory.CreateDirectory(Location.Root); StudioController.Open(Location.Root); break;
             case "config": return config.Effective();
             case "tune": await CommitAsync(() => config.Tune(Value("path"), args.GetProperty("value"))); break;
-            case "preset": await CommitAsync(() => config.SelectPreset(Value("name"))); return config.Effective();
-            case "recenter": await CommitAsync(config.Recenter); return config.Effective();
+            case "preset":
+                await CommitAsync(() => config.SelectPreset(Value("name")));
+                _capture.ResetSession();
+                return config.Effective();
+            case "recenter":
+                await CommitAsync(config.Recenter);
+                _capture.ResetSession(recenter: true);
+                return config.Effective();
+            case "calibrationStatus": return (await Task.Run(Fit())).Status;
+            case "lockCalibration":
+                LockResult? saved = null;
+                var choose = Fit();
+                await CommitAsync(() => saved = locker.Lock(choose()));
+                return new { config = config.Effective(), saved!.Eye, saved.Face, saved.Source };
             case "restore": await CommitAsync(config.Restore); return config.Effective();
             default: throw new ArgumentException();
         }

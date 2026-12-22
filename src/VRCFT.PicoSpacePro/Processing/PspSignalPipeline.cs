@@ -56,6 +56,10 @@ public sealed class PspSignalPipeline
         public readonly CalibrationMode Mode = config.CalibrationMode;
         public readonly int Nonce = config.RecenterNonce;
         public readonly bool AutoFace = config.AutoFace;
+        public readonly bool AutoEye = config.AutoEye;
+        // Without Auto eye calibration the resolver reads the saved thresholds, exactly as Personal does.
+        public readonly CalibrationMode EyeMode = config is { CalibrationMode: CalibrationMode.Auto, AutoEye: false }
+            ? CalibrationMode.Personal : config.CalibrationMode;
         public readonly ChannelCurveConfig[] Curves = config.BuildChannelCurveTable();
         public readonly bool[] Bypass = config.BuildFilterBypassTable();
     }
@@ -100,10 +104,18 @@ public sealed class PspSignalPipeline
             Session.Reset(manual: recenter && next.Mode == CalibrationMode.Auto);
             _timestamp = _receipt = 0;
         }
-        else if (old.AutoFace != next.AutoFace)
+        else
         {
-            Session.ResetFace();
-            foreach (var filter in _channelFilters) filter.Reset();
+            if (old.AutoFace != next.AutoFace)
+            {
+                Session.ResetFace();
+                foreach (var filter in _channelFilters) filter.Reset();
+            }
+            if (old.AutoEye != next.AutoEye)
+            {
+                Session.ResetEye();
+                _eyeResolver.Reset();
+            }
         }
         return true;
     }
@@ -201,7 +213,7 @@ public sealed class PspSignalPipeline
         bool[] bypass = _active.Bypass;
         float[] working = output.ProcessedPicoShapes;
         if (auto && float.IsFinite(dtSeconds) && dtSeconds > 0 && PicoShapeConstants.IsValid(rawShapes))
-            Session.Update(rawShapes, dtSeconds, _active.AutoFace);
+            Session.Update(rawShapes, dtSeconds, _active.AutoFace, _active.AutoEye);
 
         // Stage 1. The signal paths are exclusive, even for programmatic configs.
         float smile = 0;
@@ -216,7 +228,7 @@ public sealed class PspSignalPipeline
                 _ => ApplyChannelCurve(rawShapes[i], _active.Curves[i])
             };
             if (shape is PicoShape.MouthSmileL or PicoShape.MouthSmileR) smile = MathF.Max(smile, v);
-            working[i] = auto ? Session.Shape(shape, v) : v;
+            working[i] = auto ? Session.Shape(shape, v) : cfg.SessionResponse ? SessionCalibration.Respond(shape, v) : v;
         }
 
         // Stage 2: Soft left/right symmetry blending
@@ -262,7 +274,7 @@ public sealed class PspSignalPipeline
         // Stage 6: Eye gaze, openness, and host-version-aware pupil convention
         float maxFaceActivity = _active.Mode == CalibrationMode.Legacy ? ComputeMaxFaceActivity(working) : 0;
         float bonus = cfg.SmileBlinkCompensation ? MathF.Min(cfg.SmileBlinkCap, cfg.SmileBlinkSlope * smile) : 0;
-        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion, maxFaceActivity, _active.Mode, Session, bonus);
+        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion, maxFaceActivity, _active.EyeMode, Session, bonus);
         output.LeftEye = eyes.Left;
         output.RightEye = eyes.Right;
 

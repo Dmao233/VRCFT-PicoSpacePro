@@ -1,19 +1,19 @@
 <div align="center">
 
 <a href="https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest">
-  <img src="docs/images/hero-banner-zh.png" alt="VRCFT-PicoSpacePro v1.4.0 — PICO Space Pro 专属 VRCFT 通用眼动与面捕引擎与桌面 Studio" width="100%" />
+  <img src="docs/images/hero-banner-zh.png" alt="VRCFT-PicoSpacePro v1.4.1 — PICO Space Pro 专属 VRCFT 通用眼动与面捕引擎与桌面 Studio" width="100%" />
 </a>
 
 <br />
 
-[![Release](https://img.shields.io/badge/Release-v1.4.0-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.4.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#安装方式)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
 
 **简体中文** · [English](README.md)
 
-[快速安装](#安装方式) · [Studio 全览](#pico-space-pro-studio-v140) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
+[快速安装](#安装方式) · [Studio 全览](#pico-space-pro-studio-v141) · [多人实测](#跨人零配置自校准实测) · [技术架构](#信号处理架构) · [校准投稿](#社区校准数据投稿) · [常见问题](#常见问题)
 
 </div>
 
@@ -21,19 +21,20 @@
 
 专为 **PICO Space Pro**（PICO OS 6 / PICO Connect 20.x）打造的 **[VRCFaceTracking](https://docs.vrcft.io/)** 通用眼动与面部追踪模块。
 
-不同于将单人脸型底噪写死的传统方案，`v1.4.0` 引入了**会话内 2–3 秒跨人零配置自校准引擎**与**一体化桌面端 PICO Space Pro Studio**：无需 Python，无需手动调参，戴上头显放松直视片刻即可自动适配不同佩戴者的睁眼底噪、视线中心与静息嘴型，同时原生兼容 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**。
+不同于将单人脸型底噪写死的传统方案，本模块提供**会话内 2–3 秒跨人零配置自校准引擎**与**一体化桌面端 PICO Space Pro Studio**：无需 Python，无需手动调参，戴上头显放松直视片刻即可自动适配不同佩戴者的睁眼底噪、视线中心与静息嘴型。`v1.4.1` 新增**一键固化**：效果满意后点一下即可存为个人精校，并关闭自动校准。同时原生兼容 **VRCFT 6.0 / 5.4.5+（`.NET 10`）** 与 **VRCFT 5.2.x（`.NET 7`）**。
 
 ---
 
-## PICO Space Pro Studio v1.4.0
+## PICO Space Pro Studio v1.4.1
 
 <div align="center">
-  <img src="docs/images/studio-showcase-zh.png" alt="PICO Space Pro Studio v1.4.0 四页全览" width="100%" />
+  <img src="docs/images/studio-showcase-zh.png" alt="PICO Space Pro Studio v1.4.1 四页全览" width="100%" />
 </div>
 
 - **模块管理与在线更新**：自动探测 Steam / 自定义路径 / MSIX 版 VRCFT 与对应运行时（`net10.0` / `net7.0`），一键安装或升级内置模块，安全备份冲突旧版 PICO 模块且**绝不触碰 VirtualDesktop**，支持一键检查 GitHub Releases 与安全回滚。
+- **新手指引与更新公告**（v1.4.1 新增）：首次使用时用四步带你从安装走到第一次照镜子；升级后先告诉你改了什么，检查到 GitHub 新版本时也会先展示说明再下载。两者都可从标题栏随时重新打开。
 - **3D 动作示范引导校准**：开箱默认 `自动通用` 模式已足够自然；如需追求个人极致手感，可在「引导校准」中跟着 3D 角色的示范完成 10 步录制，旁边会实时显示头显读到的数值，一键生成并热应用专属个人精校配置，或导出严格匿名的校准包参与社区优化。
-- **镜前实时热重载调参**：站在 VRChat 镜子前随时切换 `自动通用` / `个人精校` / `原始信号`，支持 **一键直视居中**、自动脸部基线、笑眼防眯补偿、双眼共轭、单眼闭合锁存与实时舌形响应曲线，改动在 **200 ms** 内热生效，无需重启 VRCFT。
+- **镜前实时热重载调参**：站在 VRChat 镜子前随时切换 `自动通用` / `个人精校` / `原始信号`，眼部与脸部自动校准可分别开关（`AutoEye` / `AutoFace`），并可**一键固化当前校准**为固定的个人精校。支持 **一键直视居中**、笑眼防眯补偿、双眼共轭、单眼闭合锁存与实时舌形响应曲线，改动在 **200 ms** 内热生效，无需重启 VRCFT。
 - **4 项使用前一键诊断**：一眼确认 PICO Connect 协议（`模式 1 · 协议 2`）、UDP `29765 / 29763` 实时帧率、宿主运行时一致性与配置文件监听状态，支持一键复制不含任何本机路径/IP 的脱敏诊断报告。
 
 ---
@@ -43,9 +44,10 @@
 ### 方式一：使用 PICO Space Pro Studio（推荐，零依赖单文件）
 
 1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载 **`PspCalibrationStudio-win-x64.zip`** 并完整解压。
-2. 双击运行 **`PspCalibrationStudio.exe`**（内置 `v1.4.0` 双目标离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。
+2. 双击运行 **`PspCalibrationStudio.exe`**（内置 `v1.4.1` 双目标离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。
 3. 在首页 **模块管理** 点击 **安装 / 重装内置版**，Studio 会自动匹配你的 VRCFT 版本、备份旧 PICO 模块并核对 PICO Connect 配置（`faceTrackingMode = 1`、`faceTrackingTransferProtocol = 2`）。
 4. 连接 PICO Space Pro → 启动 **SteamVR** → 打开 **VRCFaceTracking** → 进 VRChat 放松面部并平视 2–3 秒即可自动完成会话校准。
+5. 只有你自己戴的话，校准一两次就够了：在 Studio 的 **镜前调参** 点击 **固化并关闭自动校准**，之后不会再自动重校。
 
 <details>
 <summary><strong>方式二：Windows 批处理一键安装 / 回滚包（轻量命令行）</strong></summary>
@@ -89,10 +91,12 @@
 | **30 Hz 阶梯抖动 & 嘴部串扰** | 原始 30 Hz 阶跃生硬，`MouthL/R` 同时抬头 | 双态临界阻尼弹簧（**0% 超调**）+ 滤波后 `MouthL/R` 互斥清零（`3,133 → 0 帧`） |
 | **舌头近二值阶跃** | 吐舌瞬间弹出/闪烁 | 非对称包络 + 短丢帧 Hold 保持（连续过渡帧显著提升） |
 
+*以上为 `v1.4.0` 实测数据，`v1.4.1` 的 `Auto` 信号处理保持不变。*
+
 ### 三层互斥校准体系（绝不二次扣底）
 
-- **`Auto`（自动通用，默认）**：静态通道表完全归零，每场会话在内存中自动学习当前佩戴者的眼/脸静息基线（断流 `≥ 5s` 或点击「一键直视居中」自动重置，绝不把旧佩戴误差写盘）。
-- **`Personal`（个人精校）**：由 Studio 10 步录制拟合生成，自动互斥关闭在线自校准，单次执行个人曲线，彻底杜绝双扣。
+- **`Auto`（自动通用，默认）**：静态通道表完全归零，每场会话自动学习当前佩戴者的眼/脸静息基线，断流 `≥ 5s` 或点击「一键直视居中」自动重置；`AutoEye` 与 `AutoFace` 可分别关闭。学到的数值会写入 `PicoSpaceProSessionSnapshot.json` 供 Studio 读取，只有主动固化时才会写进配置。
+- **`Personal`（个人精校）**：由**一键固化**保存当前 `Auto` 会话（固化前后效果一致），或由 Studio 10 步录制拟合生成。在线自校准保持关闭，个人曲线只执行一次，彻底杜绝双扣；切回 `Auto` 或点「恢复备份」即可还原。
 - **`Raw`（原始信号）**：纯净硬件直通，方便在 VRChat 镜子前 A/B 对比。
 - **`SchemaVersion = 2` 无痛迁移**：老版本原厂 `v1.x` 配置文件在加载时自动无痛升级为 `Auto`；用户自行定制过的旧配置归入 `Legacy` 原样保留，绝不静默覆盖。
 
@@ -101,10 +105,10 @@
 ## 信号处理架构
 
 <div align="center">
-  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.4.0 端到端信号处理架构" width="100%" />
+  <img src="docs/images/pipeline-architecture.png" alt="VRCFT-PicoSpacePro v1.4.1 端到端信号处理架构" width="100%" />
 </div>
 
-- **零分配高性能热路径**：实测连续处理 900 帧托管堆分配 **`0 bytes`**，110 / 110 xUnit 单元测试覆盖双 TFM 程序集审计、跨人平台、10 秒持续表情抗漂移、原子热重载与断流重置。
+- **零分配高性能热路径**：实测连续处理 900 帧托管堆分配 **`0 bytes`**，155 / 155 xUnit 单元测试覆盖双 TFM 程序集审计、跨人平台、10 秒持续表情抗漂移、原子热重载与断流重置。
 - **原生双协议支持**：同时支持 `StreamingHeader16`（UDP `29765`，912 字节包）与 `StreamingBodyOnly`（UDP `29763`，892 字节包），内置 `MARCO\0 → POLO` 本机回环心跳应答。
 - **严格宿主边界**：遵循 `(ownsEye, ownsFace)` 通道隔离；VRCFT `6.0+` 无实测瞳孔时输出 `0f`（避免误缩瞳），VRCFT `5.x` 输出中性 `3.5f`；预留可选外部方向舌头 `TJR1/TJR2` UDP 扩展口（`127.0.0.1:45682`，默认关闭）。
 
@@ -146,15 +150,16 @@
 </details>
 
 <details>
-<summary><strong>3. 之前安装过 2.0.0 内部测试版，为什么模块管理没有自动提示更新到 1.4.0？</strong></summary>
+<summary><strong>3. 之前安装过 2.0.0 内部测试版，为什么模块管理没有自动提示更新到 1.4.1？</strong></summary>
 
-由于正式小迭代版本号定为 `1.4.0`（低于内部测试编号 `2.0.0`），已装过 `2.0.0` 测试版的机器只需在 Studio 首页 **模块管理** 点击一次 **重装内置版** 即可切换至正式 `1.4.0`。
+由于正式小迭代版本号定为 `1.4.1`（低于内部测试编号 `2.0.0`），已装过 `2.0.0` 测试版的机器只需在 Studio 首页 **模块管理** 点击一次 **重装内置版** 即可切换至正式 `1.4.1`。
 
 </details>
 
 <details>
-<summary><strong>4. 历史版本更新记录（v1.3.0 – v1.0.1）</strong></summary>
+<summary><strong>4. 历史版本更新记录（v1.4.0 – v1.0.1）</strong></summary>
 
+- **`v1.4.0`**：上线跨人 2–3 秒会话自校准引擎，以及集模块管理、3D 引导校准、镜前调参与系统诊断于一体的 Studio。
 - **`v1.3.0`**：推出首版独立 `.NET 10` 单文件桌面采集工具 `PspCalibrationStudio.exe` 与定制应用图标。
 - **`v1.2.0`**：推出零 Python 依赖 Windows PowerShell WPF 图形化采样器。
 - **`v1.1.1`**：隔离 `net7.0` / `net10.0` 自动更新 `DownloadUrl`，加固安装器对自定义路径与 MSIX 的宿主探测，新增 `AssemblyReferenceAuditTests` 依赖审计守卫。
@@ -169,7 +174,7 @@
 前置环境：`.NET 10 SDK` + `Node.js 20+`（仅编译 Studio 前端时需要）。
 
 ```bash
-# 1. 编译模块与全量单测（含 110 项回归与依赖审计）
+# 1. 编译模块与全量单测（含 155 项回归与依赖审计）
 dotnet build VRCFT-PicoSpacePro.sln -c Release
 dotnet test VRCFT-PicoSpacePro.sln -c Release
 

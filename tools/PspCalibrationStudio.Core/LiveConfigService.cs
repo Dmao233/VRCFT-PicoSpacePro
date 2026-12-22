@@ -69,7 +69,7 @@ public sealed class LiveConfigService(string dataRoot)
         return obj;
     }
 
-    private static PicoSpaceProConfig Parse(JsonObject obj) => ConfigPresets.Load(obj.ToJsonString());
+    internal static PicoSpaceProConfig Parse(JsonObject obj) => ConfigPresets.Load(obj.ToJsonString());
 
     internal static JsonObject Effective(JsonObject source) => ToJson(Parse(source));
     public JsonObject Effective() => Effective(Read());
@@ -143,7 +143,8 @@ public sealed class LiveConfigService(string dataRoot)
                 doc["PersonalProfile"] = new JsonObject
                 {
                     ["Eye"] = ToJson(current.Eye),
-                    ["Channels"] = ToJson(current.Channels)
+                    ["Channels"] = ToJson(current.Channels),
+                    ["SessionResponse"] = current.SessionResponse
                 };
             }
             var preset = ToJson(ConfigPresets.CreatePreset(name));
@@ -163,14 +164,15 @@ public sealed class LiveConfigService(string dataRoot)
     public void Recenter() => Update(doc =>
     {
         var cfg = Parse(doc);
-        if (cfg.CalibrationMode != CalibrationMode.Auto) throw new InvalidOperationException("mode");
+        // Recentering relearns the gaze center, which static eye values do not use.
+        if (cfg is not { CalibrationMode: CalibrationMode.Auto, AutoEye: true }) throw new InvalidOperationException("mode");
         doc["RecenterNonce"] = unchecked(cfg.RecenterNonce + 1);
     }, false);
 
     public void Tune(string path, JsonElement value)
     {
         string[] parts = path.Split('.');
-        if (path is not ("AutoFace" or "SmileBlinkCompensation") &&
+        if (path is not ("AutoFace" or "AutoEye" or "SmileBlinkCompensation") &&
             (parts.Length is < 2 or > 3 || parts[0] is not ("Eye" or "Tongue")))
             throw new ArgumentException(nameof(path));
         Update(doc =>
@@ -190,6 +192,13 @@ public sealed class LiveConfigService(string dataRoot)
             else if (kind is JsonValueKind.True or JsonValueKind.False && value.ValueKind is JsonValueKind.True or JsonValueKind.False)
                 current[field] = value.GetBoolean();
             else throw new ArgumentException(nameof(value));
+
+            // Learned centers replace hand-written offsets, and the schema rejects having both.
+            if (path == "AutoEye" && value.ValueKind == JsonValueKind.True && doc["Eye"] is JsonObject eye)
+            {
+                eye.Remove("GazeRestOffsetX");
+                eye.Remove("GazeRestOffsetY");
+            }
 
             JsonNode validated = ToJson(Parse(doc));
             foreach (string part in parts) validated = validated[part]!;

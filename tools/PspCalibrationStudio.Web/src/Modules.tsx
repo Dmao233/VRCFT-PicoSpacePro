@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+  BookOpen,
   CircleStop,
   CloudDownload,
   ExternalLink,
@@ -7,31 +8,24 @@ import {
   PackageCheck,
   RefreshCw,
   ScanSearch,
+  ScrollText,
   Undo2,
   Wrench,
 } from "lucide-react";
-import { Avatar } from "./Avatar";
-import { version } from "../package.json";
-import { rpc, useFrame, useProgress, type Health, type Release, type T } from "./bridge";
-import { Disclosure, Dot, Fold, FoldButton, Pill, Segmented, SlidingNumber, type Status } from "./components";
+import { Avatar, helloLabel } from "./Avatar";
+import { rpc, type T } from "./bridge";
+import { Dot, Fold, FoldButton, Pill, Segmented, SlidingNumber, type Status } from "./components";
 import { configStatus, connectStatus, connectValue, dataRoot, DataLocation } from "./health";
 import type { PanelProps } from "./main";
-
-const newer = (left: string, right: string) => {
-  const a = left.split(/[.+-]/).map(Number),
-    b = right.split(/[.+-]/).map(Number);
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-  return false;
-};
+import { releases } from "./releaseNotes";
 
 function Portrait({ t, version, state }: { t: T; version: string; state: Status }) {
   return (
     <div className="portrait">
-      <Avatar name="greet" label={t("Your avatar", "你的化身")} />
-      <div className="nameplate">
+      <Avatar name="hello" label={helloLabel(t)} />
+      <div className="nameplate" title={`PICO Space Pro Studio ${version}`}>
         <Dot state={state} />
-        <b>PICO Space Pro</b>
-        <span>Studio {version}</span>
+        <b>v{version}</b>
       </div>
     </div>
   );
@@ -70,64 +64,12 @@ function Fact({
   );
 }
 
-/** Minimal release-note formatting. Everything is rendered as text. */
-function Notes({ text }: { text: string }) {
-  return (
-    <div className="notes">
-      {text
-        .split(/\r?\n/)
-        .map((line) => line.replace(/\*\*|`/g, "").trim())
-        .filter(Boolean)
-        .map((line, i) =>
-          line.startsWith("#") ? (
-            <h4 key={i}>{line.replace(/^#+\s*/, "")}</h4>
-          ) : /^[-*]\s/.test(line) ? (
-            <p key={i} className="bullet">
-              {line.slice(2)}
-            </p>
-          ) : (
-            <p key={i}>{line}</p>
-          ),
-        )}
-    </div>
-  );
-}
-
-export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
-  const h = studio?.health;
-  const [choice, choose] = useState("");
-  const [release, setRelease] = useState<Release>();
-  const [downloading, setDownloading] = useState(false);
+export function Modules({ t, act, busy, studio, refresh, update, setup, openNews, openGuide }: PanelProps) {
   const [details, showDetails] = useState(false);
-  const progress = useProgress();
-  const running = useFrame((f) => f.running);
-  const host = h?.host.tfm;
-  const tfm = host || choice;
-  const blocked = busy || !tfm || running || !studio;
-  const install = (source: string) =>
-    act(async () => {
-      setDownloading(source === "online");
-      try {
-        const next = await rpc<Health | null>("install", { tfm, source });
-        if (next) {
-          update(next);
-          setRelease(undefined);
-        }
-      } finally {
-        setDownloading(false);
-      }
-    });
-  const check = () => act(async () => setRelease(await rpc("check")));
-
-  const module = h?.module;
-  const bundled = studio?.bundled;
-  const mismatch = !!host && !!module && host !== module.tfm;
-  const available = tfm && (tfm === "net10.0" ? release?.net10 : release?.net7);
-  const online = !!release && !!available && (release.moduleUpdate || module?.tfm !== tfm);
-  const upgrade = !!bundled && (!module || mismatch || newer(bundled, module.version));
+  const { h, host, tfm, choice, choose, release, progress, running, downloading, module, bundled } = setup;
+  const { mismatch, available, blocked, online, upgrade, settled, install, check } = setup;
   const connect = connectStatus(t, h?.connect ?? []);
   const shown = h?.connect.find((c) => !c.ready) ?? h?.connect[0];
-  const settled = !!module && !mismatch && !!host;
 
   const title = !h
     ? t("Reading this PC", "正在读取本机状态")
@@ -182,7 +124,7 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
             {online ? (
               <button className="primary large" disabled={blocked} onClick={() => install("online")}>
                 <CloudDownload />
-                {downloading ? progress + "%" : t("Update to ", "更新到 ") + "v" + release.moduleVersion}
+                {downloading ? progress + "%" : t("Update to ", "更新到 ") + "v" + release!.moduleVersion}
               </button>
             ) : upgrade ? (
               <button className="primary large" disabled={blocked} onClick={() => install("bundle")}>
@@ -196,7 +138,7 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
               </button>
             )}
             {running && (
-              <button className="large" disabled={busy} onClick={() => act(async () => update(await rpc("stop")))}>
+              <button className="large" disabled={busy} onClick={setup.stop}>
                 <CircleStop />
                 {t("Stop VRCFT", "关闭 VRCFT")}
               </button>
@@ -213,16 +155,7 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
                 {t("From ZIP", "选择 ZIP")}
               </button>
               {h?.canRollback && (
-                <button
-                  className="quiet"
-                  disabled={busy || running}
-                  onClick={() =>
-                    act(async () => {
-                      update(await rpc("rollback"));
-                      setRelease(undefined);
-                    })
-                  }
-                >
+                <button className="quiet" disabled={busy || running} onClick={setup.rollback}>
                   <Undo2 />
                   {t("Roll back", "回滚")}
                 </button>
@@ -230,7 +163,7 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
             </span>
           </div>
         </div>
-        <Portrait t={t} version={studio?.version ?? version} state={settled && connect.ready ? "ok" : h ? "warn" : "off"} />
+        <Portrait t={t} version={studio?.version ?? releases[0].version} state={settled && connect.ready ? "ok" : h ? "warn" : "off"} />
       </section>
 
       <section className="facts">
@@ -288,7 +221,7 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
             <button
               className="inlineAction"
               disabled={busy || connect.invalid}
-              onClick={() => act(async () => update(await rpc("repair")))}
+              onClick={setup.repair}
             >
               <Wrench />
               {t("Repair", "备份并修复")}
@@ -320,6 +253,16 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
                 t("Asks GitHub only when you do. Nothing downloads by itself.", "仅在你点击时查询 GitHub，不会自动下载。")
               )}
             </span>
+            {!release && (
+              <button className="quiet" onClick={openGuide}>
+                <BookOpen />
+                {t("Quick guide", "新手指引")}
+              </button>
+            )}
+            <button className="quiet" onClick={openNews}>
+              <ScrollText />
+              {setup.published ? t("What's in it", "查看更新内容") : t("Release notes", "更新公告")}
+            </button>
             {release?.studioUpdate && (
               <button className="quiet" disabled={busy} onClick={() => act(() => rpc("studio"))}>
                 <ExternalLink />
@@ -338,11 +281,6 @@ export function Modules({ t, act, busy, studio, refresh, update }: PanelProps) {
               <i style={{ transform: "scaleX(" + progress / 100 + ")" }} />
             </div>
           </Fold>
-          {release?.notes && (
-            <Disclosure title={t("Release notes", "发行说明")}>
-              <Notes text={release.notes} />
-            </Disclosure>
-          )}
         </div>
         <div className="ledgerItem">
           <div className="ledgerRow">

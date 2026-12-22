@@ -29,6 +29,13 @@ public sealed class SessionCalibration
     public float RestFloor(PicoShape shape) => _floor[(int)shape];
     public float NoiseBand(PicoShape shape) => _band[(int)shape];
 
+    // The estimates the eased values above are moving toward. A saved profile uses these,
+    // so it is exact from the first frame after a lock.
+    internal Vector2 LearnedBlinkFloor => _targetBlink;
+    internal Vector2 LearnedCenter => _targetCenter;
+    internal float LearnedFloor(PicoShape shape) => _goal[(int)shape];
+    internal float LearnedBand(PicoShape shape) => _noise[(int)shape];
+
     public SessionCalibration() => Reset();
 
     public void Reset(bool manual = false)
@@ -61,10 +68,20 @@ public sealed class SessionCalibration
         Array.Clear(_noise);
     }
 
+    internal void ResetEye()
+    {
+        CenterLocked = BlinkLocked = false;
+        _eyeCount = _calm = 0;
+        _away = _manual = false;
+        _home = _anchor = default;
+        BlinkFloor = _targetBlink = new Vector2(0.12f);
+        Center = _targetCenter = default;
+    }
+
     private Span<float> Samples(int index) => _samples.AsSpan(index * Capacity, _count);
     private Span<float> History(int index, int count) => _history.AsSpan(index * EyeLimit, count);
 
-    internal void Update(ReadOnlySpan<float> raw, float dt, bool autoFace)
+    internal void Update(ReadOnlySpan<float> raw, float dt, bool autoFace, bool autoEye)
     {
         var m = PicoShapeConstants.Gaze(raw);
         if (_count == 0)
@@ -93,7 +110,7 @@ public sealed class SessionCalibration
 
         if (_count >= 3 && _duration >= 0.100)
         {
-            FinishBlock(m, autoFace);
+            FinishBlock(m, autoFace, autoEye);
             _count = 0;
             _duration = 0;
         }
@@ -105,8 +122,11 @@ public sealed class SessionCalibration
         }
 
         float alpha = 1f - MathF.Exp(-dt / 0.12f);
-        BlinkFloor += (_targetBlink - BlinkFloor) * alpha;
-        Center += (_targetCenter - Center) * (1f - MathF.Exp(-dt / 0.16f));
+        if (autoEye)
+        {
+            BlinkFloor += (_targetBlink - BlinkFloor) * alpha;
+            Center += (_targetCenter - Center) * (1f - MathF.Exp(-dt / 0.16f));
+        }
         if (autoFace && _faceCount >= 3)
         {
             _fade += (1f - _fade) * alpha;
@@ -118,7 +138,7 @@ public sealed class SessionCalibration
         }
     }
 
-    private void FinishBlock(Vector2 last, bool autoFace)
+    private void FinishBlock(Vector2 last, bool autoFace, bool autoEye)
     {
         bool calmFace = _faceQuiet && Range((int)JawOpen) <= 0.045f && Range((int)MouthPucker) <= 0.045f
             && Range((int)MouthSmileL) <= 0.045f && Range((int)MouthSmileR) <= 0.045f;
@@ -136,6 +156,8 @@ public sealed class SessionCalibration
                 _noise[i] = Math.Clamp(3.7065f * Mad(blocks, median), 0.015f, 0.06f);
             }
         }
+
+        if (!autoEye) return;
 
         // Excursions can be outside the center gate. They must never enter the rest history.
         var m = new Vector2(Median(X), Median(Y));
@@ -264,14 +286,24 @@ public sealed class SessionCalibration
     internal float Shape(PicoShape shape, float value)
     {
         if (_fade == 0) return value;
-        float target;
+        return value + (Respond(shape, value) - value) * _fade;
+    }
+
+    /// <summary>Expression response of Auto once the face baseline is learned.</summary>
+    internal static float Respond(PicoShape shape, float value)
+    {
         if (shape is MouthSmileL or MouthSmileR or MouthPucker or CheekPuff)
-            target = value <= 0.04f ? value : value <= 0.46f
+            return value <= 0.04f ? value : value <= 0.46f
                 ? 0.04f + (value - 0.04f) * (0.82f / 0.42f)
                 : 0.86f + (value - 0.46f) * (0.14f / 0.54f);
-        else if (shape == JawOpen || UpperChannel(shape))
-            target = 1f - MathF.Pow(1f - value, shape is EyeSquintL or EyeSquintR ? 2.4f : 1.5f);
-        else return value;
-        return value + (target - value) * _fade;
+        if (shape == JawOpen || UpperChannel(shape))
+            return 1f - MathF.Pow(1f - value, shape is EyeSquintL or EyeSquintR ? 2.4f : 1.5f);
+        return value;
     }
+
+    internal const float BlinkClosed = 0.85f;
+
+    /// <summary>Vertical gain that gives both directions the same reach around the learned center.</summary>
+    internal static float VerticalGain(float centerY, bool up) =>
+        Math.Clamp(0.8f / (up ? 0.32f - centerY : 0.50f + centerY), 1.6f, 3f);
 }

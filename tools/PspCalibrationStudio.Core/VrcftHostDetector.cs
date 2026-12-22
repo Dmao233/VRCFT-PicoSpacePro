@@ -26,8 +26,16 @@ public sealed class VrcftHostDetector
             string path = Path.Combine(package, "LocalCache", "Roaming", App);
             if (Directory.Exists(path)) results.Add(new(path, true));
         }
-        if (!Directory.Exists(root) && results.Count > 1) results.RemoveAt(0);
+        if (results.Count > 1 && !UsedByHost(root)) results.RemoveAt(0);
         return results;
+    }
+
+    // Studio keeps its own state file here. That alone does not make it a VRCFT data folder.
+    private static bool UsedByHost(string root)
+    {
+        if (!Directory.Exists(root)) return false;
+        var entries = Directory.GetFileSystemEntries(root);
+        return entries.Length != 1 || Path.GetFileName(entries[0]) != StudioStateService.FileName;
     }
 
     private static string[] Subdirs(string root, string pattern)

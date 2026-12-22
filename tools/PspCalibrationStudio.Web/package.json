@@ -1,7 +1,7 @@
 {
   "name": "psp-studio-web",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "type": "module",
   "license": "LicenseRef-MITNC-1.0",
   "scripts": {

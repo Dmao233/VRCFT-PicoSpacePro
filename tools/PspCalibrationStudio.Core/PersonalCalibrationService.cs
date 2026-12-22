@@ -44,7 +44,7 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
         var patch = new JsonObject
         {
             ["SchemaVersion"] = fitted.SchemaVersion, ["CalibrationMode"] = fitted.CalibrationMode.ToString(),
-            ["AutoFace"] = false, ["Preset"] = fitted.Preset, ["Channels"] = LiveConfigService.ToJson(fitted.Channels)
+            ["AutoFace"] = false, ["AutoEye"] = false, ["SessionResponse"] = false, ["Preset"] = fitted.Preset, ["Channels"] = LiveConfigService.ToJson(fitted.Channels)
         };
         var before = config.Read();
         var current = LiveConfigService.Effective(before);

@@ -177,7 +177,7 @@ public sealed class StudioV2Tests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
-            Assert.Contains("PspCalibrationStudio/1.4.0", request.Headers.UserAgent.ToString());
+            Assert.Contains("PspCalibrationStudio/1.4.1", request.Headers.UserAgent.ToString());
             return Task.FromResult(reply(request));
         }
     }

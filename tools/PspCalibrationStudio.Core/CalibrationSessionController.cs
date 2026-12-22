@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using VRCFT.PicoSpacePro.Processing;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
@@ -12,10 +13,12 @@ public sealed class CalibrationSessionController : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly CalibrationEngine _engine = new();
     private readonly CalibrationEngine[] _meters = [new(), new()];
+    private readonly LiveSessionTracker _session = new();
     private UdpCaptureReceiver? _receiver;
     private double _lastCheck = -1;
     private bool _running;
     private bool _listen = true;
+    private bool _live;
     public bool Recording => _engine.Mode is CaptureMode.Prep or CaptureMode.Recording;
 
     public void Listen(bool enabled)
@@ -26,6 +29,11 @@ public sealed class CalibrationSessionController : IDisposable
     }
 
     public void Rebind() => _lastCheck = -1;
+
+    /// <summary>The fit learned from packets Studio received itself, or null before the first packet.</summary>
+    public SessionSnapshot? SessionFit => _session.Snapshot;
+    public bool Live => _live;
+    public void ResetSession(bool recenter = false) => _session.Reset(recenter);
 
     public void Start()
     {
@@ -43,7 +51,8 @@ public sealed class CalibrationSessionController : IDisposable
     public TelemetryFrame Tick()
     {
         double now = _clock.Elapsed.TotalSeconds;
-        if (now - _lastCheck >= 1)
+        // A starting VRCFT needs the ports, so give them up quickly.
+        if (now - _lastCheck >= (_receiver == null ? 1 : 0.5))
         {
             _lastCheck = now;
             _running = VrcftHostDetector.IsRunning();
@@ -60,7 +69,9 @@ public sealed class CalibrationSessionController : IDisposable
             if (packet is null) continue;
             bool primary = packet.Port == CalibrationConstants.PrimaryPort;
             _meters[primary ? 0 : 1].IngestLivePacket(packet);
-            if (primary || !_meters[0].IsStreamActive(now, 0.5)) _engine.IngestLivePacket(packet);
+            if (!primary && _meters[0].IsStreamActive(now, 0.5)) continue;
+            _engine.IngestLivePacket(packet);
+            _session.Add(packet);
         }
 
         PortState Meter(CalibrationEngine meter, int port, bool bound)
@@ -69,7 +80,7 @@ public sealed class CalibrationSessionController : IDisposable
             bool live = bound && meter.IsStreamActive(now, 0.5);
             return new(port, bound, live ? hz : 0, live ? meter.LastFormat : null);
         }
-        bool active = _receiver != null && _engine.IsStreamActive(now, 0.5);
+        bool active = _live = _receiver != null && _engine.IsStreamActive(now, 0.5);
         int rate = (int)Math.Round(_engine.ComputeLiveHz(now));
         if (Recording && !active) _engine.RedoCurrentStage(now);
         return new(_engine.Tick(now), active ? _engine.GetLatestTelemetry() : EyeTelemetrySnapshot.Empty,

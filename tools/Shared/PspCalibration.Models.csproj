@@ -3,10 +3,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
-  <!-- Reuse only the schema, preset factories and wire indices. Studio must run without the VRCFT SDK. -->
+  <!-- Reuse the schema, preset factories, wire indices and session estimator. Studio must run without the VRCFT SDK. -->
   <ItemGroup>
     <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/ConfigPresets.cs" Link="ConfigPresets.cs" />
     <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/PicoSpaceProConfig.cs" Link="PicoSpaceProConfig.cs" />
     <Compile Include="../../src/VRCFT.PicoSpacePro/Protocol/PicoShape.cs" Link="PicoShape.cs" />
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Protocol/PicoTrackingFrame.cs" Link="PicoTrackingFrame.cs" />
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Processing/SessionCalibration.cs" Link="SessionCalibration.cs" />
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Processing/SessionSnapshot.cs" Link="SessionSnapshot.cs" />
+    <InternalsVisibleTo Include="PspCalibrationStudio.Core" />
   </ItemGroup>
 </Project>

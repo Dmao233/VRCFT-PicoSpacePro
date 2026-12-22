@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { Check, CircleStop, Copy, Download, Play, RotateCcw, X } from "lucide-react";
 import { fieldLabel } from "./fields";
-import { Avatar } from "./Avatar";
+import { Avatar, helloLabel } from "./Avatar";
 import { useFrame, rpc, type Preview, type T } from "./bridge";
 import { Dot, Fold, FoldButton, SlidingNumber } from "./components";
 import type { PanelProps } from "./main";
@@ -31,13 +31,19 @@ function Coach({
   return (
     <section className="coach">
       <Avatar
-        name={done ? "greet" : (stage?.key ?? "neutral")}
+        name={done ? "hello" : (stage?.key ?? "neutral")}
         take={take}
-        label={stage ? t("Demonstration: " + stage.titleEn, "动作示范：" + stage.titleZh) : t("Avatar at rest", "放松的化身")}
+        label={
+          done
+            ? helloLabel(t)
+            : stage
+              ? t("Demonstration: " + stage.titleEn, "动作示范：" + stage.titleZh)
+              : t("Avatar at rest", "放松的化身")
+        }
       />
       <div className="nameplate">
         <Dot state={active ? "ok" : running ? "warn" : "off"} />
-        <b>PICO Space Pro</b>
+        {!done && <b>PICO Space Pro</b>}
         <span>
           {active ? (
             <>
@@ -219,7 +225,7 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
                 </span>
                 <h1>
                   {applied
-                    ? t("Your profile is applied", "已应用个人校准")
+                    ? t("Your profile is applied and fixed", "已应用并固定个人校准")
                     : failed && failed !== "incomplete"
                       ? t("Could not read settings", "无法读取配置")
                       : failed
@@ -234,7 +240,10 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
                     : failed
                       ? t("Repeat all ten stages with a steady signal.", "请保持信号稳定，重新完成十个动作。")
                       : applied
-                        ? t("Open Tuning, start VRCFT, then check a mirror.", "打开镜前调参并启动 VRCFT，再到镜子前看看效果。")
+                        ? t(
+                            "It stays as it is, so you need not calibrate again. Start VRCFT and check a mirror.",
+                            "参数不会再自动变动，以后不用反复校准。启动 VRCFT，去镜子前看看效果吧。",
+                          )
                         : preview
                         ? t(
                             preview.channels + " channels fitted. Old settings are backed up.",
@@ -354,8 +363,8 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
                   : recording && stage
                     ? t(stage.tipEn, stage.tipZh)
                     : t(
-                        "Face forward and follow each prompt. Keep your head still.",
-                        "面向正前方，根据提示完成动作，尽量保持头部静止。",
+                        "Face forward and copy the avatar. For one wearer, doing this once is enough.",
+                        "面向正前方，跟着示范做动作。只有你自己戴的话，校准一次就够了。",
                       )}
               </p>
             </motion.div>

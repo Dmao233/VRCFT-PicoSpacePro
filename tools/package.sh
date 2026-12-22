@@ -59,8 +59,8 @@ if not os.path.isfile(staged_license) or os.path.getsize(staged_license) == 0:
 with open(staged_json, "r", encoding="utf-8") as f:
     meta = json.load(f)
 
-if meta.get("Version") != "1.4.0":
-    raise SystemExit("[package] ERROR: Expected module version 1.4.0")
+if meta.get("Version") != "1.4.1":
+    raise SystemExit("[package] ERROR: Expected module version 1.4.1")
 if meta.get("DownloadUrl") != expected_url:
     raise SystemExit(f"[package] ERROR: {tfm} module.json DownloadUrl mismatch: got {meta.get('DownloadUrl')!r}, expected {expected_url!r}")
 if meta.get("AuthorName") != "Dmao233":
@@ -165,7 +165,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.4.0 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.4.1 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -265,22 +265,22 @@ PY
 
   cat > "${stage_dir}/README_Calibrator.txt" <<'EOF'
 ================================================================
-  PICO Space Pro Studio v1.4.0  ·  Windows x64
+  PICO Space Pro Studio v1.4.1  ·  Windows x64
 ================================================================
 
 [简体中文]
 1. 运行 PspCalibrationStudio.exe。无需安装 .NET、Node 或 Python。若缺少 Edge WebView2，请按提示安装。
 2. 在模块管理中选择正确的 VRCFT 数据目录，核对版本后安装内置模块，或主动检查 GitHub 更新。
-3. 默认使用自动通用模式。需要个人精校时，连接 PICO Connect 和 SteamVR，关闭 VRCFT 后按十步引导采集并应用。
+3. 默认使用自动通用模式。只有自己戴时，可在镜前调参一键固化当前校准。需要更贴合的个人精校时，连接 PICO Connect 和 SteamVR，关闭 VRCFT 后按十步引导采集并应用。
 4. 切到镜前调参再启动 VRCFT。放松并直视前方，如有偏移可在自动通用模式下一键直视居中。
-5. 社区投稿完全自愿。导出文件存放于 %LOCALAPPDATA%\PspCalibrationStudio\captures。
+5. 首次启动会显示新手指引，升级后会显示更新公告。社区投稿完全自愿。导出文件存放于 %LOCALAPPDATA%\PspCalibrationStudio\captures。
 
 [English]
 1. Run PspCalibrationStudio.exe. No .NET, Node or Python installation is needed. Install Edge WebView2 if prompted.
 2. Check the VRCFT data location and version before installing a bundled module or requesting GitHub updates.
-3. Auto works without a capture. For Personal, connect PICO Connect and SteamVR, stop VRCFT, follow ten prompts and apply the fit.
+3. Auto works without a capture. For a single wearer, select Save and lock in Tuning once it looks right. For a guided Personal fit, connect PICO Connect and SteamVR, stop VRCFT, follow ten prompts and apply the fit.
 4. Open Tuning before starting VRCFT. Relax and look ahead. Select Recenter now in Auto to correct a shifted fit.
-5. Optional anonymous ZIP exports go to %LOCALAPPDATA%\PspCalibrationStudio\captures.
+5. A quick guide opens on first launch and release notes open after an upgrade. Optional anonymous ZIP exports go to %LOCALAPPDATA%\PspCalibrationStudio\captures.
 
 Community calibration / 社区校准投稿  gucenfang@icloud.com
 License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.

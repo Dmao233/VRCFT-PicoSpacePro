@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Check, Crosshair, FolderOpen, RotateCcw, Undo2 } from "lucide-react";
-import { rpc } from "./bridge";
+import { Check, Crosshair, FolderOpen, Lock, RotateCcw, Undo2 } from "lucide-react";
+import { rpc, type Fit, type T } from "./bridge";
 import type { PanelProps } from "./main";
-import { Disclosure, Dot, Segmented } from "./components";
+import { Disclosure, Dot, Segmented, type Status } from "./components";
+import { newer } from "./setup";
 
 type Config = { [key: string]: Config | number | boolean | string };
 type Slider = [path: string, label: string, min: number, max: number, step: number, unit?: string];
@@ -29,11 +30,39 @@ function TongueCurve({ config, label }: { config: Config; label: string }) {
   );
 }
 
+type Readiness = { state: Status; text: string; ready: boolean };
+
+/** Whether the current session can be saved, and what is missing when it cannot. */
+function readiness(t: T, fit: Fit | undefined, autoEye: boolean, autoFace: boolean, outdated: boolean): Readiness {
+  const eye = autoEye && !!fit?.blinkLocked && fit.centerLocked;
+  const face = autoFace && !!fit?.faceLocked;
+  const wait = (text: string): Readiness => ({ state: "off", text, ready: false });
+  const ready = (text: string, state: Status = "ok"): Readiness => ({ state, text, ready: true });
+  if (!autoEye && !autoFace) return wait(t("Turn on eye or face calibration first", "请先开启眼部或脸部自动校准"));
+  if (outdated) return wait(t("Update the module to v1.4.1 first", "请先把追踪模块更新到 v1.4.1"));
+  if (!eye && !face)
+    return wait(t("Wear the headset, look ahead for 2–3\u00a0s", "请先戴上头显，放松平视 2–3 秒"));
+  if (autoEye && !eye) return ready(t("Eyes still learning. Saves the face only", "眼部仍在学习，现在固化只保存脸部"), "warn");
+  if (autoFace && !face) return ready(t("Face still learning. Saves the eyes only", "脸部仍在学习，现在固化只保存眼部"), "warn");
+  if (fit!.stale && fit!.capturedUtc) {
+    const time = new Date(fit!.capturedUtc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return ready(t(`Locked at ${time} — ready to save`, `${time} 已锁锚，可直接固化`));
+  }
+  return ready(
+    eye && face
+      ? t("Eye + Face locked — ready to save", "眼部与脸部已锁锚，可直接固化")
+      : eye
+        ? t("Eyes locked — ready to save", "眼部已锁锚，可直接固化")
+        : t("Face locked — ready to save", "脸部已锁锚，可直接固化"),
+  );
+}
+
 export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
   const [config, set] = useState<Config>();
   const [writing, mark] = useState(0);
   const [failed, fail] = useState(false);
   const [centered, setCentered] = useState(0);
+  const [fit, setFit] = useState<Fit>();
   useEffect(() => {
     rpc<Config>("config")
       .then(set)
@@ -44,6 +73,24 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
     const timer = setTimeout(() => setCentered(0), 2600);
     return () => clearTimeout(timer);
   }, [centered]);
+  const learning = config?.CalibrationMode === "Auto";
+  useEffect(() => {
+    if (!learning) return;
+    let current = true;
+    const poll = () =>
+      rpc<Fit>("calibrationStatus")
+        .then((next) => {
+          if (current) setFit(next);
+        })
+        .catch(() => {});
+    poll();
+    const timer = setInterval(poll, 1000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      setFit(undefined);
+    };
+  }, [learning]);
   function tune(path: string, value: number | boolean) {
     set((previous) => {
       const copy = structuredClone(previous!);
@@ -72,9 +119,35 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
       t("Settings saved", "配置已保存"),
     );
   }
+  function lock() {
+    act(async () => {
+      const saved = await rpc<{ config: Config; eye: boolean; face: boolean }>("lockCalibration");
+      set(saved.config);
+      fail(false);
+      await refresh();
+      return saved.eye && saved.face
+        ? t("Saved to Personal. Automatic calibration is off", "已固化为个人精校，自动校准已关闭")
+        : saved.eye
+          ? t("Eyes saved to Personal. Automatic calibration is off", "已固化眼部校准，自动校准已关闭")
+          : t("Face saved to Personal. Automatic calibration is off", "已固化脸部校准，自动校准已关闭");
+    });
+  }
   const mode = config?.CalibrationMode;
   const modes = ["Auto", "Personal", "Raw", ...(mode === "Legacy" ? ["Legacy"] : [])];
   const raw = mode === "Raw";
+  const auto = mode === "Auto";
+  const autoEye = !!config?.AutoEye,
+    autoFace = !!config?.AutoFace;
+  const installed = studio?.health.module?.version;
+  const save = readiness(t, fit, autoEye, autoFace, !!studio?.health.running && !!installed && newer("1.4.1", installed));
+  const learned = (on: boolean, locked: boolean, off: string) =>
+    !auto
+      ? t("Auto mode only", "仅自动通用可用")
+      : !on
+        ? off
+        : locked
+          ? t("Locked for this session", "本次佩戴已锁锚")
+          : t("Learning now", "正在学习静息状态");
   const shadowed = studio?.health.config === "shadowed";
 
   const toggle = (path: string, label: string, hint: string, disabled = false, controls?: ReactNode) => {
@@ -131,12 +204,12 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
 
   const explain: Record<string, string> = {
     Auto: t(
-      "Learns your neutral pose every session. Stand at a VRChat mirror and adjust to taste.",
-      "每次佩戴都会自动学习放松时的状态。站到 VRChat 镜子前，边看边调。",
+      "Learns your resting face in 2–3 s. If only you wear this headset, lock it once and you are done.",
+      "放松平视 2–3 秒即可学会你的静息状态。只有你自己戴的话，校准一两次再固化就够了。",
     ),
     Personal: t(
-      "Uses the profile you recorded in Calibration. Online learning is off.",
-      "使用你在引导校准中录制的个人参数，不再在线学习。",
+      "Your own fixed values. One or two calibrations are enough, so nothing relearns in the background.",
+      "使用你固定下来的参数。校准一两次就够了，不会再在后台反复重校。",
     ),
     Raw: t(
       "Passes the headset signal straight through. Shaping below is paused.",
@@ -167,9 +240,15 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
           }}
         />
         <button
-          className="primary recenter"
-          disabled={mode !== "Auto" || busy || writing > 0 || shadowed}
-          title={mode === "Auto" ? undefined : t("Available in Auto mode", "仅在自动通用模式下可用")}
+          className="recenter"
+          disabled={!auto || !autoEye || busy || writing > 0 || shadowed}
+          title={
+            !auto
+              ? t("Available in Auto mode", "仅在自动通用模式下可用")
+              : !autoEye
+                ? t("Turn on Auto eye calibration first", "请先开启自动眼部校准")
+                : undefined
+          }
           onClick={() =>
             act(
               async () => {
@@ -220,6 +299,55 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
                 : t("Saved on change, live in 200 ms", "调整即保存，200 ms 热重载")}
         </span>
       </div>
+      {config && (
+        <section className={"baseline " + (auto ? "" : "idle")}>
+          {toggle(
+            "AutoEye",
+            t("Auto eye calibration", "自动眼部校准"),
+            learned(autoEye, !!fit?.blinkLocked && fit.centerLocked, t("Using fixed eye values", "使用固定的眼部参数")),
+            !auto || shadowed,
+          )}
+          {toggle(
+            "AutoFace",
+            t("Auto face baseline", "自动脸部基线"),
+            learned(autoFace, !!fit?.faceLocked, t("Face is not corrected", "不修正脸部静息偏移")),
+            !auto || shadowed,
+          )}
+          <div className="saveFit">
+            <div>
+              <h3>
+                {mode === "Personal" ? t("Calibration is locked", "校准已固化") : t("Save and lock calibration", "固化当前校准")}
+              </h3>
+              <p role="status">
+                {auto && <Dot state={shadowed ? "warn" : save.state} />}
+                {mode === "Personal" && <Dot state="ok" />}
+                {auto
+                  ? shadowed
+                    ? t("Remove the module-local file first", "请先移除模块目录内的配置文件")
+                    : save.text
+                  : mode === "Personal"
+                    ? t("To learn again, switch to Auto or use Restore", "想重新学习，可切回自动通用或恢复备份")
+                    : t("Available in Auto mode", "仅在自动通用模式下可用")}
+              </p>
+            </div>
+            {mode === "Personal" ? (
+              <span className="fixedMark">
+                <Lock />
+              </span>
+            ) : (
+              <button
+                className={auto && save.ready && !shadowed ? "primary" : ""}
+                disabled={!auto || !save.ready || shadowed || busy || writing > 0}
+                title={t("Saves to Personal and turns automatic calibration off", "存入个人精校，并关闭自动校准")}
+                onClick={lock}
+              >
+                <Lock />
+                {t("Save and lock", "固化并关闭自动校准")}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       {config && (
         <div className={"groups " + (raw ? "paused" : "")}>
           <section className="group gaze">
@@ -276,7 +404,7 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
                 )}
               {sliders([
                 ["Eye.GazeGainX", t("Horizontal gain", "水平增益"), 0.1, 4, 0.01],
-                ...(mode !== "Auto"
+                ...(!auto || !autoEye
                   ? ([
                       ["Eye.GazeGainUp", t("Upward gain", "向上增益"), 0, 5, 0.01],
                       ["Eye.GazeGainDown", t("Downward gain", "向下增益"), 0, 5, 0.01],
@@ -288,14 +416,6 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
           <div className="aside">
             <section className="group face">
               <h2>{t("Face and lids", "面部与眼睑")}</h2>
-              {toggle(
-                "AutoFace",
-                t("Auto face baseline", "自动脸部基线"),
-                mode === "Auto"
-                  ? t("A relaxed mouth stays still", "学习放松表情，嘴角静止时不误动")
-                  : t("Available in Auto mode", "仅在自动通用模式下可用"),
-                mode !== "Auto",
-              )}
               {toggle(
                 "SmileBlinkCompensation",
                 t("Smile-blink guard", "笑眼防眯补偿"),

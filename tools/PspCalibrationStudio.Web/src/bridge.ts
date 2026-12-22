@@ -12,8 +12,21 @@ export type Health = {
   canRollback: boolean;
   connect: { tmp: boolean; mode: number | null; protocol: number | null; ready: boolean; invalid: boolean }[];
 };
+export type StudioState = { onboardingCompleted: boolean; lastSeenVersion: string | null };
+/** What the module, or Studio's own receiver, has learned so far. */
+export type Fit = {
+  available: boolean;
+  source: "vrcft" | "studio" | null;
+  capturedUtc: string | null;
+  blinkLocked: boolean;
+  centerLocked: boolean;
+  faceLocked: boolean;
+  stale: boolean;
+};
 export type Studio = {
   version: string;
+  studioState: StudioState | null;
+  welcome: "none" | "onboarding" | "whatsNew";
   bundled: string | null;
   email: string;
   health: Health;
@@ -22,7 +35,8 @@ export type Studio = {
   stages: { key: string; titleZh: string; titleEn: string; tipZh: string; tipEn: string }[];
 };
 export type Release = {
-  notes: string;
+  releaseNotes: string;
+  publishedAt: string | null;
   moduleVersion: string;
   studioVersion: string;
   net7: boolean;

@@ -2,6 +2,7 @@
   "SchemaVersion": 2,
   "CalibrationMode": "Auto",
   "Preset": "PspDefault",
+  "AutoEye": true,
   "AutoFace": true,
   "SmileBlinkCompensation": true,
   "SmileBlinkSlope": 0.55,

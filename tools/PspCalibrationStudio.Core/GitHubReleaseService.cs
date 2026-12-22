@@ -1,10 +1,12 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
-public sealed record GitHubRelease(string ModuleVersion, string StudioVersion, string Notes, IReadOnlyDictionary<string, Uri> Assets)
+public sealed record GitHubRelease(string ModuleVersion, string StudioVersion, string ReleaseNotes, DateTimeOffset? PublishedAt,
+    IReadOnlyDictionary<string, Uri> Assets)
 {
     public Uri? For(string tfm) => Assets.GetValueOrDefault(GitHubReleaseService.AssetName(tfm));
 }
@@ -53,7 +55,8 @@ public sealed class GitHubReleaseService(HttpClient client)
         var root = doc.RootElement;
         string tag = root.GetProperty("tag_name").GetString() ?? "";
         if (!ValidVersion(tag)) throw new FormatException();
-        string notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
+        string? Text(string name) => root.TryGetProperty(name, out var node) && node.ValueKind == JsonValueKind.String ? node.GetString() : null;
+        string notes = Text("body") ?? "";
         string VersionFor(string component)
         {
             string version = Regex.Match(notes, $@"(?im)^\s*{component}\s*[:=]\s*[vV]?([\w.+-]+)\s*$").Groups[1].Value;
@@ -67,7 +70,29 @@ public sealed class GitHubReleaseService(HttpClient client)
             string url = item.GetProperty("browser_download_url").GetString() ?? "";
             if (url == $"{Repo}/releases/download/{tag}/{name}") assets.Add(name, new Uri(url));
         }
-        return new(VersionFor("Module"), VersionFor("Studio"), notes, assets);
+        DateTimeOffset? published = DateTimeOffset.TryParse(Text("published_at"), CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal, out var date) ? date : null;
+        return new(VersionFor("Module"), VersionFor("Studio"), CleanNotes(notes), published, assets);
+    }
+
+    private const int MaxNotes = 24_000;
+
+    /// <summary>
+    /// Bounds the published text and drops what a plain-text reader cannot show: HTML comments and tags,
+    /// control characters and bidirectional overrides. Studio still renders the result as text only.
+    /// </summary>
+    public static string CleanNotes(string markdown)
+    {
+        string text = markdown.Length > MaxNotes * 2 ? markdown[..(MaxNotes * 2)] : markdown;
+        text = text.ReplaceLineEndings("\n");
+        text = Regex.Replace(text, @"<!--.*?(?:-->|\z)", "", RegexOptions.Singleline);
+        text = Regex.Replace(text, @"</?(?:a|b|br|center|code|details|div|em|h[1-6]|hr|i|iframe|img|kbd|li|ol|p|script|span|strong|style|sub|summary|sup|svg|table|tbody|td|th|thead|tr|ul|video)\b[^<>\n]*>",
+            "", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069-[\n\t]]", "");
+        text = Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
+        if (text.Length <= MaxNotes) return text;
+        int end = text.LastIndexOf('\n', MaxNotes);
+        return text[..(end > 0 ? end : MaxNotes)].TrimEnd() + "\n\n…";
     }
 
     private static HttpRequestMessage Request(Uri uri)

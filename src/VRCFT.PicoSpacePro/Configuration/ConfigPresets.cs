@@ -41,7 +41,7 @@ public static class ConfigPresets
         var cfg = CreatePspDefault();
         cfg.CalibrationMode = CalibrationMode.Personal;
         cfg.Preset = PersonalName;
-        cfg.AutoFace = false;
+        cfg.AutoFace = cfg.AutoEye = false;
         cfg.Eye.AdaptiveBaseline.Enabled = false;
         return cfg;
     }
@@ -54,7 +54,8 @@ public static class ConfigPresets
         return new PicoSpaceProConfig
         {
             Preset = RawNeutralName,
-            CalibrationMode = CalibrationMode.Raw, AutoFace = false, SmileBlinkCompensation = false,
+            CalibrationMode = CalibrationMode.Raw, AutoFace = false, AutoEye = false,
+            SmileBlinkCompensation = false,
             Eye = new EyeConfig
             {
                 GazeGainX = 1.0f,
@@ -116,7 +117,8 @@ public static class ConfigPresets
         var cfg = new PicoSpaceProConfig
         {
             Preset = PspDefaultName,
-            CalibrationMode = CalibrationMode.Legacy, AutoFace = false, SmileBlinkCompensation = false,
+            CalibrationMode = CalibrationMode.Legacy, AutoFace = false, AutoEye = false,
+            SmileBlinkCompensation = false,
             Eye = new EyeConfig
             {
                 GazeGainX = 1.35f,
@@ -349,7 +351,7 @@ public static class ConfigPresets
     private static PicoSpaceProConfig CreateV1Overrides() => new()
     {
         CalibrationMode = CalibrationMode.Legacy,
-        AutoFace = false,
+        AutoFace = false, AutoEye = false,
         SmileBlinkCompensation = false,
         Eye = new EyeConfig
         {

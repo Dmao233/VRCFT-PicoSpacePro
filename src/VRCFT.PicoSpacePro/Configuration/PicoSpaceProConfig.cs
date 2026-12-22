@@ -13,6 +13,15 @@ public sealed class PicoSpaceProConfig
     public int SchemaVersion { get; set; } = CurrentSchema;
     public CalibrationMode CalibrationMode { get; set; } = CalibrationMode.Auto;
     public bool AutoFace { get; set; } = true;
+
+    /// <summary>Auto only. When false, eyes use the static Eye thresholds and rest offsets.</summary>
+    public bool AutoEye { get; set; } = true;
+
+    /// <summary>
+    /// Personal only. Keeps the expression response of Auto after the channel curves.
+    /// Set when a session is saved, so the avatar looks the same before and after.
+    /// </summary>
+    public bool SessionResponse { get; set; }
     public bool SmileBlinkCompensation { get; set; } = true;
     public float SmileBlinkSlope { get; set; } = 0.55f;
     public float SmileBlinkCap { get; set; } = 0.30f;
@@ -203,12 +212,13 @@ public sealed class PicoSpaceProConfig
         }
 
         if (CalibrationMode == CalibrationMode.Auto &&
-            (Eye.GazeRestOffsetX != 0 || Eye.GazeRestOffsetY != 0 ||
+            ((AutoEye && (Eye.GazeRestOffsetX != 0 || Eye.GazeRestOffsetY != 0)) ||
              normalizedChannels.Values.Any(c => c.Offset != 0 || c.Gain != 1 ||
                  c.Deadzone != 0 || c.Gamma != 1 || c.Min != 0 || c.Max != 1)))
             throw new JsonException("Auto requires identity channel curves and zero gaze offsets. Use Personal for fitted values.");
 
-        if (CalibrationMode != CalibrationMode.Auto) AutoFace = false;
+        if (CalibrationMode != CalibrationMode.Auto) AutoFace = AutoEye = false;
+        if (CalibrationMode != CalibrationMode.Personal) SessionResponse = false;
         if (CalibrationMode is CalibrationMode.Personal or CalibrationMode.Raw) Eye.AdaptiveBaseline.Enabled = false;
         Channels = normalizedChannels;
         return warnings;

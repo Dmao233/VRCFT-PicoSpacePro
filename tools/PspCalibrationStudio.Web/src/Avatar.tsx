@@ -1,18 +1,22 @@
-// Rendered clips of an avatar performing each capture stage. Every clip lasts five seconds, the
-// length of one stage: it moves into the expression while the stage prepares, then holds it while recording.
+import type { T } from "./bridge";
+
+// Every avatar has a WebP still. Only animated demonstrations and the first-run greeting have clips.
 const load = (files: Record<string, string>) =>
   Object.fromEntries(Object.entries(files).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ""), url]));
 const clips = load(import.meta.glob<string>("./avatar/*.avif", { eager: true, import: "default" }));
 const stills = load(import.meta.glob<string>("./avatar/*.webp", { eager: true, import: "default" }));
 
-/** Plays a clip from its start whenever `name` or `take` changes. Reduced motion shows a still. */
+export const helloLabel = (t: T) =>
+  t("Your avatar smiles, winks and waves hello", "虚拟形象笑着眨眼，挥手打招呼");
+
+/** Restart a demonstration when the stage or take changes. Static portraits use only the image. */
 export function Avatar({ name, take = 0, label }: { name: string; take?: number; label: string }) {
-  const clip = name in clips ? name : "neutral";
+  const avatar = Object.hasOwn(stills, name) ? name : "neutral";
+  const clip = clips[avatar];
   return (
-    <picture className="avatar" key={clip + take}>
-      <source media="(prefers-reduced-motion: reduce)" srcSet={stills[clip]} />
-      <source type="image/avif" srcSet={clips[clip] + "#" + take} />
-      <img src={stills[clip]} alt={label} decoding="sync" draggable={false} />
+    <picture className="avatar" data-clip={avatar} key={avatar + take}>
+      {clip && <source type="image/avif" media="(prefers-reduced-motion: no-preference)" srcSet={clip + "#" + take} />}
+      <img src={stills[avatar]} alt={label} decoding="sync" draggable={false} />
     </picture>
   );
 }
