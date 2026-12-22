@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Shared/PspCalibration.Models.csproj" />
+    <Compile Include="../Shared/CalibrationFitter.cs" Link="CalibrationFitter.cs" />
+  </ItemGroup>
 </Project>

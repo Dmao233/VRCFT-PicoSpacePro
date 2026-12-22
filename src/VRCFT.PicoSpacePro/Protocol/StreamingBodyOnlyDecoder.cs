@@ -55,7 +55,7 @@ public static class StreamingBodyOnlyDecoder
         var shapes = new float[PicoShapeConstants.ShapeCount];
         for (int i = 0; i < shapes.Length; i++)
         {
-            shapes[i] = SanitizeFloat(BinaryPrimitives.ReadSingleLittleEndian(body.Slice(ShapesOffset + (i * 4), 4)));
+            shapes[i] = BinaryPrimitives.ReadSingleLittleEndian(body.Slice(ShapesOffset + (i * 4), 4));
         }
 
         var extraVisemes = new float[PicoShapeConstants.ExtraVisemeCount];

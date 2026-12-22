@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <!-- Reuse only the schema, preset factories and wire indices. Studio must run without the VRCFT SDK. -->
+  <ItemGroup>
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/ConfigPresets.cs" Link="ConfigPresets.cs" />
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Configuration/PicoSpaceProConfig.cs" Link="PicoSpaceProConfig.cs" />
+    <Compile Include="../../src/VRCFT.PicoSpacePro/Protocol/PicoShape.cs" Link="PicoShape.cs" />
+  </ItemGroup>
+</Project>

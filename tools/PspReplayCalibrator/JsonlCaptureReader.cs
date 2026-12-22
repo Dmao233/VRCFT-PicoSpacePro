@@ -7,7 +7,8 @@ public sealed record CaptureFrameRecord(
     long TimestampNs,
     string Stage,
     float[] Shapes,
-    int LineNumber);
+    int LineNumber,
+    WireProtocolKind Protocol = WireProtocolKind.Unknown);
 
 /// <summary>
 /// Parses .jsonl captures produced by psp_face_probe.py (both continuous probe logs and 10-stage sample files).
@@ -56,14 +57,16 @@ public static class JsonlCaptureReader
                     continue;
                 }
 
-                if (shapes == null)
+                if (shapes == null || !PicoShapeConstants.IsValid(shapes))
                 {
                     continue;
                 }
 
                 long tsNs = ExtractTimestampNs(body, root, ref syntheticTsNs);
+                if (tsNs <= 0) continue;
                 string stage = ExtractStage(root);
-                records.Add(new CaptureFrameRecord(tsNs, stage, shapes, lineNo));
+                Enum.TryParse<WireProtocolKind>(root.TryGetProperty("format", out var format) ? format.ToString() : null, out var protocol);
+                records.Add(new CaptureFrameRecord(tsNs, stage, shapes, lineNo, protocol));
             }
             catch (JsonException)
             {
@@ -105,7 +108,7 @@ public static class JsonlCaptureReader
 
                     arr[idx++] = elem.ValueKind == JsonValueKind.Number && elem.TryGetSingle(out float v) && float.IsFinite(v)
                         ? v
-                        : 0f;
+                        : float.NaN;
                 }
 
                 shapes = arr;
@@ -118,11 +121,10 @@ public static class JsonlCaptureReader
                 int matched = 0;
                 foreach (JsonProperty entry in prop.EnumerateObject())
                 {
-                    if (Enum.TryParse<PicoShape>(entry.Name, ignoreCase: true, out PicoShape shape) &&
-                        entry.Value.ValueKind == JsonValueKind.Number &&
-                        entry.Value.TryGetSingle(out float v) &&
-                        float.IsFinite(v))
+                    if (Enum.TryParse<PicoShape>(entry.Name, ignoreCase: true, out PicoShape shape) && Enum.IsDefined(shape))
                     {
+                        if (entry.Value.ValueKind != JsonValueKind.Number || !entry.Value.TryGetSingle(out float v) ||
+                            !float.IsFinite(v)) return false;
                         arr[(int)shape] = v;
                         matched++;
                     }
@@ -152,9 +154,13 @@ public static class JsonlCaptureReader
                     continue;
                 }
 
+                if (key is "face_ts" or "timestamp_ns" or "faceTimestamp")
+                    return prop.TryGetInt64(out long ns) && ns > 0 ? ns : 0;
                 if (prop.TryGetInt64(out long intVal) && intVal > 0)
                 {
-                    // Normalize to nanoseconds: >1e10 is already ns (e.g. 197_086_743_361), else us -> ns
+                    if (key is "timestamp_us" or "ts_us") return intVal * 1_000L;
+                    if (key == "t") return intVal * 1_000_000_000L;
+                    // Compatibility with older untyped exports.
                     return intVal > 10_000_000_000L ? intVal : intVal * 1_000L;
                 }
 

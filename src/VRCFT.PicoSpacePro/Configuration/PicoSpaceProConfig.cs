@@ -4,8 +4,19 @@ using VRCFT.PicoSpacePro.Protocol;
 
 namespace VRCFT.PicoSpacePro.Configuration;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum CalibrationMode { Auto, Personal, Raw, Legacy }
+
 public sealed class PicoSpaceProConfig
 {
+    public const int CurrentSchema = 2;
+    public int SchemaVersion { get; set; } = CurrentSchema;
+    public CalibrationMode CalibrationMode { get; set; } = CalibrationMode.Auto;
+    public bool AutoFace { get; set; } = true;
+    public bool SmileBlinkCompensation { get; set; } = true;
+    public float SmileBlinkSlope { get; set; } = 0.55f;
+    public float SmileBlinkCap { get; set; } = 0.30f;
+    public int RecenterNonce { get; set; }
     public string Preset { get; set; } = "PspDefault";
     public string? ModuleDisplayName { get; set; }
     public TransportConfig Transport { get; set; } = new();
@@ -42,6 +53,16 @@ public sealed class PicoSpaceProConfig
         Tongue ??= new TongueConfig();
         ExternalTongue ??= new ExternalTongueConfig();
         Channels ??= new Dictionary<string, ChannelCurveConfig>(StringComparer.OrdinalIgnoreCase);
+
+        if (SchemaVersion != CurrentSchema || !Enum.IsDefined(CalibrationMode))
+            throw new JsonException("Unsupported schema or calibration mode.");
+
+        SmileBlinkSlope = SanitizeRange(SmileBlinkSlope, 0f, 1f, 0.55f, nameof(SmileBlinkSlope), warnings);
+        SmileBlinkCap = SanitizeRange(SmileBlinkCap, 0f, 0.30f, 0.30f, nameof(SmileBlinkCap), warnings);
+        if (Eye.BlinkOpenThresholdL is float left)
+            Eye.BlinkOpenThresholdL = SanitizeRange(left, 0f, 0.45f, 0.12f, "Eye.BlinkOpenThresholdL", warnings);
+        if (Eye.BlinkOpenThresholdR is float right)
+            Eye.BlinkOpenThresholdR = SanitizeRange(right, 0f, 0.45f, 0.12f, "Eye.BlinkOpenThresholdR", warnings);
 
         if (Transport.Header16Port is < 1 or > 65535)
         {
@@ -95,7 +116,7 @@ public sealed class PicoSpaceProConfig
         Eye.Conjugate.MaxVergenceDelta = SanitizeRange(Eye.Conjugate.MaxVergenceDelta, 0f, 0.5f, 0.15f, "Eye.Conjugate.MaxVergenceDelta", warnings);
 
         Eye.EyelidGazeCoupling ??= new EyeEyelidGazeCouplingConfig();
-        Eye.EyelidGazeCoupling.DownwardDroopWeight = SanitizeRange(Eye.EyelidGazeCoupling.DownwardDroopWeight, 0f, 0.40f, 0.12f, "Eye.EyelidGazeCoupling.DownwardDroopWeight", warnings);
+        Eye.EyelidGazeCoupling.DownwardDroopWeight = SanitizeRange(Eye.EyelidGazeCoupling.DownwardDroopWeight, 0f, 0.40f, 0f, "Eye.EyelidGazeCoupling.DownwardDroopWeight", warnings);
         Eye.EyelidGazeCoupling.UpwardLiftWeight = SanitizeRange(Eye.EyelidGazeCoupling.UpwardLiftWeight, 0f, 0.20f, 0.05f, "Eye.EyelidGazeCoupling.UpwardLiftWeight", warnings);
         Eye.EyelidGazeCoupling.MaxDownwardDroop = SanitizeRange(Eye.EyelidGazeCoupling.MaxDownwardDroop, 0f, 0.40f, 0.18f, "Eye.EyelidGazeCoupling.MaxDownwardDroop", warnings);
 
@@ -156,7 +177,7 @@ public sealed class PicoSpaceProConfig
         var normalizedChannels = new Dictionary<string, ChannelCurveConfig>(StringComparer.OrdinalIgnoreCase);
         foreach ((string key, ChannelCurveConfig curve) in Channels)
         {
-            if (!Enum.TryParse<PicoShape>(key, ignoreCase: true, out PicoShape shape))
+            if (!Enum.TryParse<PicoShape>(key, ignoreCase: true, out PicoShape shape) || !Enum.IsDefined(shape))
             {
                 warnings.Add($"Unknown PicoShape channel '{key}' in Channels; ignored.");
                 continue;
@@ -181,6 +202,14 @@ public sealed class PicoSpaceProConfig
             normalizedChannels[shape.ToString()] = curve;
         }
 
+        if (CalibrationMode == CalibrationMode.Auto &&
+            (Eye.GazeRestOffsetX != 0 || Eye.GazeRestOffsetY != 0 ||
+             normalizedChannels.Values.Any(c => c.Offset != 0 || c.Gain != 1 ||
+                 c.Deadzone != 0 || c.Gamma != 1 || c.Min != 0 || c.Max != 1)))
+            throw new JsonException("Auto requires identity channel curves and zero gaze offsets. Use Personal for fitted values.");
+
+        if (CalibrationMode != CalibrationMode.Auto) AutoFace = false;
+        if (CalibrationMode is CalibrationMode.Personal or CalibrationMode.Raw) Eye.AdaptiveBaseline.Enabled = false;
         Channels = normalizedChannels;
         return warnings;
     }
@@ -206,7 +235,7 @@ public sealed class PicoSpaceProConfig
         {
             foreach (string name in Filter.BypassChannels)
             {
-                if (Enum.TryParse<PicoShape>(name, ignoreCase: true, out PicoShape shape))
+                if (Enum.TryParse<PicoShape>(name, ignoreCase: true, out PicoShape shape) && Enum.IsDefined(shape))
                 {
                     table[(int)shape] = true;
                 }
@@ -281,6 +310,8 @@ public sealed class EyeConfig
     /// <summary>Positive values counteract half-closed rest eyes on PICO Space Pro.</summary>
     public float OpennessBias { get; set; } = 0.0f;
     public float OpennessGamma { get; set; } = 1.0f;
+    public float? BlinkOpenThresholdL { get; set; }
+    public float? BlinkOpenThresholdR { get; set; }
     public float BlinkOpenThreshold { get; set; } = 0.125f;
     public float BlinkClosedThreshold { get; set; } = 0.85f;
 
@@ -316,7 +347,7 @@ public sealed class EyeConjugateConfig
 public sealed class EyeEyelidGazeCouplingConfig
 {
     public bool Enabled { get; set; } = true;
-    public float DownwardDroopWeight { get; set; } = 0.12f;
+    public float DownwardDroopWeight { get; set; }
     public float UpwardLiftWeight { get; set; } = 0.05f;
     public float MaxDownwardDroop { get; set; } = 0.18f;
 }
@@ -337,10 +368,10 @@ public sealed class EyeAdaptiveBaselineConfig
 public sealed class EyeWinkLatchConfig
 {
     public bool Enabled { get; set; } = true;
-    public float TriggerHigh { get; set; } = 0.65f;
-    public float TriggerLow { get; set; } = 0.30f;
-    public float CollapseLow { get; set; } = 0.35f;
-    public float SymmetryBand { get; set; } = 0.10f;
+    public float TriggerHigh { get; set; } = 0.70f;
+    public float TriggerLow { get; set; } = 0.16f;
+    public float CollapseLow { get; set; } = 0.23f;
+    public float SymmetryBand { get; set; } = 0.14f;
     public float MaxHoldSeconds { get; set; } = 4.0f;
 }
 

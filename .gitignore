@@ -10,3 +10,5 @@ __pycache__/
 *.suo
 *.vs/
 .DS_Store
+node_modules/
+tools/PspCalibrationStudio/wwwroot/

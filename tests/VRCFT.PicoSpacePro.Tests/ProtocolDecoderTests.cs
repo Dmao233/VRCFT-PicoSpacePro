@@ -52,7 +52,7 @@ public sealed class ProtocolDecoderTests
     }
 
     [Fact]
-    public void StreamingBodyOnlyDecoder_DecodesExact892Bytes_AndSanitizesNaN()
+    public void StreamingBodyOnlyDecoder_DecodesExact892Bytes_AndFlagsNaN()
     {
         byte[] body = BuildBody(faceTimestamp: 987_654L, jawOpen: float.NaN, tongueOut: 0.5f);
         bool ok = StreamingBodyOnlyDecoder.TryDecode(body, out PicoTrackingFrame? frame);
@@ -60,7 +60,8 @@ public sealed class ProtocolDecoderTests
         Assert.True(ok);
         Assert.NotNull(frame);
         Assert.Equal(WireProtocolKind.StreamingBodyOnly, frame!.Protocol);
-        Assert.Equal(0f, frame.GetShape(PicoShape.JawOpen));
+        Assert.False(frame.HasValidShapes);
+        Assert.True(float.IsNaN(frame.GetShape(PicoShape.JawOpen)));
         Assert.Equal(0.5f, frame.GetShape(PicoShape.TongueOut), precision: 4);
 
         Assert.False(StreamingBodyOnlyDecoder.TryDecode(new byte[893], out _));

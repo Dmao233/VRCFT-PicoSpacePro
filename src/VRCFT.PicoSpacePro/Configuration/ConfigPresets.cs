@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using VRCFT.PicoSpacePro.Protocol;
 
 namespace VRCFT.PicoSpacePro.Configuration;
@@ -7,14 +9,41 @@ public static class ConfigPresets
     public const string RawNeutralName = "RawNeutral";
     public const string PspDefaultName = "PspDefault";
 
-    public static PicoSpaceProConfig CreatePreset(string? presetName)
-    {
-        if (string.Equals(presetName, RawNeutralName, StringComparison.OrdinalIgnoreCase))
+    public const string PersonalName = "PspCalibrated";
+    public const string MinimalAutoJson = """
         {
-            return CreateRawNeutral();
+          "SchemaVersion": 2,
+          "CalibrationMode": "Auto",
+          "Preset": "PspDefault"
         }
+        """;
 
-        return CreatePspDefault();
+    public static PicoSpaceProConfig CreatePreset(string? name) => name?.ToUpperInvariant() switch
+    {
+        "RAWNEUTRAL" or "RAW" => CreateRawNeutral(),
+        "PSPCALIBRATED" or "PERSONAL" => CreatePersonal(),
+        "LEGACY" => CreateLegacy(),
+        _ => CreatePspDefault()
+    };
+
+    public static PicoSpaceProConfig CreatePspDefault() => new()
+    {
+        Eye = new EyeConfig { GazeGainY = 2f, GazeGainUp = 2.5f, GazeGainDown = 1.9f },
+        Coupling = new CouplingConfig { SquintBlinkProtection = 0.45f },
+        Tongue = new TongueConfig
+        {
+            ActivationFloor = 0.05f, Gain = 1f, Gamma = 0.90f, RiseTimeMs = 55f, FallTimeMs = 130f
+        }
+    };
+
+    public static PicoSpaceProConfig CreatePersonal()
+    {
+        var cfg = CreatePspDefault();
+        cfg.CalibrationMode = CalibrationMode.Personal;
+        cfg.Preset = PersonalName;
+        cfg.AutoFace = false;
+        cfg.Eye.AdaptiveBaseline.Enabled = false;
+        return cfg;
     }
 
     /// <summary>
@@ -25,6 +54,7 @@ public static class ConfigPresets
         return new PicoSpaceProConfig
         {
             Preset = RawNeutralName,
+            CalibrationMode = CalibrationMode.Raw, AutoFace = false, SmileBlinkCompensation = false,
             Eye = new EyeConfig
             {
                 GazeGainX = 1.0f,
@@ -80,17 +110,13 @@ public static class ConfigPresets
         };
     }
 
-    /// <summary>
-    /// Empirically tuned PICO Space Pro preset derived from real PICO Connect 20.6.7 TMP
-    /// 10-stage captures: removes heavy neutral baseline drift, compensates constant blink floor
-    /// (0.1235 -> full openness 1.0 at rest), restores muted vertical gaze & asymmetric L/R ranges,
-    /// and smooths near-binary TongueOut into a continuous envelope.
-    /// </summary>
-    public static PicoSpaceProConfig CreatePspDefault()
+    // Frozen v1.1.1 template for migration and explicit Legacy replay only.
+    public static PicoSpaceProConfig CreateLegacy()
     {
         var cfg = new PicoSpaceProConfig
         {
             Preset = PspDefaultName,
+            CalibrationMode = CalibrationMode.Legacy, AutoFace = false, SmileBlinkCompensation = false,
             Eye = new EyeConfig
             {
                 GazeGainX = 1.35f,
@@ -251,27 +277,95 @@ public static class ConfigPresets
         return cfg;
     }
 
-    /// <summary>
-    /// Merges channel overrides from a loaded config on top of its declared base preset when Channels is sparse.
-    /// </summary>
-    public static PicoSpaceProConfig ApplyPresetDefaultsIfMissing(PicoSpaceProConfig loaded)
+    public static PicoSpaceProConfig Load(string json) => Load(json, out _);
+
+    // Resolve sparse fields before deserializing. A CLR default cannot tell an omitted
+    // field from an explicit zero. This path is shared by the host, Studio and replay.
+    public static PicoSpaceProConfig Load(string json, out List<string> warnings)
     {
-        if (string.Equals(loaded.Preset, RawNeutralName, StringComparison.OrdinalIgnoreCase))
+        var options = PicoSpaceProConfig.SerializerOptions;
+        var nodes = new JsonNodeOptions { PropertyNameCaseInsensitive = true };
+        var source = JsonNode.Parse(json, nodes, new JsonDocumentOptions
         {
-            loaded.ValidateAndSanitize();
-            return loaded;
-        }
-
-        PicoSpaceProConfig preset = CreatePreset(loaded.Preset);
-        if (loaded.Channels.Count == 0)
+            AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip
+        }) as JsonObject ?? throw new JsonException("Expected a configuration object.");
+        int version = source["SchemaVersion"]?.GetValue<int>() ?? 1;
+        if (version > PicoSpaceProConfig.CurrentSchema) throw new JsonException("Unsupported schema.");
+        var name = source["Preset"]?.GetValue<string>() ?? PspDefaultName;
+        var mode = source["CalibrationMode"]?.Deserialize<CalibrationMode>(options)
+            ?? CreatePreset(name).CalibrationMode;
+        bool migrate = version < 2 && source["CalibrationMode"] == null;
+        bool oldRaw = migrate && mode == CalibrationMode.Raw;
+        if (migrate && mode is CalibrationMode.Auto or CalibrationMode.Raw)
         {
-            foreach ((string key, ChannelCurveConfig curve) in preset.Channels)
+            var template = oldRaw ? CreateRawNeutral() : CreateLegacy();
+            var candidate = Overlay(template);
+            // Routing, display name and external tongue ownership are independent of calibration.
+            bool shipped = (oldRaw || name.Equals(PspDefaultName, StringComparison.OrdinalIgnoreCase))
+                && Same(candidate.Eye, template.Eye) && Same(candidate.Filter, template.Filter)
+                && Same(candidate.Coupling, template.Coupling) && Same(candidate.Tongue, template.Tongue)
+                && Same(candidate.Symmetry, template.Symmetry)
+                && candidate.Channels != null && candidate.Channels.Count == template.Channels.Count
+                && candidate.Channels.All(kv => template.Channels.TryGetValue(kv.Key, out var c) && Same(kv.Value, c));
+            if (shipped)
             {
-                loaded.Channels[key] = curve.Clone();
+                source.Remove("Eye");
+                source.Remove("Channels");
             }
+            else mode = CalibrationMode.Legacy;
         }
 
-        loaded.ValidateAndSanitize();
-        return loaded;
+        var baseline = mode switch
+        {
+            CalibrationMode.Auto => CreatePspDefault(),
+            CalibrationMode.Personal => CreatePersonal(),
+            CalibrationMode.Raw => CreateRawNeutral(),
+            CalibrationMode.Legacy when oldRaw => CreateRawNeutral(),
+            CalibrationMode.Legacy when migrate => CreateV1Overrides(),
+            CalibrationMode.Legacy => CreateLegacy(),
+            _ => throw new JsonException("Invalid calibration mode.")
+        };
+        var result = Overlay(baseline);
+        result.SchemaVersion = PicoSpaceProConfig.CurrentSchema;
+        result.CalibrationMode = mode;
+        if (mode != CalibrationMode.Legacy) result.Preset = baseline.Preset;
+        warnings = result.ValidateAndSanitize();
+        return result;
+
+        bool Same<T>(T a, T b) => JsonSerializer.Serialize(a, options) == JsonSerializer.Serialize(b, options);
+
+        PicoSpaceProConfig Overlay(PicoSpaceProConfig preset)
+        {
+            var target = JsonNode.Parse(JsonSerializer.Serialize(preset, options), nodes)!.AsObject();
+            // A v1 channel map was authoritative, including omissions and partial curves.
+            if (migrate && source.ContainsKey("Channels")) target.Remove("Channels");
+            Merge(target, source);
+            return target.Deserialize<PicoSpaceProConfig>(options) ?? throw new JsonException();
+        }
+    }
+
+    // v1 live JSON used the original CLR defaults for omitted fields. A custom sparse
+    // file never opted into the shipped 40 curves merely by naming PspDefault.
+    private static PicoSpaceProConfig CreateV1Overrides() => new()
+    {
+        CalibrationMode = CalibrationMode.Legacy,
+        AutoFace = false,
+        SmileBlinkCompensation = false,
+        Eye = new EyeConfig
+        {
+            EyelidGazeCoupling = new() { DownwardDroopWeight = 0.12f },
+            WinkLatch = new() { TriggerHigh = 0.65f, TriggerLow = 0.30f, CollapseLow = 0.35f, SymmetryBand = 0.10f }
+        }
+    };
+
+    private static void Merge(JsonObject target, JsonObject source)
+    {
+        foreach (var (key, value) in source)
+        {
+            if (value is JsonObject child && target[key] is JsonObject existing)
+                Merge(existing, child);
+            else
+                target[key] = value == null ? null : JsonNode.Parse(value.ToJsonString());
+        }
     }
 }

@@ -1,435 +1,69 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PICO Space Pro Calibration Studio v1.3.0"
-        Width="1000" Height="760"
-        MinWidth="880" MinHeight="660"
-        WindowStartupLocation="CenterScreen"
-        Background="#0B1220"
-        Foreground="#F8FAFC"
-        FontFamily="Segoe UI, Microsoft YaHei UI, sans-serif">
+        Title="PICO Space Pro Studio" Width="1080" Height="740" MinWidth="920" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="#0E1B20" Foreground="#F5FBFC"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14">
   <Window.Resources>
-    <Style x:Key="CardBorder" TargetType="Border">
-      <Setter Property="Background" Value="#131D31" />
-      <Setter Property="BorderBrush" Value="#334155" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="16" />
-    </Style>
-    <Style x:Key="PrimaryButton" TargetType="Button">
-      <Setter Property="Background" Value="#0284C7" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="#38BDF8" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Padding" Value="18,10" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#0369A1" />
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="SecondaryButton" TargetType="Button">
-      <Setter Property="Background" Value="#1E293B" />
-      <Setter Property="Foreground" Value="#E2E8F0" />
-      <Setter Property="BorderBrush" Value="#475569" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Padding" Value="14,9" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#334155" />
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-    <Style x:Key="DangerButton" TargetType="Button">
-      <Setter Property="Background" Value="#991B1B" />
-      <Setter Property="Foreground" Value="#FFFFFF" />
-      <Setter Property="BorderBrush" Value="#EF4444" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+    <Style TargetType="Button">
       <Setter Property="Padding" Value="14,7" />
-      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+      <Setter Property="Background" Value="#0F3F4C" />
+      <Setter Property="BorderBrush" Value="#1C5566" />
+      <Setter Property="Foreground" Value="#F5FBFC" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="10" Padding="{TemplateBinding Padding}">
+              <ContentPresenter />
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#B91C1C" />
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
-              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".8" /></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="ChannelBar" TargetType="ProgressBar">
-      <Setter Property="Height" Value="10" />
-      <Setter Property="Minimum" Value="0" />
-      <Setter Property="Maximum" Value="1" />
-      <Setter Property="Background" Value="#0F172A" />
-      <Setter Property="Foreground" Value="#38BDF8" />
-      <Setter Property="BorderBrush" Value="#334155" />
-      <Setter Property="BorderThickness" Value="1" />
-    </Style>
+    <Style TargetType="TextBlock"><Setter Property="Margin" Value="0,3" /></Style>
   </Window.Resources>
-
-  <Grid Margin="18">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-
-    <!-- Row 0: Header Bar -->
-    <Border Grid.Row="0" Style="{StaticResource CardBorder}" Padding="16,12" Margin="0,0,0,14">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-
-        <Border Grid.Column="0" Width="44" Height="44" CornerRadius="10" Background="#0B1220" BorderBrush="#334155" BorderThickness="1" Margin="0,0,14,0" ClipToBounds="True">
-          <Image x:Name="BrandLogoImage" Width="44" Height="44" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
-        </Border>
-
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="PICO Space Pro Calibration Studio" FontSize="19" FontWeight="Bold" Foreground="#F8FAFC" />
-            <Border Background="#1E293B" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center">
-              <TextBlock x:Name="VersionBadgeText" Text="v1.3.0" FontSize="11" FontWeight="SemiBold" Foreground="#38BDF8" />
-            </Border>
-          </StackPanel>
-          <TextBlock Text="独立零依赖眼动/面捕实时可视化与 10 步标准校准采样工具 · Standalone Eye &amp; Face Studio" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" />
+  <Grid>
+    <Border x:Name="Fallback" Background="#14282F" BorderBrush="#203A43" BorderThickness="1" CornerRadius="16" Padding="32" Width="620" VerticalAlignment="Center">
+      <StackPanel>
+        <DockPanel>
+          <Image x:Name="Icon" Width="40" Height="40" Margin="0,0,12,0" />
+          <Button x:Name="Language" DockPanel.Dock="Right" />
+          <TextBlock x:Name="Brand" FontSize="18" VerticalAlignment="Center" />
+        </DockPanel>
+        <TextBlock x:Name="Heading" Margin="0,25,0,8" FontSize="24" FontWeight="SemiBold" />
+        <TextBlock x:Name="Detail" TextWrapping="Wrap" Foreground="#A3BAC1" />
+        <StackPanel x:Name="Actions" Orientation="Horizontal" Margin="0,20,0,15">
+          <Button x:Name="Download" Background="#6AE3F9" Foreground="#04262E" />
+          <Button x:Name="CopyLink" />
+          <Button x:Name="Retry" />
+          <Button x:Name="Exit" />
         </StackPanel>
-
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="BtnStopVrcft" Content="关闭 VRCFT / Stop VRCFT" Style="{StaticResource DangerButton}" Margin="0,0,10,0" Visibility="Collapsed" />
-          <Border x:Name="StatusPillBorder" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="16" Padding="12,6" VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#F59E0B" Margin="0,0,8,0" />
-              <TextBlock x:Name="StatusPillText" Text="Waiting for UDP 29765 / 29763" FontSize="12" FontWeight="SemiBold" Foreground="#E2E8F0" />
+        <TextBlock x:Name="Link" Foreground="#A3BAC1" />
+        <Expander x:Name="Diagnostics" Foreground="#F5FBFC" Margin="0,14,0,0">
+          <StackPanel Margin="0,10,0,0">
+            <UniformGrid Columns="2">
+              <TextBlock x:Name="SystemLabel" /><TextBlock x:Name="SystemValue" />
+              <TextBlock x:Name="FrameworkLabel" /><TextBlock x:Name="FrameworkValue" />
+              <TextBlock x:Name="EngineLabel" /><TextBlock x:Name="EngineValue" />
+              <TextBlock x:Name="HostLabel" /><TextBlock x:Name="HostValue" />
+              <TextBlock x:Name="ModuleLabel" /><TextBlock x:Name="ModuleValue" />
+              <TextBlock x:Name="StorageLabel" /><TextBlock x:Name="StorageValue" />
+              <TextBlock x:Name="ConfigLabel" /><TextBlock x:Name="ConfigValue" />
+              <TextBlock x:Name="ConnectLabel" /><TextBlock x:Name="ConnectValue" />
+              <TextBlock x:Name="BackupLabel" /><TextBlock x:Name="BackupValue" />
+            </UniformGrid>
+            <TextBlock x:Name="Privacy" Foreground="#A3BAC1" Margin="0,8" />
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="CopyReport" /><Button x:Name="Refresh" />
             </StackPanel>
-          </Border>
-        </StackPanel>
-      </Grid>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
     </Border>
-
-    <!-- Row 1: Real-Time Visual Telemetry Panel (Split Left + Right) -->
-    <Grid Grid.Row="1" Margin="0,0,0,14">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1.02*" />
-        <ColumnDefinition Width="14" />
-        <ColumnDefinition Width="1.18*" />
-      </Grid.ColumnDefinitions>
-
-      <!-- Left: Live 2D Eye-Gaze & Eyelid Visualizer -->
-      <Border Grid.Column="0" Style="{StaticResource CardBorder}">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-
-          <Grid Grid.Row="0" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="实时 2D 眼动与眼睑视图 · Live Eye-Gaze &amp; Eyelid" FontSize="14" FontWeight="SemiBold" Foreground="#E2E8F0" />
-            <TextBlock x:Name="EyeTelemetrySummaryText" Grid.Column="1" Text="L/R Ready" FontSize="11" Foreground="#38BDF8" VerticalAlignment="Center" />
-          </Grid>
-
-          <Border Grid.Row="1" Background="#0B1220" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="8">
-            <Viewbox Stretch="Uniform">
-              <Canvas x:Name="EyeVisualizerCanvas" Width="400" Height="210" Background="Transparent">
-                <!-- Left Eye Label -->
-                <TextBlock Text="LEFT EYE" Canvas.Left="76" Canvas.Top="8" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" />
-                <!-- Right Eye Label -->
-                <TextBlock Text="RIGHT EYE" Canvas.Left="266" Canvas.Top="8" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8" />
-
-                <!-- Left Eye Reticle Container -->
-                <Grid Canvas.Left="30" Canvas.Top="30" Width="150" Height="150">
-                  <Ellipse Width="150" Height="150" Fill="#111C30" Stroke="#334155" StrokeThickness="2" />
-                  <Ellipse Width="96" Height="96" Fill="Transparent" Stroke="#1E293B" StrokeThickness="1" StrokeDashArray="3 3" />
-                  <Line X1="75" Y1="8" X2="75" Y2="142" Stroke="#1E293B" StrokeThickness="1" />
-                  <Line X1="8" Y1="75" X2="142" Y2="75" Stroke="#1E293B" StrokeThickness="1" />
-                  <Canvas Width="150" Height="150">
-                    <Canvas.Clip>
-                      <EllipseGeometry Center="75,75" RadiusX="73" RadiusY="73" />
-                    </Canvas.Clip>
-                    <!-- Glowing Iris + Pupil -->
-                    <Ellipse x:Name="LeftIrisGlow" Width="46" Height="46" Canvas.Left="52" Canvas.Top="52" Fill="#2238BDF8" Stroke="#38BDF8" StrokeThickness="2" />
-                    <Ellipse x:Name="LeftPupilDot" Width="18" Height="18" Canvas.Left="66" Canvas.Top="66" Fill="#38BDF8" />
-                    <Ellipse x:Name="LeftSpecDot" Width="5" Height="5" Canvas.Left="77" Canvas.Top="69" Fill="#E0F2FE" />
-                    <!-- Animated Upper / Lower Eyelid Curtains -->
-                    <Rectangle x:Name="LeftUpperLid" Width="150" Height="0" Canvas.Left="0" Canvas.Top="0" Fill="#0F172A" Stroke="#475569" StrokeThickness="1" />
-                    <Rectangle x:Name="LeftLowerLid" Width="150" Height="0" Canvas.Left="0" Canvas.Top="150" Fill="#0F172A" Stroke="#475569" StrokeThickness="1" />
-                  </Canvas>
-                </Grid>
-
-                <!-- Right Eye Reticle Container -->
-                <Grid Canvas.Left="220" Canvas.Top="30" Width="150" Height="150">
-                  <Ellipse Width="150" Height="150" Fill="#111C30" Stroke="#334155" StrokeThickness="2" />
-                  <Ellipse Width="96" Height="96" Fill="Transparent" Stroke="#1E293B" StrokeThickness="1" StrokeDashArray="3 3" />
-                  <Line X1="75" Y1="8" X2="75" Y2="142" Stroke="#1E293B" StrokeThickness="1" />
-                  <Line X1="8" Y1="75" X2="142" Y2="75" Stroke="#1E293B" StrokeThickness="1" />
-                  <Canvas Width="150" Height="150">
-                    <Canvas.Clip>
-                      <EllipseGeometry Center="75,75" RadiusX="73" RadiusY="73" />
-                    </Canvas.Clip>
-                    <!-- Glowing Iris + Pupil -->
-                    <Ellipse x:Name="RightIrisGlow" Width="46" Height="46" Canvas.Left="52" Canvas.Top="52" Fill="#2238BDF8" Stroke="#38BDF8" StrokeThickness="2" />
-                    <Ellipse x:Name="RightPupilDot" Width="18" Height="18" Canvas.Left="66" Canvas.Top="66" Fill="#38BDF8" />
-                    <Ellipse x:Name="RightSpecDot" Width="5" Height="5" Canvas.Left="77" Canvas.Top="69" Fill="#E0F2FE" />
-                    <!-- Animated Upper / Lower Eyelid Curtains -->
-                    <Rectangle x:Name="RightUpperLid" Width="150" Height="0" Canvas.Left="0" Canvas.Top="0" Fill="#0F172A" Stroke="#475569" StrokeThickness="1" />
-                    <Rectangle x:Name="RightLowerLid" Width="150" Height="0" Canvas.Left="0" Canvas.Top="150" Fill="#0F172A" Stroke="#475569" StrokeThickness="1" />
-                  </Canvas>
-                </Grid>
-
-                <!-- Readout captions -->
-                <TextBlock x:Name="LeftEyeReadoutText" Text="X +0.00  Y +0.00  Blink 0.00" Canvas.Left="32" Canvas.Top="188" FontSize="11" Foreground="#94A3B8" />
-                <TextBlock x:Name="RightEyeReadoutText" Text="X +0.00  Y +0.00  Blink 0.00" Canvas.Left="222" Canvas.Top="188" FontSize="11" Foreground="#94A3B8" />
-              </Canvas>
-            </Viewbox>
-          </Border>
-
-          <TextBlock x:Name="PortHintText" Grid.Row="2" Text="监听 UDP 29765 (Header16) &amp; 29763 (BodyOnly) · 戴上头显并开启 SteamVR 即可看到实时眼动" FontSize="11" Foreground="#94A3B8" Margin="0,8,0,0" TextWrapping="Wrap" />
-        </Grid>
-      </Border>
-
-      <!-- Right: Live 8-Channel Telemetry Bars -->
-      <Border Grid.Column="2" Style="{StaticResource CardBorder}">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-
-          <Grid Grid.Row="0" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="实时 8 通道面捕权重 · Live 8-Channel Bars" FontSize="14" FontWeight="SemiBold" Foreground="#E2E8F0" />
-            <TextBlock x:Name="PacketStatsText" Grid.Column="1" Text="0 pkts · 0.0 Hz" FontSize="12" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center" />
-          </Grid>
-
-          <Grid Grid.Row="1" VerticalAlignment="Center">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
-            <!-- Bar 1: EyeBlink L/R -->
-            <Grid Grid.Row="0" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="EyeBlink L / R (闭眼)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarEyeBlink" Grid.Column="1" Style="{StaticResource ChannelBar}" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValEyeBlink" Grid.Column="2" Text="0.00/0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 2: EyeLook Up/Down -->
-            <Grid Grid.Row="1" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="EyeLook Up/Down (上下)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarEyeLookUD" Grid.Column="1" Style="{StaticResource ChannelBar}" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValEyeLookUD" Grid.Column="2" Text="+0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 3: EyeLook Left/Right -->
-            <Grid Grid.Row="2" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="EyeLook Left/Right (左右)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarEyeLookLR" Grid.Column="1" Style="{StaticResource ChannelBar}" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValEyeLookLR" Grid.Column="2" Text="+0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 4: JawOpen -->
-            <Grid Grid.Row="3" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="JawOpen (张嘴)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarJawOpen" Grid.Column="1" Style="{StaticResource ChannelBar}" Foreground="#34D399" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValJawOpen" Grid.Column="2" Text="0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 5: MouthSmile -->
-            <Grid Grid.Row="4" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="MouthSmile (微笑)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarMouthSmile" Grid.Column="1" Style="{StaticResource ChannelBar}" Foreground="#34D399" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValMouthSmile" Grid.Column="2" Text="0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 6: MouthPucker -->
-            <Grid Grid.Row="5" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="MouthPucker (撅嘴)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarMouthPucker" Grid.Column="1" Style="{StaticResource ChannelBar}" Foreground="#A78BFA" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValMouthPucker" Grid.Column="2" Text="0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 7: CheekPuff -->
-            <Grid Grid.Row="6" Margin="0,0,0,8">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="CheekPuff (鼓腮)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarCheekPuff" Grid.Column="1" Style="{StaticResource ChannelBar}" Foreground="#A78BFA" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValCheekPuff" Grid.Column="2" Text="0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-
-            <!-- Bar 8: TongueOut -->
-            <Grid Grid.Row="7">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="165" /><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /></Grid.ColumnDefinitions>
-              <TextBlock Text="TongueOut (吐舌)" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center" />
-              <ProgressBar x:Name="BarTongueOut" Grid.Column="1" Style="{StaticResource ChannelBar}" Foreground="#F59E0B" VerticalAlignment="Center" />
-              <TextBlock x:Name="ValTongueOut" Grid.Column="2" Text="0.00" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
-          </Grid>
-        </Grid>
-      </Border>
-    </Grid>
-
-    <!-- Row 2: 10-Stage Guided Calibration Card & Completion Card -->
-    <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,0,0,12">
-      <Grid>
-        <!-- Guided Capture View -->
-        <Grid x:Name="CaptureCardPanel" Visibility="Visible">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-
-          <Grid Grid.Row="0" Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <Border x:Name="PhaseBadgeBorder" Background="#1E293B" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,10,0">
-                <TextBlock x:Name="PhaseBadgeText" Text="READY · 就绪" FontSize="11" FontWeight="Bold" Foreground="#38BDF8" />
-              </Border>
-              <TextBlock x:Name="StepIndicatorText" Text="Step 1 / 10" FontSize="13" FontWeight="SemiBold" Foreground="#CBD5E1" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock x:Name="CountdownText" Grid.Column="1" Text="50.0s" FontSize="26" FontWeight="Bold" Foreground="#38BDF8" VerticalAlignment="Center" />
-          </Grid>
-
-          <StackPanel Grid.Row="1" Margin="0,0,0,10">
-            <TextBlock x:Name="StageTitleText" Text="准备开始 10 步标准表情采样 · Ready for 10-Stage Calibration" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC" TextWrapping="Wrap" />
-            <TextBlock x:Name="StageTipText" Text="确认上方眼动与进度条有数值跳动后，点击下方按钮开始；每步 1.5 秒准备 + 3.5 秒保持，全程约 50 秒。" FontSize="13" Foreground="#94A3B8" Margin="0,4,0,0" TextWrapping="Wrap" />
-          </StackPanel>
-
-          <Grid Grid.Row="2" Margin="0,0,0,12">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="6" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <ProgressBar x:Name="StageProgressBar" Grid.Row="0" Height="10" Minimum="0" Maximum="1" Value="0" Background="#0F172A" Foreground="#38BDF8" BorderBrush="#334155" BorderThickness="1" />
-            <ProgressBar x:Name="OverallProgressBar" Grid.Row="2" Height="6" Minimum="0" Maximum="1" Value="0" Background="#0F172A" Foreground="#34D399" BorderBrush="#1E293B" BorderThickness="1" />
-          </Grid>
-
-          <Grid Grid.Row="3">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <Grid Grid.Column="0" Margin="0,0,14,0" VerticalAlignment="Center">
-              <TextBox x:Name="UserNoteBox" Background="#0F172A" Foreground="#F8FAFC" CaretBrush="#38BDF8" BorderBrush="#334155" BorderThickness="1" Padding="10,7" FontSize="12" VerticalContentAlignment="Center" />
-              <TextBlock x:Name="UserNotePlaceholder" Text="PICO Connect 版本 / 备注 (可选) · Optional note" Foreground="#64748B" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
-            </Grid>
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-              <Button x:Name="BtnStartCapture" Content="开始 1 分钟采样 / Start Capture" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" />
-              <Button x:Name="BtnRedoStep" Content="重录当前步 / Redo Step" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" IsEnabled="False" />
-              <Button x:Name="BtnCancelCapture" Content="取消 / Cancel" Style="{StaticResource SecondaryButton}" IsEnabled="False" />
-            </StackPanel>
-          </Grid>
-        </Grid>
-
-        <!-- Completion Summary Card -->
-        <Grid x:Name="CompletionCardPanel" Visibility="Collapsed">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-
-          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-            <Border Background="#064E3B" BorderBrush="#34D399" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,10,0">
-              <TextBlock Text="COMPLETED · 采样完成" FontSize="11" FontWeight="Bold" Foreground="#34D399" />
-            </Border>
-            <TextBlock x:Name="CompletionStatsText" Text="已打包 0 帧 · 0.0 Hz" FontSize="13" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" />
-          </StackPanel>
-
-          <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <TextBlock Text="校准包已自动生成 · Ready-to-Send Calibration ZIP Created" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC" />
-            <TextBlock x:Name="CompletionZipPathText" Text="" FontSize="12" Foreground="#38BDF8" Margin="0,4,0,0" TextWrapping="Wrap" />
-            <TextBlock Text="ZIP 内含 .jsonl、.summary.json 与 .report.md（100% 兼容 PspReplayCalibrator），可直接发送至 gucenfang@icloud.com。" FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0" TextWrapping="Wrap" />
-          </StackPanel>
-
-          <StackPanel Grid.Row="2" Orientation="Horizontal">
-            <Button x:Name="BtnOpenFolder" Content="打开文件夹（选中 ZIP）/ Open Folder" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" />
-            <Button x:Name="BtnCopyEmail" Content="复制投稿邮箱 / Copy gucenfang@icloud.com" Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" />
-            <Button x:Name="BtnRecordAgain" Content="再次采样 / Record Again" Style="{StaticResource SecondaryButton}" />
-          </StackPanel>
-        </Grid>
-      </Grid>
-    </Border>
-
-    <!-- Row 3: Always-Visible Privacy Footer -->
-    <Border Grid.Row="3" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="12,8">
-      <TextBlock x:Name="PrivacyFooterText"
-                 Text="隐私承诺 / Privacy: 仅记录 52+20 维纯数值与脱敏时间标签，绝不含图像、视频、音频、IP 或本机信息 / Numeric weights only — NO images, video, audio, IP, or machine info."
-                 FontSize="11"
-                 Foreground="#94A3B8"
-                 TextWrapping="Wrap"
-                 HorizontalAlignment="Center" />
-    </Border>
+    <Grid x:Name="WebHost" />
   </Grid>
 </Window>

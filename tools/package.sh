@@ -59,6 +59,8 @@ if not os.path.isfile(staged_license) or os.path.getsize(staged_license) == 0:
 with open(staged_json, "r", encoding="utf-8") as f:
     meta = json.load(f)
 
+if meta.get("Version") != "1.4.0":
+    raise SystemExit("[package] ERROR: Expected module version 1.4.0")
 if meta.get("DownloadUrl") != expected_url:
     raise SystemExit(f"[package] ERROR: {tfm} module.json DownloadUrl mismatch: got {meta.get('DownloadUrl')!r}, expected {expected_url!r}")
 if meta.get("AuthorName") != "Dmao233":
@@ -163,7 +165,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.3.0 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.4.0 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -209,10 +211,13 @@ package_calibration_studio() {
 
   echo "[package] Publishing standalone PspCalibrationStudio.exe (net10.0-windows, win-x64 single-file)..."
   rm -rf "${publish_dir}" "${stage_dir}"
+  (cd "${REPO_ROOT}/tools/PspCalibrationStudio.Web" && npm ci --no-audit --no-fund && npm run build)
   dotnet publish "${STUDIO_PROJECT_PATH}" \
     -c Release \
     -r win-x64 \
     --self-contained true \
+    -p:SkipWebBuild=true \
+    -p:ModuleBundles="${ARTIFACTS_DIR}" \
     -p:PublishSingleFile=true \
     -p:IncludeNativeLibrariesForSelfExtract=true \
     -p:EnableCompressionInSingleFile=true \
@@ -260,29 +265,32 @@ PY
 
   cat > "${stage_dir}/README_Calibrator.txt" <<'EOF'
 ================================================================
-  PICO Space Pro Calibration Studio v1.3.0 (Standalone .exe)
-  PICO Space Pro 独立零依赖眼动/面捕校准采样工具
+  PICO Space Pro Studio v1.4.0  ·  Windows x64
 ================================================================
 
 [简体中文]
-1. 无需安装 .NET 或 Python，直接双击运行 PspCalibrationStudio.exe。
-2. 连接 PICO Space Pro 并启动 SteamVR；若 VRCFaceTracking 正在运行，点击窗口右上角红色「关闭 VRCFT / Stop VRCFT」按钮，应用将在 1 秒内自动接管 UDP 29765。
-3. 确认左侧实时 2D 眼动/眼睑视图与右侧 8 通道实时条跳动正常，点击「开始 1 分钟采样 / Start Capture」，按 10 步双语引导完成录制（支持单步重录与取消）。
-4. 完成后自动在同目录 captures\ 下生成 psp_calibration_<时间戳>.zip（内含 100% 兼容 PspReplayCalibrator 的 .jsonl / .summary.json / .report.md）。
-5. 隐私承诺：仅记录 52+20 维纯数值与脱敏时间标签，绝不含图像、视频、音频、IP 或本机信息。
-6. 社区校准投稿邮箱：gucenfang@icloud.com
+1. 运行 PspCalibrationStudio.exe。无需安装 .NET、Node 或 Python。若缺少 Edge WebView2，请按提示安装。
+2. 在模块管理中选择正确的 VRCFT 数据目录，核对版本后安装内置模块，或主动检查 GitHub 更新。
+3. 默认使用自动通用模式。需要个人精校时，连接 PICO Connect 和 SteamVR，关闭 VRCFT 后按十步引导采集并应用。
+4. 切到镜前调参再启动 VRCFT。放松并直视前方，如有偏移可在自动通用模式下一键直视居中。
+5. 社区投稿完全自愿。导出文件存放于 %LOCALAPPDATA%\PspCalibrationStudio\captures。
 
 [English]
-1. Standalone zero-dependency Windows x64 app (no .NET or Python required) — double-click PspCalibrationStudio.exe.
-2. Connect PICO Space Pro and launch SteamVR. If VRCFaceTracking is running, click the red "Stop VRCFT" button in the header; UDP 29765 rebinds automatically within 1 second.
-3. Verify the live 2D Eye-Gaze & Eyelid canvas and 8-channel bars respond, then click "Start Capture" for the ~1-minute 10-stage guided session (with Redo Step and Cancel).
-4. On completion, the app auto-packs captures\psp_calibration_<timestamp>.zip containing PspReplayCalibrator-compatible .jsonl, .summary.json, and .report.md.
-5. Privacy: numeric 52+20 blendshape weights & sanitized timing metadata only — NO images, video, audio, IP, or machine info.
-6. Optional community calibration submissions: gucenfang@icloud.com
+1. Run PspCalibrationStudio.exe. No .NET, Node or Python installation is needed. Install Edge WebView2 if prompted.
+2. Check the VRCFT data location and version before installing a bundled module or requesting GitHub updates.
+3. Auto works without a capture. For Personal, connect PICO Connect and SteamVR, stop VRCFT, follow ten prompts and apply the fit.
+4. Open Tuning before starting VRCFT. Relax and look ahead. Select Recenter now in Auto to correct a shifted fit.
+5. Optional anonymous ZIP exports go to %LOCALAPPDATA%\PspCalibrationStudio\captures.
 
+Community calibration / 社区校准投稿  gucenfang@icloud.com
 License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.
 EOF
 
+  for dep in react react-dom scheduler lucide-react framer-motion motion-dom motion-utils; do
+    echo "${dep}" >> "${stage_dir}/THIRD-PARTY-NOTICES.txt"
+    cat "${REPO_ROOT}/tools/PspCalibrationStudio.Web/node_modules/${dep}"/LICENSE* >> "${stage_dir}/THIRD-PARTY-NOTICES.txt"
+    echo >> "${stage_dir}/THIRD-PARTY-NOTICES.txt"
+  done
   make_zip "${stage_dir}" "${zip_path}"
   rm -rf "${stage_dir}"
   echo "[package] Created ${zip_path} (Standalone Windows Desktop App)"
@@ -292,6 +300,7 @@ package_tfm "net10.0" "VRCFT 6.0 / 5.4.5+"
 package_tfm "net7.0" "VRCFT 5.2.x"
 package_oneclick
 package_calibration_studio
+python3 "${SCRIPT_DIR}/verify-studio-package.py"
 
 echo "[package] Done:"
 ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"

@@ -53,9 +53,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             string configPath = LiveConfigManager.ResolveDefaultConfigPath(moduleDir);
 
             _configManager = new LiveConfigManager(configPath, debounceMs: 200, logger: Logger);
-            _configManager.LoadOrInitialize(createDefaultIfMissing: false);
-            _configManager.ConfigReloaded += OnConfigReloaded;
-            _configManager.StartWatching();
+            _configManager.LoadOrInitialize(createDefaultIfMissing: true);
 
             PicoSpaceProConfig cfg = _configManager.Current;
             DetectedPicoRuntime detectedRuntime = PicoProcessDetector.Detect();
@@ -68,6 +66,8 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             };
 
             _pipeline = new PspSignalPipeline(cfg);
+            _configManager.ConfigReloaded += _pipeline.QueueConfig;
+            _configManager.StartWatching();
 
             var receiverOptions = new UdpReceiverOptions
             {
@@ -135,6 +135,15 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             return;
         }
 
+        if (pipeline.ApplyPendingConfig())
+        {
+            lock (_lifecycleLock)
+            {
+                if (_pipeline != pipeline) return;
+                SyncExternalTongueListener(pipeline.Config.ExternalTongue);
+            }
+        }
+
         ExternalTongueSnapshot? extSnapshot = null;
         ExternalTongueReceiver? extReceiver = _externalTongue;
         if (extReceiver != null && extReceiver.TryGetFreshSnapshot(out ExternalTongueSnapshot freshExt))
@@ -142,7 +151,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
             extSnapshot = freshExt;
         }
 
-        pipeline.ProcessFrame(frame, _hostMajorVersion, extSnapshot, _resultBuffer);
+        if (!pipeline.ProcessFrame(frame, _hostMajorVersion, extSnapshot, _resultBuffer)) return;
         ApplyToUnifiedTracking(UnifiedTracking.Data, _resultBuffer, _ownsEye, _ownsFace);
     }
 
@@ -216,15 +225,6 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
         return ver?.Major ?? 6;
     }
 
-    private void OnConfigReloaded(PicoSpaceProConfig updated)
-    {
-        lock (_lifecycleLock)
-        {
-            _pipeline?.ApplyConfig(updated);
-            SyncExternalTongueListener(updated.ExternalTongue);
-        }
-    }
-
     private void SyncExternalTongueListener(ExternalTongueConfig extCfg)
     {
         if (!extCfg.Enabled)
@@ -256,7 +256,7 @@ public sealed class PicoSpaceProTrackingModule : ExtTrackingModule
     {
         if (_configManager != null)
         {
-            _configManager.ConfigReloaded -= OnConfigReloaded;
+            if (_pipeline != null) _configManager.ConfigReloaded -= _pipeline.QueueConfig;
             _configManager.Dispose();
             _configManager = null;
         }

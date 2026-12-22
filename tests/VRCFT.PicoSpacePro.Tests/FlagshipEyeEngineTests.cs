@@ -102,6 +102,8 @@ public sealed class FlagshipEyeEngineTests
     {
         EyeEyelidGazeCouplingConfig cfg = ConfigPresets.CreatePspDefault().Eye.EyelidGazeCoupling;
 
+        Assert.Equal(0f, cfg.DownwardDroopWeight);
+        cfg.DownwardDroopWeight = 0.12f;
         // Looking down at -0.80 gently lowers open eyelid without forcing closure
         float openDown = EyeResolver.ApplyEyelidGazeCoupling(1.0f, gazeY: -0.80f, cfg);
         Assert.InRange(openDown, 0.85f, 0.94f);
@@ -218,7 +220,7 @@ public sealed class FlagshipEyeEngineTests
     [Fact]
     public void MouthLeftRightDifferential_EliminatesOpposingBleed_WhilePreservingDominantShift()
     {
-        PicoSpaceProConfig cfg = ConfigPresets.CreateRawNeutral();
+        PicoSpaceProConfig cfg = ConfigPresets.CreatePersonal();
         cfg.Coupling.Enabled = true;
         cfg.Coupling.MouthLeftRightDifferential = true;
         cfg.Coupling.MouthLeftRightDifferentialStrength = 1.0f;

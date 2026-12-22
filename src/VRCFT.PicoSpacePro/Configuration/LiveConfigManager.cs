@@ -49,12 +49,7 @@ public sealed class LiveConfigManager : IDisposable
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         if (!string.IsNullOrWhiteSpace(appData))
         {
-            string vrcftDir = Path.Combine(appData, "VRCFaceTracking");
-            string appDataConfig = Path.Combine(vrcftDir, DefaultConfigFileName);
-            if (File.Exists(appDataConfig) || Directory.Exists(vrcftDir))
-            {
-                return appDataConfig;
-            }
+            return Path.Combine(appData, "VRCFaceTracking", DefaultConfigFileName);
         }
 
         return alongside;
@@ -74,8 +69,9 @@ public sealed class LiveConfigManager : IDisposable
                         Directory.CreateDirectory(dir);
                     }
 
-                    string json = JsonSerializer.Serialize(_current, PicoSpaceProConfig.SerializerOptions);
-                    File.WriteAllText(_configPath, json);
+                    using var stream = new FileStream(_configPath, FileMode.CreateNew, FileAccess.Write);
+                    using var writer = new StreamWriter(stream);
+                    writer.WriteLine(ConfigPresets.MinimalAutoJson);
                     _logger?.LogInformation("Created default PICO Space Pro config at {Path}", _configPath);
                 }
                 catch (Exception ex)
@@ -134,14 +130,7 @@ public sealed class LiveConfigManager : IDisposable
 
             try
             {
-                PicoSpaceProConfig? parsed = JsonSerializer.Deserialize<PicoSpaceProConfig>(json, PicoSpaceProConfig.SerializerOptions);
-                if (parsed == null)
-                {
-                    _logger?.LogWarning("Config file {Path} deserialized to null; keeping last known good config.", _configPath);
-                    return false;
-                }
-
-                List<string> warnings = parsed.ValidateAndSanitize();
+                var parsed = ConfigPresets.Load(json, out var warnings);
                 foreach (string w in warnings)
                 {
                     _logger?.LogWarning("Config validation: {Warning}", w);

@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/CalibrationFitter.cs" Link="CalibrationFitter.cs" />
     <ProjectReference Include="..\..\src\VRCFT.PicoSpacePro\VRCFT.PicoSpacePro.csproj" SetTargetFramework="TargetFramework=net10.0" />
   </ItemGroup>
 </Project>

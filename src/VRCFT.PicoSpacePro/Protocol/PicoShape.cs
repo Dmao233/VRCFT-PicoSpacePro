@@ -1,3 +1,6 @@
+using System.Numerics;
+using static VRCFT.PicoSpacePro.Protocol.PicoShape;
+
 namespace VRCFT.PicoSpacePro.Protocol;
 
 /// <summary>
@@ -65,4 +68,24 @@ public static class PicoShapeConstants
     public const int ExtraVisemeCount = 20;
     public const int VideoInputValidCount = 10;
     public const int EmotionProbCount = 10;
+
+    // Gaze pairs, blinks and TongueOut each have a dedicated resolver.
+    public static bool IsFaceCurve(PicoShape shape) => shape is not (EyeBlinkL or EyeBlinkR or TongueOut or
+        EyeLookDownL or EyeLookDownR or EyeLookUpL or EyeLookUpR or EyeLookInL or EyeLookInR or EyeLookOutL or EyeLookOutR);
+
+    public static Vector2 Gaze(ReadOnlySpan<float> s) => new(
+        (s[(int)EyeLookInL] - s[(int)EyeLookOutL] + s[(int)EyeLookOutR] - s[(int)EyeLookInR]) * 0.5f,
+        (s[(int)EyeLookUpL] - s[(int)EyeLookDownL] + s[(int)EyeLookUpR] - s[(int)EyeLookDownR]) * 0.5f);
+
+    public static bool IsValid(ReadOnlySpan<float> samples)
+    {
+        if (samples.Length != ShapeCount) return false;
+        bool any = false;
+        foreach (float v in samples)
+        {
+            if (!float.IsFinite(v)) return false;
+            any |= v != 0;
+        }
+        return any;
+    }
 }

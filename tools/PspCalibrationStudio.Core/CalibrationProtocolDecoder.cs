@@ -1,3 +1,4 @@
+using VRCFT.PicoSpacePro.Protocol;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
@@ -114,6 +115,7 @@ public static class CalibrationProtocolDecoder
                 ? FormatHexBytes(datagram.Slice(MinimumHeader16DatagramLength))
                 : string.Empty;
 
+            if (!PicoShapeConstants.IsValid(body.Shapes)) return false;
             record = new CalibrationPacketRecord(
                 RecvMonoSec: recvMonoSec,
                 Port: port == 0 ? CalibrationConstants.PrimaryPort : port,
@@ -131,6 +133,7 @@ public static class CalibrationProtocolDecoder
             datagram.Length == ExpectedBodyLength)
         {
             PicoBodyData body = DecodeBody(datagram);
+            if (!PicoShapeConstants.IsValid(body.Shapes)) return false;
             record = new CalibrationPacketRecord(
                 RecvMonoSec: recvMonoSec,
                 Port: port == 0 ? CalibrationConstants.LegacyPort : port,
@@ -154,7 +157,7 @@ public static class CalibrationProtocolDecoder
         var shapes = new float[CalibrationConstants.ShapeCount];
         for (int i = 0; i < shapes.Length; i++)
         {
-            shapes[i] = SanitizeFloat(BinaryPrimitives.ReadSingleLittleEndian(body.Slice(ShapesOffset + (i * 4), 4)));
+            shapes[i] = BinaryPrimitives.ReadSingleLittleEndian(body.Slice(ShapesOffset + (i * 4), 4));
         }
 
         var extraVisemes = new float[CalibrationConstants.ExtraVisemeCount];

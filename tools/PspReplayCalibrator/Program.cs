@@ -4,7 +4,7 @@ using VRCFT.PicoSpacePro.Configuration;
 
 if (args.Length == 0 || args.Contains("--help") || args.Contains("-h"))
 {
-    Console.WriteLine("Usage: PspReplayCalibrator <capture.jsonl> [--config <path.json>] [--preset PspDefault|RawNeutral] [--out-config <suggested.json>] [--out-report <report.md>]");
+    Console.WriteLine("Usage: PspReplayCalibrator <capture.jsonl> [--config <path.json>] [--preset Auto|Personal|Raw|Legacy] [--out-config <suggested.json>] [--out-report <report.md>]");
     return 0;
 }
 
@@ -49,9 +49,12 @@ if (!string.IsNullOrWhiteSpace(configPath))
     }
 
     string cfgJson = File.ReadAllText(configPath);
-    evalConfig = JsonSerializer.Deserialize<PicoSpaceProConfig>(cfgJson, PicoSpaceProConfig.SerializerOptions)
-        ?? ConfigPresets.CreatePreset(presetName);
-    evalConfig = ConfigPresets.ApplyPresetDefaultsIfMissing(evalConfig);
+    try { evalConfig = ConfigPresets.Load(cfgJson); }
+    catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
+    {
+        Console.Error.WriteLine($"Invalid configuration: {ex.Message}");
+        return 1;
+    }
 }
 else
 {

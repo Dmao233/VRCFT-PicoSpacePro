@@ -135,7 +135,7 @@ public sealed class SignalPipelineTests
     [Fact]
     public void PspSignalPipeline_AppliesCurveSymmetryAndCouplingGuards()
     {
-        PicoSpaceProConfig cfg = ConfigPresets.CreateRawNeutral();
+        PicoSpaceProConfig cfg = ConfigPresets.CreatePersonal();
         cfg.Symmetry.Enabled = true;
         cfg.Symmetry.BlendFactor = 0.5f;
         cfg.Symmetry.MaxDeltaForBlend = 0.35f;
@@ -246,6 +246,8 @@ public sealed class SignalPipelineTests
         Assert.Equal(tinyUp.LeftEye.GazeY, tinyUp.RightEye.GazeY, precision: 4);
 
         // Differential GazeRestOffset cancels constant rest tilt without clipping negative-side motion
+        cfg = ConfigPresets.CreatePersonal();
+        cfg.Eye.EnableGazeFilter = false;
         cfg.Eye.GazeRestOffsetY = 0.04f;
         pipeline.ApplyConfig(cfg);
         ProcessedTrackingResult restFrame = pipeline.Process(MakeGlance(0f, 0.04f), 1f / 90f, 6);

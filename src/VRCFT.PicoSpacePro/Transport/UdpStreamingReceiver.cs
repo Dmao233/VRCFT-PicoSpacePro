@@ -43,7 +43,10 @@ public sealed class UdpStreamingReceiver : IDisposable
     private CancellationTokenSource? _cts;
 
     private PicoTrackingFrame? _latestFrame;
-    private long _lastAcceptedSourceTimestamp = long.MinValue;
+    private readonly object _acceptLock = new();
+    private long _lastAcceptedSourceTimestamp;
+    private int _lastSource;
+    private WireProtocolKind _lastProtocol;
     private long _lastReceivedStopwatchTicks;
     private long _receivedFrames;
     private long _droppedDuplicateFrames;
@@ -246,8 +249,8 @@ public sealed class UdpStreamingReceiver : IDisposable
 
             bool decoded = protocol switch
             {
-                WireProtocolKind.StreamingHeader16 => StreamingHeader16Decoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!),
-                WireProtocolKind.StreamingBodyOnly => StreamingBodyOnlyDecoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!),
+                WireProtocolKind.StreamingHeader16 => StreamingHeader16Decoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!, result.RemoteEndPoint),
+                WireProtocolKind.StreamingBodyOnly => StreamingBodyOnlyDecoder.TryDecode(buffer, out PicoTrackingFrame? f) && TryAcceptFrame(f!, result.RemoteEndPoint),
                 _ => false
             };
 
@@ -258,29 +261,25 @@ public sealed class UdpStreamingReceiver : IDisposable
         }
     }
 
-    private bool TryAcceptFrame(PicoTrackingFrame frame)
+    private bool TryAcceptFrame(PicoTrackingFrame frame, IPEndPoint sender)
     {
-        if (_options.DeduplicateTimestamps && frame.FaceTimestamp > 0)
+        if (!frame.HasValidShapes || frame.FaceTimestamp <= 0) return false;
+        frame.SourceId = sender.GetHashCode();
+        lock (_acceptLock)
         {
-            long prev = Volatile.Read(ref _lastAcceptedSourceTimestamp);
-            if (frame.FaceTimestamp <= prev)
+            if (_options.DeduplicateTimestamps && _lastSource == frame.SourceId && _lastProtocol == frame.Protocol
+                && frame.FaceTimestamp <= _lastAcceptedSourceTimestamp && !frame.IsClockResetFrom(_lastAcceptedSourceTimestamp))
             {
-                // Allow reset if timestamp jumps backwards significantly (headset restart).
-                long restartJump = prev > 1_000_000_000_000L ? 5_000_000_000L : 5_000_000L;
-                bool isRestartReset = (prev - frame.FaceTimestamp) > restartJump;
-                if (!isRestartReset)
-                {
-                    Interlocked.Increment(ref _droppedDuplicateFrames);
-                    return false;
-                }
+                Interlocked.Increment(ref _droppedDuplicateFrames);
+                return false;
             }
-
-            Volatile.Write(ref _lastAcceptedSourceTimestamp, frame.FaceTimestamp);
+            _lastSource = frame.SourceId;
+            _lastProtocol = frame.Protocol;
+            _lastAcceptedSourceTimestamp = frame.FaceTimestamp;
+            Volatile.Write(ref _lastReceivedStopwatchTicks, frame.ReceivedStopwatchTicks);
+            Volatile.Write(ref _latestFrame, frame);
+            return true;
         }
-
-        Volatile.Write(ref _lastReceivedStopwatchTicks, frame.ReceivedStopwatchTicks);
-        Volatile.Write(ref _latestFrame, frame);
-        return true;
     }
 
     private static bool IsMarcoHeartbeat(ReadOnlySpan<byte> payload)

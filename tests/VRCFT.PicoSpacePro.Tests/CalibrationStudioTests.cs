@@ -108,18 +108,18 @@ public sealed class CalibrationStudioTests
     {
         string v4Loopback = CalibrationProtocolDecoder.SanitizeSender(new IPEndPoint(IPAddress.Loopback, 51234));
         string v6Loopback = CalibrationProtocolDecoder.SanitizeSender(new IPEndPoint(IPAddress.IPv6Loopback, 51235));
-        string lanPeer = CalibrationProtocolDecoder.SanitizeSender(new IPEndPoint(IPAddress.Parse("192.168.50.99"), 60001));
+        string v6Peer = CalibrationProtocolDecoder.SanitizeSender(new IPEndPoint(IPAddress.Parse("2001:db8::1"), 60001));
         string publicPeer = CalibrationProtocolDecoder.SanitizeSender(new IPEndPoint(IPAddress.Parse("203.0.113.42"), 60002));
         string nullPeer = CalibrationProtocolDecoder.SanitizeSender(null);
 
         Assert.Equal("loopback:51234", v4Loopback);
         Assert.Equal("loopback:51235", v6Loopback);
-        Assert.Equal("peer:60001", lanPeer);
+        Assert.Equal("peer:60001", v6Peer);
         Assert.Equal("peer:60002", publicPeer);
         Assert.Equal("peer:0", nullPeer);
 
         Assert.DoesNotContain("127.0.0.1", v4Loopback);
-        Assert.DoesNotContain("192.168", lanPeer);
+        Assert.DoesNotContain("2001:db8", v6Peer);
         Assert.DoesNotContain("203.0.113", publicPeer);
     }
 

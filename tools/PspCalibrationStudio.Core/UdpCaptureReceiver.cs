@@ -2,11 +2,10 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
-namespace VRCFT.PicoSpacePro.CalibrationStudio;
+namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
-internal sealed class UdpTelemetryListener : IDisposable
+public sealed class UdpCaptureReceiver : IDisposable
 {
     private readonly Stopwatch _stopwatch;
     private readonly ConcurrentQueue<CalibrationPacketRecord> _packetQueue = new();
@@ -17,7 +16,7 @@ internal sealed class UdpTelemetryListener : IDisposable
     private UdpClient? _client29763;
     private bool _disposed;
 
-    public UdpTelemetryListener(Stopwatch stopwatch)
+    public UdpCaptureReceiver(Stopwatch stopwatch)
     {
         _stopwatch = stopwatch;
     }
@@ -59,12 +58,12 @@ internal sealed class UdpTelemetryListener : IDisposable
 
     private UdpClient? TryCreateAndStart(int port)
     {
+        var client = new UdpClient();
         try
         {
-            var client = new UdpClient();
-            client.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            client.Client.Bind(new IPEndPoint(IPAddress.Any, port));
-            _ = Task.Run(() => ReceiveLoopAsync(client, port, _cts.Token));
+            client.ExclusiveAddressUse = true;
+            client.Client.Bind(new IPEndPoint(IPAddress.Loopback, port));
+            _ = ReceiveLoopAsync(client, port, _cts.Token);
             if (port == CalibrationConstants.PrimaryPort)
             {
                 LastBindError = string.Empty;
@@ -74,6 +73,7 @@ internal sealed class UdpTelemetryListener : IDisposable
         }
         catch (SocketException ex)
         {
+            client.Dispose();
             if (port == CalibrationConstants.PrimaryPort)
             {
                 LastBindError = ex.Message;
@@ -116,7 +116,7 @@ internal sealed class UdpTelemetryListener : IDisposable
                 if (CalibrationProtocolDecoder.TryDecodeDatagram(port, buffer, nowSec, senderTag, out CalibrationPacketRecord? rec) &&
                     rec is not null)
                 {
-                    _packetQueue.Enqueue(rec);
+                    if (_packetQueue.Count < 1024) _packetQueue.Enqueue(rec);
                 }
             }
         }
@@ -130,6 +130,7 @@ internal sealed class UdpTelemetryListener : IDisposable
         }
         catch (SocketException)
         {
+            client.Dispose();
             // Mark port unbound so the 1s rebind timer can recover cleanly
             lock (_bindLock)
             {

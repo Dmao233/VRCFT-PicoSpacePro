@@ -13,6 +13,10 @@ public enum WireProtocolKind
 public sealed class PicoTrackingFrame
 {
     public WireProtocolKind Protocol { get; init; }
+    public int SourceId { get; internal set; }
+    public bool HasValidShapes => PicoShapeConstants.IsValid(Shapes);
+    public bool IsClockResetFrom(long previous) => previous - FaceTimestamp >= 1_000_000_000L ||
+        (FaceTimestamp < 50_000_000L && previous - FaceTimestamp > 150_000_000L);
     public int HeaderTrackingType { get; init; }
     public int HeaderVersion { get; init; }
     public long HeaderTimestamp { get; init; }

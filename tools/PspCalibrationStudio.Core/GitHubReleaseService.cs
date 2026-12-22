@@ -1,0 +1,119 @@
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
+
+public sealed record GitHubRelease(string ModuleVersion, string StudioVersion, string Notes, IReadOnlyDictionary<string, Uri> Assets)
+{
+    public Uri? For(string tfm) => Assets.GetValueOrDefault(GitHubReleaseService.AssetName(tfm));
+}
+
+public sealed class GitHubReleaseService(HttpClient client)
+{
+    public const string Repo = "https://github.com/Dmao233/VRCFT-PicoSpacePro";
+    public const string Latest = "https://api.github.com/repos/Dmao233/VRCFT-PicoSpacePro/releases/latest";
+    public const string StudioAsset = "PspCalibrationStudio-win-x64.zip";
+
+    public static string AssetName(string tfm) => tfm is "net7.0" or "net10.0"
+        ? $"VRCFT-PicoSpacePro-{tfm}.zip" : throw new ArgumentException(nameof(tfm));
+
+    private static readonly Regex SemVer = new(
+        @"^[vV]?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*))?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    public static bool ValidVersion(string text) => SemVer.Match(text) is { Success: true } m &&
+        !m.Groups[4].Value.Split('.').Any(id => id.Length > 1 && id[0] == '0' && id.All(char.IsAsciiDigit));
+
+    public static int Compare(string left, string right)
+    {
+        if (!ValidVersion(left) || !ValidVersion(right)) throw new FormatException();
+        var a = SemVer.Match(left).Groups;
+        var b = SemVer.Match(right).Groups;
+        static int Numeric(string x, string y) => x.Length != y.Length ? x.Length.CompareTo(y.Length) : string.CompareOrdinal(x, y);
+        for (int i = 1; i <= 3; i++)
+        {
+            int n = Numeric(a[i].Value, b[i].Value);
+            if (n != 0) return n;
+        }
+        if (!a[4].Success || !b[4].Success) return b[4].Success.CompareTo(a[4].Success);
+        var preA = a[4].Value.Split('.');
+        var preB = b[4].Value.Split('.');
+        foreach (var (x, y) in preA.Zip(preB))
+        {
+            bool nx = x.All(char.IsAsciiDigit), ny = y.All(char.IsAsciiDigit);
+            int diff = nx && ny ? Numeric(x, y) : nx != ny ? ny.CompareTo(nx) : string.CompareOrdinal(x, y);
+            if (diff != 0) return diff;
+        }
+        return preA.Length.CompareTo(preB.Length);
+    }
+
+    public static GitHubRelease Parse(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        string tag = root.GetProperty("tag_name").GetString() ?? "";
+        if (!ValidVersion(tag)) throw new FormatException();
+        string notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
+        string VersionFor(string component)
+        {
+            string version = Regex.Match(notes, $@"(?im)^\s*{component}\s*[:=]\s*[vV]?([\w.+-]+)\s*$").Groups[1].Value;
+            return ValidVersion(version) ? version : tag.TrimStart('v', 'V');
+        }
+        var assets = new Dictionary<string, Uri>();
+        foreach (var item in root.GetProperty("assets").EnumerateArray())
+        {
+            string name = item.GetProperty("name").GetString() ?? "";
+            if (name != AssetName("net7.0") && name != AssetName("net10.0") && name != StudioAsset) continue;
+            string url = item.GetProperty("browser_download_url").GetString() ?? "";
+            if (url == $"{Repo}/releases/download/{tag}/{name}") assets.Add(name, new Uri(url));
+        }
+        return new(VersionFor("Module"), VersionFor("Studio"), notes, assets);
+    }
+
+    private static HttpRequestMessage Request(Uri uri)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PspCalibrationStudio", CalibrationConstants.StudioVersion));
+        return request;
+    }
+
+    public async Task<GitHubRelease?> CheckAsync(CancellationToken token = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        using var request = Request(new Uri(Latest));
+        try
+        {
+            using var response = await client.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            return Parse(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or FormatException
+            or InvalidOperationException or KeyNotFoundException) { return null; }
+    }
+
+    public async Task<MemoryStream> DownloadAsync(GitHubRelease release, string tfm, IProgress<int> progress, CancellationToken token = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        using var request = Request(release.For(tfm) ?? throw new InvalidOperationException());
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+        var output = new MemoryStream();
+        var length = response.Content.Headers.ContentLength;
+        var buffer = new byte[65536];
+        progress.Report(0);
+        int count;
+        while ((count = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+        {
+            if (output.Length + count > 32_000_000) throw new InvalidDataException();
+            output.Write(buffer, 0, count);
+            if (length > 0) progress.Report((int)Math.Min(99, output.Length * 100 / length.Value));
+        }
+        if (length != null && output.Length != length) throw new InvalidDataException();
+        progress.Report(100);
+        output.Position = 0;
+        return output;
+    }
+}

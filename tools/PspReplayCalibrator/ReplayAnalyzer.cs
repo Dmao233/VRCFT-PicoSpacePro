@@ -1,3 +1,4 @@
+using static PspCalibration.CalibrationFitter;
 using System.Text;
 using VRCFT.PicoSpacePro.Configuration;
 using VRCFT.PicoSpacePro.Processing;
@@ -48,7 +49,8 @@ public sealed record ReplayReport(
     List<ChannelStats> Channels,
     List<SymmetryPairStats> SymmetryPairs,
     EyeAndTongueSummary EyeAndTongue,
-    PicoSpaceProConfig SuggestedConfig);
+    PicoSpaceProConfig SuggestedConfig,
+    SessionMetrics Session);
 
 public static class ReplayAnalyzer
 {
@@ -67,11 +69,6 @@ public static class ReplayAnalyzer
     public static ReplayReport Analyze(IReadOnlyList<CaptureFrameRecord> frames, PicoSpaceProConfig evaluationConfig)
     {
         var stageCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (CaptureFrameRecord f in frames)
-        {
-            stageCounts[f.Stage] = stageCounts.TryGetValue(f.Stage, out int c) ? c + 1 : 1;
-        }
-
         var rawPipeline = new PspSignalPipeline(ConfigPresets.CreateRawNeutral());
         var evalPipeline = new PspSignalPipeline(evaluationConfig);
         var rawBuffer = new ProcessedTrackingResult();
@@ -82,7 +79,7 @@ public static class ReplayAnalyzer
         var rawAll = CreateBuckets();
         var procAll = CreateBuckets();
 
-        bool hasExplicitNeutral = stageCounts.ContainsKey("neutral");
+        bool hasExplicitNeutral = frames.Any(f => f.Stage.Equals("neutral", StringComparison.OrdinalIgnoreCase));
 
         double rawNeutralOpenSum = 0;
         double procNeutralOpenSum = 0;
@@ -109,16 +106,18 @@ public static class ReplayAnalyzer
 
         int rawMouthLrCrosstalk = 0;
         int procMouthLrCrosstalk = 0;
-        bool hasExplicitEyeGaze = stageCounts.ContainsKey("eye_gaze");
+        bool hasExplicitEyeGaze = frames.Any(f => f.Stage.Equals("eye_gaze", StringComparison.OrdinalIgnoreCase));
 
-        long prevTs = long.MinValue;
+        var session = new SessionMetrics();
+        double elapsed = 0;
         foreach (CaptureFrameRecord f in frames)
         {
-            float dt = ComputeDt(prevTs, f.TimestampNs);
-            prevTs = f.TimestampNs;
-
-            rawPipeline.ProcessInto(f.Shapes, dt, hostMajorVersion: 6, externalTongue: null, rawBuffer);
-            evalPipeline.ProcessInto(f.Shapes, dt, hostMajorVersion: 6, externalTongue: null, evalBuffer);
+            var frame = new PicoTrackingFrame { FaceTimestamp = f.TimestampNs, Shapes = f.Shapes, Protocol = f.Protocol };
+            bool accepted = evalPipeline.ProcessFrame(frame, 6, null, evalBuffer);
+            if (!rawPipeline.ProcessFrame(frame, 6, null, rawBuffer) || !accepted) continue;
+            if (hasPrevGaze) elapsed += evalPipeline.LastDeltaSeconds;
+            stageCounts[f.Stage] = stageCounts.GetValueOrDefault(f.Stage) + 1;
+            session.Add(f, elapsed, evalBuffer, evalPipeline.Session);
 
             float rawGx = 0.5f * (rawBuffer.LeftEye.GazeX + rawBuffer.RightEye.GazeX);
             float rawGy = 0.5f * (rawBuffer.LeftEye.GazeY + rawBuffer.RightEye.GazeY);
@@ -168,13 +167,13 @@ public static class ReplayAnalyzer
             if (rawTongue is >= 0.2f and < 0.8f) rawTongueMid++;
             if (procTongue is >= 0.2f and < 0.8f) procTongueMid++;
 
-            if (f.Shapes[(int)PicoShape.MouthLeft] >= 0.05f && f.Shapes[(int)PicoShape.MouthRight] >= 0.05f)
+            if (f.Shapes[(int)PicoShape.MouthLeft] > 0f && f.Shapes[(int)PicoShape.MouthRight] > 0f)
             {
                 rawMouthLrCrosstalk++;
             }
 
-            if (evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthLeft] >= 0.05f &&
-                evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthRight] >= 0.05f)
+            if (evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthLeft] > 0f &&
+                evalBuffer.ProcessedPicoShapes[(int)PicoShape.MouthRight] > 0f)
             {
                 procMouthLrCrosstalk++;
             }
@@ -259,7 +258,7 @@ public static class ReplayAnalyzer
             ProcessedMouthLrCrosstalkFrames: procMouthLrCrosstalk);
 
         PicoSpaceProConfig suggested = BuildSuggestedConfig(rawNeutral, rawAll, hasExplicitNeutral);
-        return new ReplayReport(frames.Count, stageCounts, channelStats, symStats, eyeTongue, suggested);
+        return new ReplayReport(rawAll[0].Count, stageCounts, channelStats, symStats, eyeTongue, suggested, session);
     }
 
     public static string FormatMarkdownSummary(ReplayReport report)
@@ -270,6 +269,7 @@ public static class ReplayAnalyzer
         sb.AppendLine($"- Total Frames: **{report.TotalFrames}**");
         sb.AppendLine($"- Stages: {string.Join(", ", report.StageFrameCounts.Select(kv => $"`{kv.Key}` ({kv.Value})"))}");
         sb.AppendLine();
+        report.Session.Write(sb);
         sb.AppendLine("## Eye & Tongue Key Metrics (Raw vs Processed)");
         sb.AppendLine("| Metric | Raw | Processed |");
         sb.AppendLine("| :--- | ---: | ---: |");
@@ -279,7 +279,7 @@ public static class ReplayAnalyzer
         sb.AppendLine($"| Peak Downward Gaze (-Y) | {report.EyeAndTongue.RawMinGazeDown:F3} | {report.EyeAndTongue.ProcessedMinGazeDown:F3} |");
         sb.AppendLine($"| Neutral Gaze Jitter Std-Dev | {report.EyeAndTongue.RawNeutralGazeJitterStd:F4} | {report.EyeAndTongue.ProcessedNeutralGazeJitterStd:F4} |");
         sb.AppendLine($"| Gaze Max Per-Frame Jump | {report.EyeAndTongue.RawGazeMaxFrameJump:F4} | {report.EyeAndTongue.ProcessedGazeMaxFrameJump:F4} |");
-        sb.AppendLine($"| MouthLeft/MouthRight Crosstalk Frames (>=0.05 both) | {report.EyeAndTongue.RawMouthLrCrosstalkFrames} | {report.EyeAndTongue.ProcessedMouthLrCrosstalkFrames} |");
+        sb.AppendLine($"| MouthLeft/MouthRight Crosstalk Frames (>0 both) | {report.EyeAndTongue.RawMouthLrCrosstalkFrames} | {report.EyeAndTongue.ProcessedMouthLrCrosstalkFrames} |");
         sb.AppendLine($"| TongueOut Continuous Transition Frames [0.2, 0.8) | {report.EyeAndTongue.RawTongueTransitionFrames} | {report.EyeAndTongue.ProcessedTongueTransitionFrames} |");
         sb.AppendLine();
         sb.AppendLine("## Channel Summary (Active / Drifting Channels)");
@@ -302,181 +302,5 @@ public static class ReplayAnalyzer
         }
 
         return sb.ToString();
-    }
-
-    private static PicoSpaceProConfig BuildSuggestedConfig(
-        List<float>[] rawNeutral,
-        List<float>[] rawAll,
-        bool hasExplicitNeutral)
-    {
-        PicoSpaceProConfig suggested = ConfigPresets.CreatePspDefault();
-        suggested.Preset = "PspCalibrated";
-        suggested.Channels.Clear();
-
-        for (int i = 0; i < PicoShapeConstants.ShapeCount; i++)
-        {
-            var shape = (PicoShape)i;
-            (float nMean, float nStd) = MeanAndStd(rawNeutral[i]);
-            float peak = Percentile(rawAll[i], 0.98f);
-
-            bool isEyeBlink = shape is PicoShape.EyeBlinkL or PicoShape.EyeBlinkR;
-            bool isGaze = shape is PicoShape.EyeLookDownL or PicoShape.EyeLookDownR
-                or PicoShape.EyeLookUpL or PicoShape.EyeLookUpR
-                or PicoShape.EyeLookInL or PicoShape.EyeLookInR
-                or PicoShape.EyeLookOutL or PicoShape.EyeLookOutR;
-
-            if (isEyeBlink || isGaze)
-            {
-                // EyeBlink and EyeLook* are handled inside EyeResolver without Stage-1 clipping
-                continue;
-            }
-
-            float offset = hasExplicitNeutral && nMean > 0.015f
-                ? MathF.Round(Math.Clamp(nMean, 0f, 0.45f), 3)
-                : 0f;
-
-            float deadzone = MathF.Round(Math.Clamp(MathF.Max(0.015f, nStd * 2.5f), 0.01f, 0.12f), 3);
-            float usablePeak = MathF.Max(0f, peak - offset - deadzone);
-            float gain = 1.0f;
-            float gamma = 1.0f;
-
-            if (usablePeak >= 0.12f && usablePeak < 0.88f)
-            {
-                float normalizedPeak = usablePeak / MathF.Max(1e-4f, 1f - offset - deadzone);
-                gamma = normalizedPeak < 0.55f ? 0.85f : 0.92f;
-                float curvedPeak = MathF.Pow(Math.Clamp(normalizedPeak, 0.01f, 1f), gamma);
-                gain = MathF.Round(Math.Clamp(0.95f / MathF.Max(0.15f, curvedPeak), 1.0f, 2.5f), 2);
-            }
-
-            if (offset > 0f || deadzone > 0.02f || MathF.Abs(gain - 1f) > 0.02f || MathF.Abs(gamma - 1f) > 0.02f)
-            {
-                suggested.Channels[shape.ToString()] = new ChannelCurveConfig
-                {
-                    Offset = offset,
-                    Deadzone = deadzone,
-                    Gain = gain,
-                    Gamma = gamma,
-                    Min = 0f,
-                    Max = 1f
-                };
-            }
-        }
-
-        if (hasExplicitNeutral)
-        {
-            float restBlink = 0.5f * (MeanAndStd(rawNeutral[(int)PicoShape.EyeBlinkL]).mean +
-                                      MeanAndStd(rawNeutral[(int)PicoShape.EyeBlinkR]).mean);
-            if (restBlink > 0.04f)
-            {
-                suggested.Eye.BlinkOpenThreshold = MathF.Round(Math.Clamp(restBlink + 0.003f, 0.05f, 0.35f), 3);
-                suggested.Eye.OpennessBias = 0.0f;
-            }
-
-            // Estimate differential rest offset & vertical gaze gains without per-channel clipping
-            float restX = 0.5f * (
-                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookInL]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookOutL]).mean) +
-                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookOutR]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookInR]).mean));
-            float restY = 0.5f * (
-                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpL]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownL]).mean) +
-                (MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpR]).mean - MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownR]).mean));
-
-            suggested.Eye.GazeRestOffsetX = MathF.Abs(restX) > 0.005f
-                ? MathF.Round(Math.Clamp(restX, -0.15f, 0.15f), 4)
-                : 0f;
-            suggested.Eye.GazeRestOffsetY = MathF.Abs(restY) > 0.005f
-                ? MathF.Round(Math.Clamp(restY, -0.15f, 0.15f), 4)
-                : 0f;
-
-            float upFloor = MeanAndStd(rawNeutral[(int)PicoShape.EyeLookUpL]).mean;
-            float downFloor = MeanAndStd(rawNeutral[(int)PicoShape.EyeLookDownL]).mean;
-            float upNet = MathF.Max(0.05f, Percentile(rawAll[(int)PicoShape.EyeLookUpL], 0.99f) - upFloor);
-            float downNet = MathF.Max(0.05f, Percentile(rawAll[(int)PicoShape.EyeLookDownL], 0.99f) - downFloor);
-            if (upNet < 0.65f)
-            {
-                suggested.Eye.GazeGainUp = MathF.Round(Math.Clamp(0.80f / upNet, 1.0f, 3.0f), 2);
-            }
-
-            if (downNet < 0.65f)
-            {
-                suggested.Eye.GazeGainDown = MathF.Round(Math.Clamp(0.80f / downNet, 1.0f, 2.5f), 2);
-            }
-        }
-
-        float maxBlink = MathF.Max(
-            Percentile(rawAll[(int)PicoShape.EyeBlinkL], 0.98f),
-            Percentile(rawAll[(int)PicoShape.EyeBlinkR], 0.98f));
-        if (maxBlink >= 0.55f && maxBlink < 0.98f)
-        {
-            suggested.Eye.BlinkClosedThreshold = MathF.Round(Math.Clamp(maxBlink * 0.92f, 0.55f, 0.92f), 3);
-        }
-
-        suggested.ValidateAndSanitize();
-        return suggested;
-    }
-
-    private static List<float>[] CreateBuckets()
-    {
-        var arr = new List<float>[PicoShapeConstants.ShapeCount];
-        for (int i = 0; i < arr.Length; i++)
-        {
-            arr[i] = [];
-        }
-
-        return arr;
-    }
-
-    private static (float mean, float std) MeanAndStd(List<float> values)
-    {
-        if (values.Count == 0)
-        {
-            return (0f, 0f);
-        }
-
-        double sum = 0;
-        for (int i = 0; i < values.Count; i++)
-        {
-            sum += values[i];
-        }
-
-        double mean = sum / values.Count;
-        double varSum = 0;
-        for (int i = 0; i < values.Count; i++)
-        {
-            double d = values[i] - mean;
-            varSum += d * d;
-        }
-
-        double std = Math.Sqrt(varSum / values.Count);
-        return ((float)mean, (float)std);
-    }
-
-    private static float Percentile(List<float> values, float p)
-    {
-        if (values.Count == 0)
-        {
-            return 0f;
-        }
-
-        float[] sorted = [.. values];
-        Array.Sort(sorted);
-        int idx = Math.Clamp((int)MathF.Floor(p * (sorted.Length - 1)), 0, sorted.Length - 1);
-        return sorted[idx];
-    }
-
-    private static float ComputeDt(long prevTsNs, long currentTsNs)
-    {
-        if (prevTsNs == long.MinValue || currentTsNs <= prevTsNs)
-        {
-            return 1f / 90f;
-        }
-
-        long diff = currentTsNs - prevTsNs;
-        float dt = diff / 1_000_000_000f;
-        if (dt <= 0f || dt > 1.0f)
-        {
-            return 1f / 90f;
-        }
-
-        return Math.Clamp(dt, 1f / 1000f, 0.25f);
     }
 }

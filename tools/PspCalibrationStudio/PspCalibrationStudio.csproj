@@ -2,6 +2,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <Version>1.4.0</Version>
+    <FileVersion>1.4.0.0</FileVersion>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <Product>PICO Space Pro Studio</Product>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SelfContained>true</SelfContained>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
@@ -21,6 +30,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
+    <EmbeddedResource Include="wwwroot/index.html" LogicalName="Studio.index.html" />
+    <EmbeddedResource Include="../../module.json" LogicalName="Studio.module.json" />
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net10.0.zip" LogicalName="Studio.net10.0.zip" Condition="'$(ModuleBundles)' != ''" />
+    <EmbeddedResource Include="$(ModuleBundles)/VRCFT-PicoSpacePro-net7.0.zip" LogicalName="Studio.net7.0.zip" Condition="'$(ModuleBundles)' != ''" />
     <ProjectReference Include="..\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj" />
+  </ItemGroup>
+  <Target Name="BuildStudioWeb" BeforeTargets="PrepareForBuild" Condition="'$(SkipWebBuild)' != 'true'"
+          Inputs="../PspCalibrationStudio.Web/package-lock.json;../PspCalibrationStudio.Web/package.json;../PspCalibrationStudio.Web/index.html;../PspCalibrationStudio.Web/vite.config.ts;../PspCalibrationStudio.Web/tsconfig.json;@(WebSources)"
+          Outputs="wwwroot/index.html">
+    <Exec WorkingDirectory="../PspCalibrationStudio.Web" Command="npm ci --no-audit --no-fund &amp;&amp; npm run build" />
+  </Target>
+  <ItemGroup>
+    <WebSources Include="../PspCalibrationStudio.Web/src/**/*" />
   </ItemGroup>
 </Project>

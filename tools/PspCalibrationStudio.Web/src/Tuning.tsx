@@ -1,0 +1,340 @@
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { Check, Crosshair, FolderOpen, RotateCcw, Undo2 } from "lucide-react";
+import { rpc } from "./bridge";
+import type { PanelProps } from "./main";
+import { Disclosure, Dot, Segmented } from "./components";
+
+type Config = { [key: string]: Config | number | boolean | string };
+type Slider = [path: string, label: string, min: number, max: number, step: number, unit?: string];
+const at = (config: Config, path: string) =>
+  path.split(".").reduce((item, key) => item[key] as Config, config) as unknown;
+
+/** Static response of the tongue shaper: activation floor, power curve, then gain. */
+function TongueCurve({ config, label }: { config: Config; label: string }) {
+  const floor = Number(at(config, "Tongue.ActivationFloor")),
+    gain = Number(at(config, "Tongue.Gain")),
+    gamma = Number(at(config, "Tongue.Gamma"));
+  const d = Array.from({ length: 41 }, (_, i) => {
+    const x = i / 40;
+    const y = x > floor ? Math.min(1, Math.pow((x - floor) / Math.max(1e-4, 1 - floor), gamma) * gain) : 0;
+    return (i ? "L" : "M") + (4 + x * 92).toFixed(1) + " " + (72 - y * 64).toFixed(1);
+  }).join("");
+  return (
+    <svg className="curve" viewBox="0 0 100 76" role="img" aria-label={label}>
+      <path d="M4 8V72H96" className="axis" />
+      <path d="M4 72L96 8" className="linear" />
+      <path d={d} className="response" />
+    </svg>
+  );
+}
+
+export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
+  const [config, set] = useState<Config>();
+  const [writing, mark] = useState(0);
+  const [failed, fail] = useState(false);
+  const [centered, setCentered] = useState(0);
+  useEffect(() => {
+    rpc<Config>("config")
+      .then(set)
+      .catch(() => fail(true));
+  }, []);
+  useEffect(() => {
+    if (!centered) return;
+    const timer = setTimeout(() => setCentered(0), 2600);
+    return () => clearTimeout(timer);
+  }, [centered]);
+  function tune(path: string, value: number | boolean) {
+    set((previous) => {
+      const copy = structuredClone(previous!);
+      const keys = path.split("."),
+        key = keys.pop()!;
+      keys.reduce((o, k) => o[k] as Config, copy)[key] = value;
+      return copy;
+    });
+    mark((n) => n + 1);
+    rpc("tune", { path, value })
+      .catch(() => {
+        fail(true);
+        rpc<Config>("config")
+          .then(set)
+          .catch(() => {});
+      })
+      .finally(() => mark((n) => n - 1));
+  }
+  function replace(name?: string) {
+    act(
+      async () => {
+        set(await rpc<Config>(name ? "preset" : "restore", { name }));
+        fail(false);
+        await refresh();
+      },
+      t("Settings saved", "配置已保存"),
+    );
+  }
+  const mode = config?.CalibrationMode;
+  const modes = ["Auto", "Personal", "Raw", ...(mode === "Legacy" ? ["Legacy"] : [])];
+  const raw = mode === "Raw";
+  const shadowed = studio?.health.config === "shadowed";
+
+  const toggle = (path: string, label: string, hint: string, disabled = false, controls?: ReactNode) => {
+    const on = !!at(config!, path);
+    const off = busy || disabled || raw;
+    return (
+      <div className={"control " + (on ? "on" : "")} key={path}>
+        <div className="controlHead">
+          <div>
+            <h3>{label}</h3>
+            <p>{hint}</p>
+          </div>
+          <button
+            role="switch"
+            aria-label={label}
+            className="switch"
+            aria-checked={on}
+            disabled={off}
+            onClick={() => tune(path, !on)}
+          >
+            <i />
+          </button>
+        </div>
+        {controls}
+      </div>
+    );
+  };
+  const sliders = (items: Slider[]) => (
+    <div className="sliders">
+      {items.map(([path, label, min, max, step, unit]) => {
+        const n = Number(at(config!, path));
+        return (
+          <label className="slider" key={path}>
+            <span>{label}</span>
+            <output>
+              {n.toFixed(step === 1 ? 0 : step === 0.1 ? 1 : 2)}
+              {unit && <small>{unit}</small>}
+            </output>
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={n}
+              disabled={busy || raw}
+              style={{ "--at": (n - min) / (max - min) } as CSSProperties}
+              onChange={(e) => tune(path, Number(e.target.value))}
+            />
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  const explain: Record<string, string> = {
+    Auto: t(
+      "Learns your neutral pose every session. Stand at a VRChat mirror and adjust to taste.",
+      "每次佩戴都会自动学习放松时的状态。站到 VRChat 镜子前，边看边调。",
+    ),
+    Personal: t(
+      "Uses the profile you recorded in Calibration. Online learning is off.",
+      "使用你在引导校准中录制的个人参数，不再在线学习。",
+    ),
+    Raw: t(
+      "Passes the headset signal straight through. Shaping below is paused.",
+      "直接输出头显信号，下方的整形与补偿暂停生效。",
+    ),
+    Legacy: t(
+      "Keeps your older custom settings. Switch to Auto to calibrate every session.",
+      "沿用你以前改过的配置，切换到自动通用可启用自动校准。",
+    ),
+  };
+
+  return (
+    <div className="tuning">
+      <section className="commandBar">
+        <Segmented
+          className="modes"
+          label={t("Calibration mode", "校准模式")}
+          disabled={!config || busy || writing > 0}
+          labels={[
+            t("Auto", "自动通用"),
+            t("Personal", "个人精校"),
+            t("Raw", "原始信号"),
+            ...(mode === "Legacy" ? [t("Legacy", "旧版配置")] : []),
+          ]}
+          selected={modes.indexOf(String(mode))}
+          onSelect={(i) => {
+            if (mode !== modes[i]) replace(modes[i]);
+          }}
+        />
+        <button
+          className="primary recenter"
+          disabled={mode !== "Auto" || busy || writing > 0 || shadowed}
+          title={mode === "Auto" ? undefined : t("Available in Auto mode", "仅在自动通用模式下可用")}
+          onClick={() =>
+            act(
+              async () => {
+                set(await rpc<Config>("recenter"));
+                setCentered((n) => n + 1);
+              },
+              t("Look straight ahead and relax", "请放松面部，目视正前方"),
+            )
+          }
+        >
+          {centered > 0 && (
+            <motion.i
+              key={centered}
+              className="ripple"
+              initial={{ opacity: 0.55, scale: 1 }}
+              animate={{ opacity: 0, scale: 1.16 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+            />
+          )}
+          {centered > 0 ? <Check /> : <Crosshair />}
+          {centered > 0 ? t("Centering…", "正在居中…") : t("Recenter now", "一键直视居中")}
+        </button>
+        <span className="utilities">
+          <button className="quiet" disabled={busy} onClick={() => act(() => rpc("folder"))}>
+            <FolderOpen />
+            {t("Folder", "配置目录")}
+          </button>
+          <button className="quiet" disabled={busy || !studio?.health.canRestore} onClick={() => replace()}>
+            <Undo2 />
+            {t("Restore", "恢复备份")}
+          </button>
+          <button className="quiet" disabled={busy} onClick={() => replace("PspDefault")}>
+            <RotateCcw />
+            {t("Reset", "重置")}
+          </button>
+        </span>
+      </section>
+      <div className="modeNote">
+        <p>{explain[String(mode)] ?? ""}</p>
+        <span className={failed || shadowed ? "attention" : ""}>
+          <Dot state={failed || shadowed ? "warn" : config ? "ok" : "off"} />
+          {failed
+            ? t("Could not save. Check permissions and JSON.", "保存失败，请检查文件权限和 JSON 语法")
+            : shadowed
+              ? t("A module-local file overrides these edits", "模块目录下的配置优先于此处修改")
+              : writing
+                ? t("Saving…", "正在保存…")
+                : t("Saved on change, live in 200 ms", "调整即保存，200 ms 热重载")}
+        </span>
+      </div>
+      {config && (
+        <div className={"groups " + (raw ? "paused" : "")}>
+          <section className="group gaze">
+            <h2>{t("Gaze", "视线")}</h2>
+            {toggle(
+              "Eye.Dynamics.Enabled",
+              t("Smooth gaze", "平滑视线"),
+              t("Steady while you hold a gaze, quick when you look away", "注视时稳定，快速扫视时及时跟上"),
+              false,
+              sliders([
+                [
+                  "Eye.Dynamics.FixationFrequencyHz",
+                  t("Fixation", "注视响应"),
+                  0.5,
+                  Math.min(30, Number(at(config, "Eye.Dynamics.SaccadeFrequencyHz"))),
+                  0.1,
+                  "Hz",
+                ],
+                [
+                  "Eye.Dynamics.SaccadeFrequencyHz",
+                  t("Saccades", "扫视响应"),
+                  Math.max(2, Number(at(config, "Eye.Dynamics.FixationFrequencyHz"))),
+                  60,
+                  0.1,
+                  "Hz",
+                ],
+              ]),
+            )}
+            {toggle(
+              "Eye.Conjugate.Enabled",
+              t("Conjugate gaze", "双眼联动"),
+              t("Keeps both eyes aligned and reduces crossing", "让两眼朝向一致，减少斗鸡眼"),
+              false,
+              sliders([
+                ["Eye.Conjugate.ConjugateWeightX", t("Horizontal", "水平权重"), 0, 1, 0.01],
+                ["Eye.Conjugate.ConjugateWeightY", t("Vertical", "垂直权重"), 0, 1, 0.01],
+              ]),
+            )}
+            {toggle(
+              "Eye.EyelidGazeCoupling.Enabled",
+              t("Eyelid coupling", "眼睑联动"),
+              t("Lids follow your gaze up and down", "眼睑随视线上下自然移动"),
+              false,
+              sliders([
+                ["Eye.EyelidGazeCoupling.DownwardDroopWeight", t("Downward droop", "下视垂睑"), 0, 0.4, 0.01],
+              ]),
+            )}
+            <Disclosure title={t("Advanced gaze", "高级视线设置")}>
+              {mode === "Legacy" &&
+                toggle(
+                  "Eye.AdaptiveBaseline.Enabled",
+                  t("Adaptive baseline", "自适应基线"),
+                  t("Corrects slow drift while you rest", "静息时修正缓慢漂移"),
+                )}
+              {sliders([
+                ["Eye.GazeGainX", t("Horizontal gain", "水平增益"), 0.1, 4, 0.01],
+                ...(mode !== "Auto"
+                  ? ([
+                      ["Eye.GazeGainUp", t("Upward gain", "向上增益"), 0, 5, 0.01],
+                      ["Eye.GazeGainDown", t("Downward gain", "向下增益"), 0, 5, 0.01],
+                    ] as Slider[])
+                  : []),
+              ])}
+            </Disclosure>
+          </section>
+          <div className="aside">
+            <section className="group face">
+              <h2>{t("Face and lids", "面部与眼睑")}</h2>
+              {toggle(
+                "AutoFace",
+                t("Auto face baseline", "自动脸部基线"),
+                mode === "Auto"
+                  ? t("A relaxed mouth stays still", "学习放松表情，嘴角静止时不误动")
+                  : t("Available in Auto mode", "仅在自动通用模式下可用"),
+                mode !== "Auto",
+              )}
+              {toggle(
+                "SmileBlinkCompensation",
+                t("Smile-blink guard", "笑眼防眯补偿"),
+                t("Your eyes stay open when you smile", "大笑时双眼不会被误判为眯眼"),
+                mode === "Legacy",
+              )}
+              {toggle(
+                "Eye.WinkLatch.Enabled",
+                t("Wink latch", "单眼闭合锁存"),
+                t("The open eye stays open while you wink", "单眼眨眼时，另一只眼保持睁开"),
+              )}
+            </section>
+            <section className="group tongue">
+              <h2>{t("Tongue", "舌形")}</h2>
+              {toggle(
+                "Tongue.Enabled",
+                t("Tongue shaping", "舌形塑形"),
+                t("Turns a flickering signal into smooth motion", "把闪烁的吐舌信号变得连续平滑"),
+                false,
+                <div className="shaped">
+                  <TongueCurve config={config} label={t("Tongue response curve", "舌形响应曲线")} />
+                  {sliders([
+                    ["Tongue.Gain", t("Tongue gain", "舌形增益"), 0.1, 4, 0.01],
+                    ["Tongue.Gamma", t("Response curve", "响应曲线"), 0.2, 4, 0.01],
+                  ])}
+                </div>,
+              )}
+              <Disclosure title={t("Advanced timing", "高级时间设置")}>
+                {sliders([
+                  ["Eye.WinkLatch.MaxHoldSeconds", t("Wink hold", "单眼保持"), 0.2, 15, 0.1, "s"],
+                  ["Tongue.RiseTimeMs", t("Tongue rise", "伸舌时间"), 0, 500, 1, "ms"],
+                  ["Tongue.FallTimeMs", t("Tongue fall", "收舌时间"), 0, 1000, 1, "ms"],
+                  ["Tongue.HoldMs", t("Tongue hold", "保持时间"), 0, 1000, 1, "ms"],
+                ])}
+              </Disclosure>
+            </section>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

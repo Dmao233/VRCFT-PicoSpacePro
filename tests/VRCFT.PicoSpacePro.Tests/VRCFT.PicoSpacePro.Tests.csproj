@@ -30,6 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\VRCFT.PicoSpacePro\VRCFT.PicoSpacePro.csproj" SetTargetFramework="TargetFramework=net10.0" />
     <ProjectReference Include="..\..\tools\PspReplayCalibrator\PspReplayCalibrator.csproj" />
+    <!-- Tests also reference the real module. Keep Studio's standalone schema out of the global namespace. -->
+    <ProjectReference Include="../../tools/Shared/PspCalibration.Models.csproj" Aliases="StudioModels" />
     <ProjectReference Include="..\..\tools\PspCalibrationStudio.Core\PspCalibrationStudio.Core.csproj" />
   </ItemGroup>
 </Project>

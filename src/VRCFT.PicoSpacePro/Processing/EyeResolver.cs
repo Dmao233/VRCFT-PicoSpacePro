@@ -1,3 +1,4 @@
+using System.Numerics;
 using VRCFT.PicoSpacePro.Configuration;
 using VRCFT.PicoSpacePro.Protocol;
 
@@ -30,6 +31,10 @@ public sealed class EyeResolver
     private readonly EyeWinkCollapseLatch _winkLatch = new();
     private readonly EyeAdaptiveBaselineTracker _adaptiveBaseline = new();
 
+    private Vector4 _lastTarget;
+    private float _closedTime;
+    private bool _closed;
+
     public EyeAdaptiveBaselineTracker AdaptiveBaseline => _adaptiveBaseline;
 
     public void Reset()
@@ -42,6 +47,9 @@ public sealed class EyeResolver
         _rightDynamics.Reset();
         _winkLatch.Reset();
         _adaptiveBaseline.Reset();
+        _closed = false;
+        _lastTarget = default;
+        _closedTime = 0;
     }
 
     public static float ResolveUnmeasuredPupilDiameter(int hostMajorVersion, float vrcft5NeutralPupilMm)
@@ -56,54 +64,75 @@ public sealed class EyeResolver
         EyeConfig config,
         float dtSeconds,
         int hostMajorVersion,
-        float maxFaceActivity = 0f)
+        float maxFaceActivity = 0f,
+        CalibrationMode mode = CalibrationMode.Legacy,
+        SessionCalibration? session = null,
+        float smileBonus = 0)
     {
-        // Left eye: LookIn is toward nose (+X right), LookOut is away from nose (-X left).
-        // Subtract differential rest offset AFTER opposing channels cancel common-mode sensor floor.
-        float rawLeftX = shapes[(int)PicoShape.EyeLookInL] - shapes[(int)PicoShape.EyeLookOutL] - config.GazeRestOffsetX;
-        float rawLeftY = shapes[(int)PicoShape.EyeLookUpL] - shapes[(int)PicoShape.EyeLookDownL] - config.GazeRestOffsetY;
-
-        // Right eye: LookOut is away from nose (+X right), LookIn is toward nose (-X left).
-        float rawRightX = shapes[(int)PicoShape.EyeLookOutR] - shapes[(int)PicoShape.EyeLookInR] - config.GazeRestOffsetX;
-        float rawRightY = shapes[(int)PicoShape.EyeLookUpR] - shapes[(int)PicoShape.EyeLookDownR] - config.GazeRestOffsetY;
-
+        float rawLeftX = shapes[(int)PicoShape.EyeLookInL] - shapes[(int)PicoShape.EyeLookOutL];
+        float rawLeftY = shapes[(int)PicoShape.EyeLookUpL] - shapes[(int)PicoShape.EyeLookDownL];
+        float rawRightX = shapes[(int)PicoShape.EyeLookOutR] - shapes[(int)PicoShape.EyeLookInR];
+        float rawRightY = shapes[(int)PicoShape.EyeLookUpR] - shapes[(int)PicoShape.EyeLookDownR];
         float rawBlinkL = shapes[(int)PicoShape.EyeBlinkL];
         float rawBlinkR = shapes[(int)PicoShape.EyeBlinkR];
+        float pupilMm = ResolveUnmeasuredPupilDiameter(hostMajorVersion, config.Vrcft5NeutralPupilMm);
+        if (mode == CalibrationMode.Raw)
+            return new(new(rawLeftX, rawLeftY, 1 - rawBlinkL, pupilMm), new(rawRightX, rawRightY, 1 - rawBlinkR, pupilMm));
 
-        // 1. Guarded adaptive baseline tracking (strictly gated on calm, centered, quiet rest)
-        float rawConjX = 0.5f * (rawLeftX + rawRightX);
-        float rawConjY = 0.5f * (rawLeftY + rawRightY);
-        _adaptiveBaseline.Update(
-            rawConjX,
-            rawConjY,
-            rawBlinkL,
-            rawBlinkR,
-            config.BlinkOpenThreshold,
-            maxFaceActivity,
-            dtSeconds,
-            config.AdaptiveBaseline);
+        bool auto = mode == CalibrationMode.Auto;
+        Vector2 center = auto ? session!.Center : new(config.GazeRestOffsetX, config.GazeRestOffsetY);
+        Vector2 floor = auto ? session!.BlinkFloor : new(config.BlinkOpenThresholdL ?? config.BlinkOpenThreshold,
+            config.BlinkOpenThresholdR ?? config.BlinkOpenThreshold);
 
-        float effectiveBlinkOpenThreshold = config.BlinkOpenThreshold;
-        if (config.AdaptiveBaseline.Enabled)
+        if (mode == CalibrationMode.Legacy && config.AdaptiveBaseline.Enabled)
         {
-            rawLeftX -= _adaptiveBaseline.GazeDriftX;
-            rawRightX -= _adaptiveBaseline.GazeDriftX;
-            rawLeftY -= _adaptiveBaseline.GazeDriftY;
-            rawRightY -= _adaptiveBaseline.GazeDriftY;
-            effectiveBlinkOpenThreshold = Math.Clamp(
-                config.BlinkOpenThreshold + _adaptiveBaseline.BlinkFloorDrift,
-                0f,
-                config.BlinkClosedThreshold - 0.01f);
+            _adaptiveBaseline.Update(0.5f * (rawLeftX + rawRightX) - center.X, 0.5f * (rawLeftY + rawRightY) - center.Y,
+                rawBlinkL, rawBlinkR, config.BlinkOpenThreshold, maxFaceActivity, dtSeconds, config.AdaptiveBaseline);
+            center += new Vector2(_adaptiveBaseline.GazeDriftX, _adaptiveBaseline.GazeDriftY);
+            floor += new Vector2(_adaptiveBaseline.BlinkFloorDrift);
         }
 
-        // 2. Radial deadzone & asymmetric horizontal/vertical gaze gains
-        (float lx, float ly) = ShapeStaticGaze(rawLeftX, rawLeftY, config);
-        (float rx, float ry) = ShapeStaticGaze(rawRightX, rawRightY, config);
+        float leftOpen, rightOpen;
+        float bilateral;
+        if (mode == CalibrationMode.Legacy)
+        {
+            var (l, r) = _winkLatch.Process(rawBlinkL, rawBlinkR, dtSeconds, config.WinkLatch);
+            leftOpen = ComputeOpenness(l, config, floor.X);
+            rightOpen = ComputeOpenness(r, config, floor.Y);
+            bilateral = 0;
+        }
+        else
+        {
+            float closed = auto ? 0.85f : config.BlinkClosedThreshold;
+            float l = NormalizeBlink(rawBlinkL, floor.X + smileBonus, closed);
+            float r = NormalizeBlink(rawBlinkR, floor.Y + smileBonus, closed);
+            bilateral = MathF.Min(l, r);
+            (l, r) = _winkLatch.Process(l, r, dtSeconds, config.WinkLatch);
+            leftOpen = ShapeOpenness(l, config);
+            rightOpen = ShapeOpenness(r, config);
+        }
+
+        (float lx, float ly) = ShapeStaticGaze(rawLeftX - center.X, rawLeftY - center.Y, config, auto, center.Y);
+        (float rx, float ry) = ShapeStaticGaze(rawRightX - center.X, rawRightY - center.Y, config, auto, center.Y);
 
         // 3. Conjugate gaze decomposition + clamped vergence reconstruction
         if (config.Conjugate.Enabled)
         {
             ApplyConjugateAndClampedVergence(ref lx, ref ly, ref rx, ref ry, config.Conjugate);
+        }
+
+        _closed = bilateral >= (_closed ? 0.80f : 0.90f);
+        if (_closed)
+        {
+            _closedTime += dtSeconds;
+            float decay = MathF.Exp(-MathF.Max(0f, _closedTime - 0.12f) / 0.12f);
+            var held = decay * _lastTarget;
+            (lx, ly, rx, ry) = (held.X, held.Y, held.Z, held.W);
+        }
+        else
+        {
+            _closedTime = 0;
+            _lastTarget = new(lx, ly, rx, ry);
         }
 
         // 4. Dual-state critically-damped dynamics (or legacy One-Euro fallback when Dynamics disabled).
@@ -124,20 +153,11 @@ public sealed class EyeResolver
             }
         }
 
-        // 5. PICO firmware quirk guard: single-eye wink collapse latch
-        (float latchedBlinkL, float latchedBlinkR) = _winkLatch.Process(rawBlinkL, rawBlinkR, dtSeconds, config.WinkLatch);
-
-        // 6. Eyelid openness remap + restrained physiological eyelid-gaze coupling
-        float leftOpen = ComputeOpenness(latchedBlinkL, config, effectiveBlinkOpenThreshold);
-        float rightOpen = ComputeOpenness(latchedBlinkR, config, effectiveBlinkOpenThreshold);
-
         if (config.EyelidGazeCoupling.Enabled)
         {
             leftOpen = ApplyEyelidGazeCoupling(leftOpen, ly, config.EyelidGazeCoupling);
             rightOpen = ApplyEyelidGazeCoupling(rightOpen, ry, config.EyelidGazeCoupling);
         }
-
-        float pupilMm = ResolveUnmeasuredPupilDiameter(hostMajorVersion, config.Vrcft5NeutralPupilMm);
 
         return new ResolvedEyesResult(
             new ResolvedEyeState(lx, ly, leftOpen, pupilMm),
@@ -190,7 +210,7 @@ public sealed class EyeResolver
         return open;
     }
 
-    private static (float x, float y) ShapeStaticGaze(float rawX, float rawY, EyeConfig config)
+    private static (float x, float y) ShapeStaticGaze(float rawX, float rawY, EyeConfig config, bool auto, float centerY)
     {
         float dzX = ApplyRadialDeadzoneComponent(rawX, rawY, config.GazeDeadzone, isX: true);
         float dzY = ApplyRadialDeadzoneComponent(rawX, rawY, config.GazeDeadzone, isX: false);
@@ -198,6 +218,9 @@ public sealed class EyeResolver
         float gainY = dzY >= 0f
             ? (config.GazeGainUp > 0f ? config.GazeGainUp : config.GazeGainY)
             : (config.GazeGainDown > 0f ? config.GazeGainDown : config.GazeGainY);
+
+        if (auto)
+            gainY = Math.Clamp(0.8f / (dzY >= 0 ? 0.32f - centerY : 0.50f + centerY), 1.6f, 3f);
 
         float x = Math.Clamp(dzX * config.GazeGainX, -1f, 1f);
         float y = Math.Clamp(dzY * gainY, -1f, 1f);
@@ -235,6 +258,15 @@ public sealed class EyeResolver
             ? 0f
             : (blink - openThreshold) / MathF.Max(1e-4f, config.BlinkClosedThreshold - openThreshold);
 
+        return ShapeOpenness(normalizedBlink, config);
+    }
+
+    private static float NormalizeBlink(float value, float floor, float closed) =>
+        value >= closed ? 1f : Math.Clamp((value - floor) / MathF.Max(0.25f, closed - floor), 0f, 1f);
+
+    private static float ShapeOpenness(float normalizedBlink, EyeConfig config)
+    {
+        if (normalizedBlink >= 1f) return 0;
         float openness = Math.Clamp(1f - normalizedBlink + config.OpennessBias, 0f, 1f);
         if (openness > 0f && MathF.Abs(config.OpennessGamma - 1f) > 1e-4f)
         {

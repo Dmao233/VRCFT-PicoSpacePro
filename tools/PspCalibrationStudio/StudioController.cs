@@ -2,655 +2,165 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
-using System.Windows.Threading;
+using System.Windows.Shell;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 using VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio;
 
 internal sealed class StudioController
 {
-    private static readonly string[] VrcftProcessNames = ["VRCFaceTracking", "VRCFaceTracking.ModuleProcess"];
-
-    private static readonly SolidColorBrush BrushSky = CreateFrozenBrush(0x38, 0xBD, 0xF8);
-    private static readonly SolidColorBrush BrushEmerald = CreateFrozenBrush(0x34, 0xD3, 0x99);
-    private static readonly SolidColorBrush BrushAmber = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
-    private static readonly SolidColorBrush BrushDanger = CreateFrozenBrush(0xEF, 0x44, 0x44);
-    private static readonly SolidColorBrush BrushSlate = CreateFrozenBrush(0x33, 0x41, 0x55);
-
-    private readonly Window _window;
-    private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
-    private readonly CalibrationEngine _engine = new();
-    private readonly UdpTelemetryListener _listener;
-    private readonly DispatcherTimer _uiTimer;
-    private readonly string _capturesDir;
-
-    private readonly Image _brandLogoImage;
-    private readonly TextBlock _versionBadgeText;
-    private readonly Button _btnStopVrcft;
-    private readonly Border _statusPillBorder;
-    private readonly Ellipse _statusDot;
-    private readonly TextBlock _statusPillText;
-    private readonly TextBlock _eyeTelemetrySummaryText;
-    private readonly TextBlock _portHintText;
-    private readonly TextBlock _packetStatsText;
-
-    // 2D Eye Visualizer elements
-    private readonly Ellipse _leftIrisGlow;
-    private readonly Ellipse _leftPupilDot;
-    private readonly Ellipse _leftSpecDot;
-    private readonly Rectangle _leftUpperLid;
-    private readonly Rectangle _leftLowerLid;
-    private readonly Ellipse _rightIrisGlow;
-    private readonly Ellipse _rightPupilDot;
-    private readonly Ellipse _rightSpecDot;
-    private readonly Rectangle _rightUpperLid;
-    private readonly Rectangle _rightLowerLid;
-    private readonly TextBlock _leftEyeReadoutText;
-    private readonly TextBlock _rightEyeReadoutText;
-
-    // 8-Channel Bars
-    private readonly ProgressBar _barEyeBlink;
-    private readonly TextBlock _valEyeBlink;
-    private readonly ProgressBar _barEyeLookUd;
-    private readonly TextBlock _valEyeLookUd;
-    private readonly ProgressBar _barEyeLookLr;
-    private readonly TextBlock _valEyeLookLr;
-    private readonly ProgressBar _barJawOpen;
-    private readonly TextBlock _valJawOpen;
-    private readonly ProgressBar _barMouthSmile;
-    private readonly TextBlock _valMouthSmile;
-    private readonly ProgressBar _barMouthPucker;
-    private readonly TextBlock _valMouthPucker;
-    private readonly ProgressBar _barCheekPuff;
-    private readonly TextBlock _valCheekPuff;
-    private readonly ProgressBar _barTongueOut;
-    private readonly TextBlock _valTongueOut;
-
-    // Capture Card & Completion Card
-    private readonly Grid _captureCardPanel;
-    private readonly Border _phaseBadgeBorder;
-    private readonly TextBlock _phaseBadgeText;
-    private readonly TextBlock _stepIndicatorText;
-    private readonly TextBlock _countdownText;
-    private readonly TextBlock _stageTitleText;
-    private readonly TextBlock _stageTipText;
-    private readonly ProgressBar _stageProgressBar;
-    private readonly ProgressBar _overallProgressBar;
-    private readonly TextBox _userNoteBox;
-    private readonly TextBlock _userNotePlaceholder;
-    private readonly Button _btnStartCapture;
-    private readonly Button _btnRedoStep;
-    private readonly Button _btnCancelCapture;
-
-    private readonly Grid _completionCardPanel;
-    private readonly TextBlock _completionStatsText;
-    private readonly TextBlock _completionZipPathText;
-    private readonly Button _btnOpenFolder;
-    private readonly Button _btnCopyEmail;
-    private readonly Button _btnRecordAgain;
-
-    private double _lastMaintenanceMono = -10.0;
-    private string _lastZipPath = string.Empty;
+    private const string Home = "https://studio.invalid/";
+    private const string Evergreen = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+    private bool _zh = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
+    private readonly StudioBridge _bridge = new();
+    private WebView2? _view;
+    private bool _failed;
+    private string _runtime = "—";
+    public Window MainWindow { get; }
 
     public StudioController()
     {
-        _window = LoadMainWindow();
-        _capturesDir = System.IO.Path.Combine(AppContext.BaseDirectory, "captures");
-        _listener = new UdpTelemetryListener(_stopwatch);
-
-        // Bind named controls
-        _brandLogoImage = Require<Image>("BrandLogoImage");
-        _versionBadgeText = Require<TextBlock>("VersionBadgeText");
-        _btnStopVrcft = Require<Button>("BtnStopVrcft");
-        _statusPillBorder = Require<Border>("StatusPillBorder");
-        _statusDot = Require<Ellipse>("StatusDot");
-        _statusPillText = Require<TextBlock>("StatusPillText");
-        _eyeTelemetrySummaryText = Require<TextBlock>("EyeTelemetrySummaryText");
-        _portHintText = Require<TextBlock>("PortHintText");
-        _packetStatsText = Require<TextBlock>("PacketStatsText");
-
-        _leftIrisGlow = Require<Ellipse>("LeftIrisGlow");
-        _leftPupilDot = Require<Ellipse>("LeftPupilDot");
-        _leftSpecDot = Require<Ellipse>("LeftSpecDot");
-        _leftUpperLid = Require<Rectangle>("LeftUpperLid");
-        _leftLowerLid = Require<Rectangle>("LeftLowerLid");
-        _rightIrisGlow = Require<Ellipse>("RightIrisGlow");
-        _rightPupilDot = Require<Ellipse>("RightPupilDot");
-        _rightSpecDot = Require<Ellipse>("RightSpecDot");
-        _rightUpperLid = Require<Rectangle>("RightUpperLid");
-        _rightLowerLid = Require<Rectangle>("RightLowerLid");
-        _leftEyeReadoutText = Require<TextBlock>("LeftEyeReadoutText");
-        _rightEyeReadoutText = Require<TextBlock>("RightEyeReadoutText");
-
-        _barEyeBlink = Require<ProgressBar>("BarEyeBlink");
-        _valEyeBlink = Require<TextBlock>("ValEyeBlink");
-        _barEyeLookUd = Require<ProgressBar>("BarEyeLookUD");
-        _valEyeLookUd = Require<TextBlock>("ValEyeLookUD");
-        _barEyeLookLr = Require<ProgressBar>("BarEyeLookLR");
-        _valEyeLookLr = Require<TextBlock>("ValEyeLookLR");
-        _barJawOpen = Require<ProgressBar>("BarJawOpen");
-        _valJawOpen = Require<TextBlock>("ValJawOpen");
-        _barMouthSmile = Require<ProgressBar>("BarMouthSmile");
-        _valMouthSmile = Require<TextBlock>("ValMouthSmile");
-        _barMouthPucker = Require<ProgressBar>("BarMouthPucker");
-        _valMouthPucker = Require<TextBlock>("ValMouthPucker");
-        _barCheekPuff = Require<ProgressBar>("BarCheekPuff");
-        _valCheekPuff = Require<TextBlock>("ValCheekPuff");
-        _barTongueOut = Require<ProgressBar>("BarTongueOut");
-        _valTongueOut = Require<TextBlock>("ValTongueOut");
-
-        _captureCardPanel = Require<Grid>("CaptureCardPanel");
-        _phaseBadgeBorder = Require<Border>("PhaseBadgeBorder");
-        _phaseBadgeText = Require<TextBlock>("PhaseBadgeText");
-        _stepIndicatorText = Require<TextBlock>("StepIndicatorText");
-        _countdownText = Require<TextBlock>("CountdownText");
-        _stageTitleText = Require<TextBlock>("StageTitleText");
-        _stageTipText = Require<TextBlock>("StageTipText");
-        _stageProgressBar = Require<ProgressBar>("StageProgressBar");
-        _overallProgressBar = Require<ProgressBar>("OverallProgressBar");
-        _userNoteBox = Require<TextBox>("UserNoteBox");
-        _userNotePlaceholder = Require<TextBlock>("UserNotePlaceholder");
-        _btnStartCapture = Require<Button>("BtnStartCapture");
-        _btnRedoStep = Require<Button>("BtnRedoStep");
-        _btnCancelCapture = Require<Button>("BtnCancelCapture");
-
-        _completionCardPanel = Require<Grid>("CompletionCardPanel");
-        _completionStatsText = Require<TextBlock>("CompletionStatsText");
-        _completionZipPathText = Require<TextBlock>("CompletionZipPathText");
-        _btnOpenFolder = Require<Button>("BtnOpenFolder");
-        _btnCopyEmail = Require<Button>("BtnCopyEmail");
-        _btnRecordAgain = Require<Button>("BtnRecordAgain");
-
-        _versionBadgeText.Text = $"v{CalibrationConstants.StudioVersion}";
-        LoadEmbeddedIcons();
-        WireEvents();
-
-        _listener.TryBindMissingPorts();
-
-        _uiTimer = new DispatcherTimer(DispatcherPriority.Render)
-        {
-            Interval = TimeSpan.FromMilliseconds(33) // ~30 Hz smooth UI updates
-        };
-        _uiTimer.Tick += OnUiTimerTick;
-        _uiTimer.Start();
+        using var resource = Resource("PspCalibrationStudio.UI.MainWindow.xaml");
+        MainWindow = (Window)XamlReader.Load(resource);
+        using var png = Resource("PspCalibrationStudio.Assets.app_icon_512.png");
+        MainWindow.Icon = BitmapFrame.Create(png, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        Require<Image>("Icon").Source = MainWindow.Icon;
+        Require<TextBlock>("Brand").Text = MainWindow.Title + "   v" + CalibrationConstants.StudioVersion;
+        Require<Button>("Language").Click += (_, _) => { _zh = !_zh; Localize(); };
+        Require<Button>("Exit").Click += (_, _) => MainWindow.Close();
+        Require<Button>("Download").Click += (_, _) => TryAction(() => Open(Evergreen));
+        Require<Button>("CopyLink").Click += (_, _) => TryAction(() => Clipboard.SetText(Evergreen));
+        Require<Button>("Retry").Click += async (_, _) => await StartAsync();
+        Require<Button>("Refresh").Click += async (_, _) => await RefreshAsync();
+        Require<Expander>("Diagnostics").Expanded += async (_, _) => await RefreshAsync();
+        Require<Button>("CopyReport").Click += (_, _) => TryAction(() => Clipboard.SetText(_bridge.Report()));
+        MainWindow.Loaded += async (_, _) => await StartAsync();
+        MainWindow.Closed += (_, _) => { _bridge.Dispose(); _view?.Dispose(); };
     }
 
-    public Window MainWindow => _window;
-
-    private static Window LoadMainWindow()
+    internal static Stream Resource(string name) =>
+        Assembly.GetExecutingAssembly().GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);
+    internal static void Open(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+    private T Require<T>(string name) where T : class => MainWindow.FindName(name) as T ?? throw new InvalidOperationException(name);
+    private string L(string en, string zh) => _zh ? zh : en;
+    private void TryAction(Action action)
     {
-        Assembly asm = Assembly.GetExecutingAssembly();
-        using Stream stream = asm.GetManifestResourceStream("PspCalibrationStudio.UI.MainWindow.xaml")
-            ?? throw new InvalidOperationException("Embedded MainWindow.xaml resource not found.");
-        using var reader = new StreamReader(stream);
-        string xaml = reader.ReadToEnd();
-        return (Window)XamlReader.Parse(xaml);
+        try { action(); }
+        catch (Exception) { Require<TextBlock>("Detail").Text = L("Please use the link below.", "请使用下方链接。"); }
     }
 
-    private T Require<T>(string name) where T : class
+    private void Localize()
     {
-        return _window.FindName(name) as T
-            ?? throw new InvalidOperationException($"WPF control '{name}' not found in MainWindow.xaml.");
+        Require<Button>("Language").Content = L("中", "EN");
+        Require<TextBlock>("Heading").Text = _failed ? L("WebView2 could not start", "无法启动 WebView2") : L("Opening Studio…", "正在启动 Studio…");
+        Require<TextBlock>("Detail").Text = _failed
+            ? L("Studio requires the Microsoft Edge WebView2 Runtime. Install or repair it with Microsoft’s Evergreen Bootstrapper, then retry.",
+                "Studio 需要 Microsoft Edge WebView2 运行时。请使用 Microsoft Evergreen 引导程序安装或修复后重试。") : "";
+        Require<StackPanel>("Actions").Visibility = _failed ? Visibility.Visible : Visibility.Collapsed;
+        Require<Button>("Download").Content = L("Get WebView2", "下载 WebView2");
+        Require<Button>("CopyLink").Content = L("Copy link", "复制链接");
+        Require<Button>("Retry").Content = L("Retry", "重试");
+        Require<Button>("Exit").Content = L("Exit", "退出");
+        Require<TextBlock>("Link").Text = _failed ? Evergreen : "";
+        Require<Expander>("Diagnostics").Header = L("Local diagnostics", "本机诊断");
+        Require<TextBlock>("SystemLabel").Text = L("Platform", "系统");
+        Require<TextBlock>("SystemValue").Text = "Windows " + RuntimeInformation.OSArchitecture;
+        Require<TextBlock>("FrameworkLabel").Text = L("Bundled runtime", "内置运行时");
+        Require<TextBlock>("FrameworkValue").Text = RuntimeInformation.FrameworkDescription;
+        Require<TextBlock>("EngineLabel").Text = "Microsoft Edge WebView2";
+        Require<TextBlock>("EngineValue").Text = _runtime;
+        Require<TextBlock>("HostLabel").Text = "VRCFaceTracking";
+        Require<TextBlock>("ModuleLabel").Text = L("Tracking module", "追踪模块");
+        Require<TextBlock>("StorageLabel").Text = L("Storage", "数据目录");
+        Require<TextBlock>("ConfigLabel").Text = L("Live config", "实时配置");
+        Require<TextBlock>("ConnectLabel").Text = "PICO Connect";
+        Require<TextBlock>("BackupLabel").Text = L("Module backup", "模块备份");
+        Require<Button>("Refresh").Content = L("Refresh", "刷新");
+        Require<Button>("CopyReport").Content = L("Copy report", "复制报告");
+        Require<TextBlock>("Privacy").Text = L("No paths, account names or addresses are copied.", "报告不含路径、账户或地址。");
+        if (_bridge.Health != null) RenderHealth(_bridge.Health);
     }
 
-    private void LoadEmbeddedIcons()
+    private void RenderHealth(HealthSnapshot status)
     {
+        string Yes(bool ok) => ok ? L("Ready", "可用") : L("Check required", "待检查");
+        Require<TextBlock>("HostValue").Text = status.Host.Version ?? status.Host.Tfm ?? "—";
+        Require<TextBlock>("ModuleValue").Text = status.Module?.Version ?? "—";
+        Require<TextBlock>("StorageValue").Text = status.Msix ? "MSIX" : "%APPDATA%";
+        Require<TextBlock>("ConfigValue").Text = Yes(status.Config == "ready");
+        Require<TextBlock>("ConnectValue").Text = Yes(status.Connect.Count > 0 && status.Connect.All(c => c.Ready));
+        Require<TextBlock>("BackupValue").Text = Yes(status.CanRollback);
+    }
+
+    private async Task RefreshAsync()
+    {
+        try { RenderHealth(await _bridge.RefreshAsync()); }
+        catch (Exception) { Require<TextBlock>("Privacy").Text = L("Diagnostics unavailable", "无法读取本机诊断"); }
+    }
+
+    private async Task StartAsync()
+    {
+        _failed = false;
+        Localize();
+        var host = Require<Grid>("WebHost");
         try
         {
-            Assembly asm = Assembly.GetExecutingAssembly();
-            using Stream? pngStream = asm.GetManifestResourceStream("PspCalibrationStudio.Assets.app_icon_512.png");
-            if (pngStream is not null)
+            _runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();
+            var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PspCalibrationStudio", "WebView2"));
+            var view = _view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(14, 27, 32) };
+            view.Margin = new Thickness(3);
+            host.Children.Add(view);
+            await view.EnsureCoreWebView2Async(env);
+            view.AllowExternalDrop = false;
+            var web = view.CoreWebView2;
+            web.Settings.AreDevToolsEnabled = web.Settings.AreDefaultContextMenusEnabled = web.Settings.IsZoomControlEnabled = false;
+            web.Settings.AreBrowserAcceleratorKeysEnabled = web.Settings.AreHostObjectsAllowed = false;
+            web.NavigationStarting += (_, e) => e.Cancel = e.Uri != Home;
+            web.NewWindowRequested += (_, e) => e.Handled = true;
+            web.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+            web.WebResourceRequested += (_, e) =>
             {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.StreamSource = pngStream;
-                bmp.EndInit();
-                bmp.Freeze();
-                _brandLogoImage.Source = bmp;
-                _window.Icon = bmp;
-            }
-        }
-        catch
-        {
-            // Non-fatal: Win32 ApplicationIcon still provides taskbar/exe icon
-        }
-    }
-
-    private void WireEvents()
-    {
-        _window.Closed += (_, _) =>
-        {
-            _uiTimer.Stop();
-            _listener.Dispose();
-        };
-
-        _userNoteBox.TextChanged += (_, _) =>
-        {
-            _userNotePlaceholder.Visibility = string.IsNullOrEmpty(_userNoteBox.Text)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        };
-
-        _btnStopVrcft.Click += (_, _) => StopVrcftProcessesAndRebind();
-
-        _btnStartCapture.Click += (_, _) =>
-        {
-            double now = _stopwatch.Elapsed.TotalSeconds;
-            if (!_engine.IsStreamActive(now))
-            {
-                MessageBoxResult res = MessageBox.Show(
-                    _window,
-                    "当前尚未收到 PICO Connect 面捕数据包。\n请确认已连接 PICO Space Pro 并启动 SteamVR（若 VRCFT 正在运行，请先点击右上角“关闭 VRCFT”）。\n\nNo live UDP stream detected yet. Start anyway?",
-                    "PICO Space Pro Calibration Studio",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (res != MessageBoxResult.Yes)
+                var asset = e.Request.Uri switch
                 {
-                    return;
-                }
-            }
-
-            _completionCardPanel.Visibility = Visibility.Collapsed;
-            _captureCardPanel.Visibility = Visibility.Visible;
-            _engine.StartCapture(now);
-            UpdateCaptureControlsState();
-        };
-
-        _btnRedoStep.Click += (_, _) =>
-        {
-            _engine.RedoCurrentStage(_stopwatch.Elapsed.TotalSeconds);
-            UpdateCaptureControlsState();
-        };
-
-        _btnCancelCapture.Click += (_, _) =>
-        {
-            _engine.CancelCapture();
-            ResetCaptureUiToIdle();
-        };
-
-        _btnOpenFolder.Click += (_, _) =>
-        {
-            try
+                    Home => ("Studio.index.html", "text/html; charset=utf-8"),
+                    Home + "icon.png" => ("PspCalibrationStudio.Assets.app_icon_512.png", "image/png"),
+                    _ => ("", "")
+                };
+                e.Response = asset.Item1.Length == 0 ? env.CreateWebResourceResponse(null, 404, "Missing", "") :
+                    env.CreateWebResourceResponse(Resource(asset.Item1), 200, "OK", "Content-Type: " + asset.Item2 +
+                    "\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'");
+            };
+            web.WebMessageReceived += (_, e) =>
             {
-                if (!string.IsNullOrEmpty(_lastZipPath) && File.Exists(_lastZipPath))
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        Arguments = $"/select,\"{_lastZipPath}\"",
-                        UseShellExecute = true
-                    });
-                }
-                else if (Directory.Exists(_capturesDir))
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        Arguments = $"\"{_capturesDir}\"",
-                        UseShellExecute = true
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(_window, $"无法打开文件夹 / Failed to open folder:\n{ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        };
-
-        _btnCopyEmail.Click += (_, _) =>
-        {
-            try
-            {
-                Clipboard.SetText(CalibrationConstants.SubmissionEmail);
-                _btnCopyEmail.Content = "已复制邮箱 / Copied!";
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(_window, $"复制失败 / Copy failed:\n{ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        };
-
-        _btnRecordAgain.Click += (_, _) =>
-        {
-            _engine.ResetToIdle();
-            _completionCardPanel.Visibility = Visibility.Collapsed;
-            _captureCardPanel.Visibility = Visibility.Visible;
-            _btnCopyEmail.Content = $"复制投稿邮箱 / Copy {CalibrationConstants.SubmissionEmail}";
-            ResetCaptureUiToIdle();
-        };
-    }
-
-    private void OnUiTimerTick(object? sender, EventArgs e)
-    {
-        double now = _stopwatch.Elapsed.TotalSeconds;
-
-        // 1. Drain all queued UDP packets
-        while (_listener.TryDequeue(out CalibrationPacketRecord? rec))
-        {
-            if (rec is not null)
-            {
-                _engine.IngestLivePacket(rec);
-            }
+                if (e.Source != Home) return;
+                // File selection and caption dragging can start nested Windows message loops.
+                // Leave WebView2's callback before dispatching either command.
+                var message = e.WebMessageAsJson;
+                MainWindow.Dispatcher.InvokeAsync(() => _bridge.Receive(message));
+            };
+            Require<Border>("Fallback").Visibility = Visibility.Collapsed;
+            MainWindow.WindowStyle = WindowStyle.None;
+            WindowChrome.SetWindowChrome(MainWindow, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(5),
+                GlassFrameThickness = new Thickness(0), CornerRadius = new CornerRadius(0) });
+            _bridge.Attach(MainWindow, web);
+            web.Navigate(Home);
         }
-
-        // 2. Every 1.0s: check VRCFT processes + auto-rebind UDP 29765 if freed
-        if (now - _lastMaintenanceMono >= 1.0)
+        catch (Exception)
         {
-            _lastMaintenanceMono = now;
-            bool vrcftRunning = IsVrcftRunning();
-            _btnStopVrcft.Visibility = vrcftRunning ? Visibility.Visible : Visibility.Collapsed;
-
-            if (!_listener.IsPort29765Bound || !_listener.IsPort29763Bound)
-            {
-                _listener.TryBindMissingPorts();
-            }
+            host.Children.Clear();
+            _view?.Dispose();
+            _view = null;
+            _failed = true;
+            Require<Border>("Fallback").Visibility = Visibility.Visible;
+            Localize();
         }
-
-        // 3. Update live header status + 2D eye canvas + 8-channel bars
-        UpdateLiveTelemetryUi(now);
-
-        // 4. Advance 10-stage capture state machine
-        CalibrationTickState tick = _engine.Tick(now);
-        if (tick.Mode is CaptureMode.Prep or CaptureMode.Recording)
-        {
-            UpdateActiveStageUi(tick);
-        }
-
-        if (tick.JustCompleted)
-        {
-            FinalizeCapture();
-        }
-    }
-
-    private void UpdateLiveTelemetryUi(double now)
-    {
-        var inv = CultureInfo.InvariantCulture;
-        double hz = _engine.ComputeLiveHz(now);
-        bool streaming = _engine.IsStreamActive(now);
-
-        if (streaming)
-        {
-            string fmt = _engine.LastFormat == "StreamingHeader16" ? "Header16" : "BodyOnly";
-            _statusDot.Fill = BrushEmerald;
-            _statusPillBorder.BorderBrush = BrushEmerald;
-            _statusPillText.Text = $"Streaming · {hz.ToString("F1", inv)} Hz · {fmt}";
-            _portHintText.Text = $"已连接 UDP {_engine.LastPort} ({_engine.LastFormat}) · 实时数据流正常";
-        }
-        else if (!_listener.IsPort29765Bound)
-        {
-            _statusDot.Fill = BrushDanger;
-            _statusPillBorder.BorderBrush = BrushDanger;
-            _statusPillText.Text = "UDP 29765 已被占用 · Port Busy";
-            _portHintText.Text = "UDP 29765 被占用（通常是 VRCFaceTracking 正在运行）。请点击右上角“关闭 VRCFT”按钮，端口将在 1 秒内自动接管。";
-        }
-        else
-        {
-            _statusDot.Fill = BrushAmber;
-            _statusPillBorder.BorderBrush = BrushSlate;
-            _statusPillText.Text = "Waiting for UDP 29765 / 29763";
-            _portHintText.Text = "正在监听 UDP 29765 & 29763 · 请戴上 PICO Space Pro 并启动 SteamVR。";
-        }
-
-        _packetStatsText.Text = $"{_engine.TotalPacketsSeen} pkts · {hz.ToString("F1", inv)} Hz";
-
-        EyeTelemetrySnapshot snap = _engine.GetLatestTelemetry();
-
-        // Update 2D Eye-Gaze & Eyelid Visualizer
-        UpdateSingleEyeVisual(
-            snap.LeftGazeX, snap.LeftGazeY, snap.LeftBlink,
-            _leftIrisGlow, _leftPupilDot, _leftSpecDot, _leftUpperLid, _leftLowerLid);
-        UpdateSingleEyeVisual(
-            snap.RightGazeX, snap.RightGazeY, snap.RightBlink,
-            _rightIrisGlow, _rightPupilDot, _rightSpecDot, _rightUpperLid, _rightLowerLid);
-
-        _leftEyeReadoutText.Text = $"X {snap.LeftGazeX:+0.00;-0.00;+0.00}  Y {snap.LeftGazeY:+0.00;-0.00;+0.00}  Blink {snap.LeftBlink:0.00}";
-        _rightEyeReadoutText.Text = $"X {snap.RightGazeX:+0.00;-0.00;+0.00}  Y {snap.RightGazeY:+0.00;-0.00;+0.00}  Blink {snap.RightBlink:0.00}";
-        _eyeTelemetrySummaryText.Text = streaming ? $"Open L:{1f - snap.LeftBlink:0.00} R:{1f - snap.RightBlink:0.00}" : "Waiting...";
-
-        // Update 8-Channel Bars
-        _barEyeBlink.Value = snap.EyeBlinkBar;
-        _valEyeBlink.Text = $"{snap.LeftBlink:0.00}/{snap.RightBlink:0.00}";
-
-        _barEyeLookUd.Value = snap.EyeLookVerticalBar;
-        _valEyeLookUd.Text = $"{snap.EyeLookVerticalSigned:+0.00;-0.00;+0.00}";
-
-        _barEyeLookLr.Value = snap.EyeLookHorizontalBar;
-        _valEyeLookLr.Text = $"{snap.EyeLookHorizontalSigned:+0.00;-0.00;+0.00}";
-
-        _barJawOpen.Value = snap.JawOpen;
-        _valJawOpen.Text = $"{snap.JawOpen:0.00}";
-
-        _barMouthSmile.Value = snap.MouthSmile;
-        _valMouthSmile.Text = $"{snap.MouthSmile:0.00}";
-
-        _barMouthPucker.Value = snap.MouthPucker;
-        _valMouthPucker.Text = $"{snap.MouthPucker:0.00}";
-
-        _barCheekPuff.Value = snap.CheekPuff;
-        _valCheekPuff.Text = $"{snap.CheekPuff:0.00}";
-
-        _barTongueOut.Value = snap.TongueOut;
-        _valTongueOut.Text = $"{snap.TongueOut:0.00}";
-    }
-
-    private static void UpdateSingleEyeVisual(
-        float gazeX,
-        float gazeY,
-        float blink,
-        Ellipse irisGlow,
-        Ellipse pupilDot,
-        Ellipse specDot,
-        Rectangle upperLid,
-        Rectangle lowerLid)
-    {
-        const double center = 75.0;
-        const double maxTravel = 40.0;
-
-        // Note: WPF Canvas Y grows downward, so +gazeY moves upward (-Y)
-        double offsetX = Math.Clamp(gazeX, -1f, 1f) * maxTravel;
-        double offsetY = -Math.Clamp(gazeY, -1f, 1f) * maxTravel;
-
-        Canvas.SetLeft(irisGlow, center + offsetX - (irisGlow.Width * 0.5));
-        Canvas.SetTop(irisGlow, center + offsetY - (irisGlow.Height * 0.5));
-
-        Canvas.SetLeft(pupilDot, center + offsetX - (pupilDot.Width * 0.5));
-        Canvas.SetTop(pupilDot, center + offsetY - (pupilDot.Height * 0.5));
-
-        Canvas.SetLeft(specDot, center + offsetX + 2.0);
-        Canvas.SetTop(specDot, center + offsetY - 6.0);
-
-        // Animated upper/lower eyelid curtains closing smoothly with blink [0..1]
-        double clampedBlink = Math.Clamp(blink, 0f, 1f);
-        double upperHeight = clampedBlink * 92.0; // Upper lid covers slightly past midline
-        double lowerHeight = clampedBlink * 60.0;
-        upperLid.Height = upperHeight;
-        lowerLid.Height = lowerHeight;
-        Canvas.SetTop(lowerLid, 150.0 - lowerHeight);
-    }
-
-    private void UpdateActiveStageUi(CalibrationTickState tick)
-    {
-        var inv = CultureInfo.InvariantCulture;
-        bool isPrep = tick.Mode == CaptureMode.Prep;
-
-        _phaseBadgeBorder.BorderBrush = isPrep ? BrushAmber : BrushEmerald;
-        _phaseBadgeText.Foreground = isPrep ? BrushAmber : BrushEmerald;
-        _phaseBadgeText.Text = isPrep ? "PREP · 准备动作" : "RECORDING · 正在采集";
-
-        _stepIndicatorText.Text = $"Step {tick.StageIndex + 1} / {tick.TotalStages}  ({tick.TotalCapturedFrames} frames)";
-        _countdownText.Text = $"{tick.RemainingSeconds.ToString("0.0", inv)}s";
-        _countdownText.Foreground = isPrep ? BrushAmber : BrushEmerald;
-
-        _stageTitleText.Text = $"{tick.CurrentStage.TitleZh}  ·  {tick.CurrentStage.TitleEn}";
-        _stageTipText.Text = $"{tick.CurrentStage.TipZh}  /  {tick.CurrentStage.TipEn}";
-
-        _stageProgressBar.Value = tick.StageProgress01;
-        _stageProgressBar.Foreground = isPrep ? BrushAmber : BrushEmerald;
-        _overallProgressBar.Value = tick.OverallProgress01;
-    }
-
-    private void UpdateCaptureControlsState()
-    {
-        bool active = _engine.Mode is CaptureMode.Prep or CaptureMode.Recording;
-        _btnStartCapture.IsEnabled = !active;
-        _btnRedoStep.IsEnabled = active;
-        _btnCancelCapture.IsEnabled = active;
-        _userNoteBox.IsEnabled = !active;
-    }
-
-    private void ResetCaptureUiToIdle()
-    {
-        _phaseBadgeBorder.BorderBrush = BrushSky;
-        _phaseBadgeText.Foreground = BrushSky;
-        _phaseBadgeText.Text = "READY · 就绪";
-        _stepIndicatorText.Text = "Step 1 / 10";
-        _countdownText.Text = "50.0s";
-        _countdownText.Foreground = BrushSky;
-        _stageTitleText.Text = "准备开始 10 步标准表情采样 · Ready for 10-Stage Calibration";
-        _stageTipText.Text = "确认上方眼动与进度条有数值跳动后，点击下方按钮开始；每步 1.5 秒准备 + 3.5 秒保持，全程约 50 秒。";
-        _stageProgressBar.Value = 0;
-        _stageProgressBar.Foreground = BrushSky;
-        _overallProgressBar.Value = 0;
-        UpdateCaptureControlsState();
-    }
-
-    private void FinalizeCapture()
-    {
-        UpdateCaptureControlsState();
-        int totalFrames = _engine.GetTotalCapturedFrames();
-        if (totalFrames == 0)
-        {
-            MessageBox.Show(
-                _window,
-                "本次采样未收到任何面捕帧（0 frames）。\n请确认已佩戴 PICO Space Pro、开启 SteamVR 且 VRCFaceTracking 已关闭，然后重试。\n\nNo frames were captured. Please verify SteamVR & PICO Connect face tracking are active.",
-                "未采集到数据 / Zero Frames Captured",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            _engine.ResetToIdle();
-            ResetCaptureUiToIdle();
-            return;
-        }
-
-        try
-        {
-            IReadOnlyDictionary<string, IReadOnlyList<CalibrationPacketRecord>> snapshot = _engine.GetStageRecordsSnapshot();
-            CalibrationBundleResult bundle = CalibrationCaptureWriter.WriteAndPack(
-                _capturesDir,
-                snapshot,
-                _userNoteBox.Text);
-
-            _lastZipPath = bundle.ZipPath;
-            var inv = CultureInfo.InvariantCulture;
-            _completionStatsText.Text = $"已打包 {bundle.TotalFrames} 帧 · {bundle.DurationSec.ToString("F1", inv)}s · {bundle.AvgHz.ToString("F1", inv)} Hz";
-            _completionZipPathText.Text = bundle.ZipPath;
-
-            _captureCardPanel.Visibility = Visibility.Collapsed;
-            _completionCardPanel.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(
-                _window,
-                $"保存校准文件或生成 ZIP 时出错：\n{ex.Message}\n\nFailed to save calibration bundle.",
-                "保存失败 / Save Error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-            _engine.ResetToIdle();
-            ResetCaptureUiToIdle();
-        }
-    }
-
-    private void StopVrcftProcessesAndRebind()
-    {
-        try
-        {
-            foreach (string name in VrcftProcessNames)
-            {
-                foreach (Process proc in Process.GetProcessesByName(name))
-                {
-                    using (proc)
-                    {
-                        try
-                        {
-                            if (!proc.HasExited)
-                            {
-                                proc.CloseMainWindow();
-                            }
-                        }
-                        catch
-                        {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-
-            // Force-stop any remaining VRCFT processes after a brief grace window on a background task
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(700).ConfigureAwait(false);
-                foreach (string name in VrcftProcessNames)
-                {
-                    foreach (Process proc in Process.GetProcessesByName(name))
-                    {
-                        using (proc)
-                        {
-                            try
-                            {
-                                if (!proc.HasExited)
-                                {
-                                    proc.Kill(entireProcessTree: true);
-                                }
-                            }
-                            catch
-                            {
-                                // Ignore
-                            }
-                        }
-                    }
-                }
-
-                await Task.Delay(300).ConfigureAwait(false);
-                _listener.TryBindMissingPorts();
-            });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(_window, $"无法关闭 VRCFaceTracking：\n{ex.Message}", "Stop VRCFT", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private static bool IsVrcftRunning()
-    {
-        foreach (string name in VrcftProcessNames)
-        {
-            Process[] procs = Process.GetProcessesByName(name);
-            bool any = procs.Length > 0;
-            foreach (Process p in procs)
-            {
-                p.Dispose();
-            }
-
-            if (any)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 }

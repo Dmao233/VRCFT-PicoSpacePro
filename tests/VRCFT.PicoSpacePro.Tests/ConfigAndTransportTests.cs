@@ -56,6 +56,7 @@ public sealed class ConfigAndTransportTests
     {
         var cfg = new PicoSpaceProConfig
         {
+            CalibrationMode = CalibrationMode.Personal,
             Eye = new EyeConfig { GazeGainX = 99f, OpennessGamma = float.NaN },
             Channels = new Dictionary<string, ChannelCurveConfig>
             {

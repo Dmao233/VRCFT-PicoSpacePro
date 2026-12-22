@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using VRCFT.PicoSpacePro.Configuration;
 using VRCFT.PicoSpacePro.Mapping;
 using VRCFT.PicoSpacePro.Protocol;
@@ -49,45 +50,82 @@ public sealed class PspSignalPipeline
     private readonly EyeResolver _eyeResolver = new();
     private readonly TongueShaper _tongueShaper = new();
 
-    private PicoSpaceProConfig _config;
-    private ChannelCurveConfig[] _curveTable;
-    private bool[] _filterBypassTable;
-    private long _lastTimestampUs = long.MinValue;
+    private sealed class Settings(PicoSpaceProConfig config)
+    {
+        public readonly PicoSpaceProConfig Config = config;
+        public readonly CalibrationMode Mode = config.CalibrationMode;
+        public readonly int Nonce = config.RecenterNonce;
+        public readonly bool AutoFace = config.AutoFace;
+        public readonly ChannelCurveConfig[] Curves = config.BuildChannelCurveTable();
+        public readonly bool[] Bypass = config.BuildFilterBypassTable();
+    }
+
+    private Settings _active;
+    private Settings? _pending;
+    private long _timestamp, _receipt;
+    private WireProtocolKind _protocol;
+    private int _source;
+    private const float FirstDt = 1f / 90f;
+    public SessionCalibration Session { get; } = new();
+    public float LastDeltaSeconds { get; private set; }
 
     public PspSignalPipeline(PicoSpaceProConfig? initialConfig = null)
     {
-        for (int i = 0; i < _channelFilters.Length; i++)
-        {
-            _channelFilters[i] = new OneEuroFilter();
-        }
-
-        _config = initialConfig ?? ConfigPresets.CreatePspDefault();
-        _config.ValidateAndSanitize();
-        _curveTable = _config.BuildChannelCurveTable();
-        _filterBypassTable = _config.BuildFilterBypassTable();
+        for (int i = 0; i < _channelFilters.Length; i++) _channelFilters[i] = new OneEuroFilter();
+        var config = initialConfig ?? ConfigPresets.CreatePspDefault();
+        config.ValidateAndSanitize();
+        _active = new Settings(config);
     }
 
-    public PicoSpaceProConfig Config => _config;
+    public PicoSpaceProConfig Config => _active.Config;
 
-    public void ApplyConfig(PicoSpaceProConfig config)
+    // Producer publishes one fully built snapshot. Only the frame consumer touches filters.
+    public void QueueConfig(PicoSpaceProConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
         config.ValidateAndSanitize();
-        _config = config;
-        _curveTable = config.BuildChannelCurveTable();
-        _filterBypassTable = config.BuildFilterBypassTable();
+        Interlocked.Exchange(ref _pending, new Settings(config));
+    }
+
+    public bool ApplyPendingConfig()
+    {
+        var next = Interlocked.Exchange(ref _pending, null);
+        if (next == null) return false;
+        var old = _active;
+        _active = next;
+        bool recenter = next.Nonce != old.Nonce;
+        if (recenter || old.Mode != next.Mode)
+        {
+            ResetFilters();
+            Session.Reset(manual: recenter && next.Mode == CalibrationMode.Auto);
+            _timestamp = _receipt = 0;
+        }
+        else if (old.AutoFace != next.AutoFace)
+        {
+            Session.ResetFace();
+            foreach (var filter in _channelFilters) filter.Reset();
+        }
+        return true;
+    }
+
+    public void ApplyConfig(PicoSpaceProConfig config)
+    {
+        QueueConfig(config);
+        ApplyPendingConfig();
+    }
+
+    private void ResetFilters()
+    {
+        foreach (var filter in _channelFilters) filter.Reset();
+        _eyeResolver.Reset();
+        _tongueShaper.Reset();
     }
 
     public void Reset()
     {
-        for (int i = 0; i < _channelFilters.Length; i++)
-        {
-            _channelFilters[i].Reset();
-        }
-
-        _eyeResolver.Reset();
-        _tongueShaper.Reset();
-        _lastTimestampUs = long.MinValue;
+        ResetFilters();
+        Session.Reset();
+        _timestamp = _receipt = 0;
     }
 
     public ProcessedTrackingResult Process(
@@ -101,14 +139,35 @@ public sealed class PspSignalPipeline
         return result;
     }
 
-    public void ProcessFrame(
+    public bool ProcessFrame(
         PicoTrackingFrame frame,
         int hostMajorVersion,
         ExternalTongueSnapshot? externalTongue,
         ProcessedTrackingResult output)
     {
-        float dtSeconds = ComputeDeltaSeconds(frame.FaceTimestamp);
-        ProcessInto(frame.Shapes, dtSeconds, hostMajorVersion, externalTongue, output);
+        if (!frame.HasValidShapes || frame.FaceTimestamp <= 0) return false;
+        if (_timestamp != 0 && (frame.Protocol != _protocol || frame.SourceId != _source)) Reset();
+        long delta = frame.FaceTimestamp - _timestamp;
+        if (delta <= 0)
+        {
+            // Ignore delayed duplicates. A restarted clock begins a new epoch, but the
+            // backward packet itself must not contribute a calibration sample.
+            if (frame.IsClockResetFrom(_timestamp)) Reset();
+            return false;
+        }
+
+        double dt = _timestamp == 0 ? FirstDt : delta / 1_000_000_000d;
+        if (_receipt > 0 && frame.ReceivedStopwatchTicks > _receipt)
+        {
+            double elapsed = (frame.ReceivedStopwatchTicks - _receipt) / (double)Stopwatch.Frequency;
+            if (elapsed > 0.15) dt = Math.Max(elapsed, dt);
+        }
+        _timestamp = frame.FaceTimestamp;
+        _receipt = frame.ReceivedStopwatchTicks;
+        _source = frame.SourceId;
+        _protocol = frame.Protocol;
+        ProcessCore(frame.Shapes, (float)dt, hostMajorVersion, externalTongue, output, dt > 0.15, dt >= 5);
+        return true;
     }
 
     public void ProcessInto(
@@ -116,38 +175,64 @@ public sealed class PspSignalPipeline
         float dtSeconds,
         int hostMajorVersion,
         ExternalTongueSnapshot? externalTongue,
-        ProcessedTrackingResult output)
+        ProcessedTrackingResult output) =>
+        ProcessCore(rawShapes, dtSeconds, hostMajorVersion, externalTongue, output, dtSeconds > 0.15f, dtSeconds >= 5f);
+
+    private void ProcessCore(ReadOnlySpan<float> rawShapes, float dtSeconds, int hostMajorVersion,
+        ExternalTongueSnapshot? externalTongue, ProcessedTrackingResult output, bool gap, bool disconnected)
     {
         if (rawShapes.Length < PicoShapeConstants.ShapeCount)
         {
             throw new ArgumentException($"Expected at least {PicoShapeConstants.ShapeCount} shapes.", nameof(rawShapes));
         }
 
-        PicoSpaceProConfig cfg = _config;
-        ChannelCurveConfig[] curves = _curveTable;
-        bool[] bypass = _filterBypassTable;
-        float[] working = output.ProcessedPicoShapes;
+        LastDeltaSeconds = dtSeconds;
+        if (gap)
+        {
+            ResetFilters();
+            if (disconnected) Session.Reset();
+            else Session.ClearUnconfirmed();
+            dtSeconds = FirstDt;
+        }
 
-        // Stage 1: Baseline offset, deadzone rescaling, and non-linear response curve
+        var cfg = _active.Config;
+        bool raw = _active.Mode == CalibrationMode.Raw;
+        bool auto = _active.Mode == CalibrationMode.Auto;
+        bool[] bypass = _active.Bypass;
+        float[] working = output.ProcessedPicoShapes;
+        if (auto && float.IsFinite(dtSeconds) && dtSeconds > 0 && PicoShapeConstants.IsValid(rawShapes))
+            Session.Update(rawShapes, dtSeconds, _active.AutoFace);
+
+        // Stage 1. The signal paths are exclusive, even for programmatic configs.
+        float smile = 0;
         for (int i = 0; i < PicoShapeConstants.ShapeCount; i++)
         {
-            working[i] = ApplyChannelCurve(rawShapes[i], curves[i]);
+            var shape = (PicoShape)i;
+            float v = _active.Mode switch
+            {
+                CalibrationMode.Raw => rawShapes[i],
+                CalibrationMode.Auto => Session.Normalize(i, rawShapes[i]),
+                CalibrationMode.Personal when !PicoShapeConstants.IsFaceCurve(shape) => rawShapes[i],
+                _ => ApplyChannelCurve(rawShapes[i], _active.Curves[i])
+            };
+            if (shape is PicoShape.MouthSmileL or PicoShape.MouthSmileR) smile = MathF.Max(smile, v);
+            working[i] = auto ? Session.Shape(shape, v) : v;
         }
 
         // Stage 2: Soft left/right symmetry blending
-        if (cfg.Symmetry.Enabled && cfg.Symmetry.BlendFactor > 0f)
+        if (!raw && cfg.Symmetry.Enabled && cfg.Symmetry.BlendFactor > 0f)
         {
             ApplySymmetry(working, cfg.Symmetry);
         }
 
         // Stage 3: Coupling guards
-        if (cfg.Coupling.Enabled)
+        if (!raw && cfg.Coupling.Enabled)
         {
             ApplyCouplingGuards(working, cfg.Coupling);
         }
 
         // Stage 4: Adaptive One-Euro filtering
-        if (cfg.Filter.Enabled)
+        if (!raw && cfg.Filter.Enabled)
         {
             for (int i = 0; i < PicoShapeConstants.ShapeCount; i++)
             {
@@ -161,13 +246,23 @@ public sealed class PspSignalPipeline
             }
         }
 
+        // Each independent low-pass may retain a tail after direction reversal.
+        if (!raw && cfg.Coupling.Enabled && cfg.Coupling.MouthLeftRightDifferential &&
+            cfg.Coupling.MouthLeftRightDifferentialStrength > 0)
+        {
+            float diff = working[(int)PicoShape.MouthLeft] - working[(int)PicoShape.MouthRight];
+            working[(int)PicoShape.MouthLeft] = MathF.Max(0, diff);
+            working[(int)PicoShape.MouthRight] = MathF.Max(0, -diff);
+        }
+
         // Stage 5: Continuous TongueOut shaping + dropout hold/hysteresis
-        float shapedTongue = _tongueShaper.Process(working[(int)PicoShape.TongueOut], cfg.Tongue, dtSeconds);
+        float shapedTongue = raw ? working[(int)PicoShape.TongueOut] : _tongueShaper.Process(working[(int)PicoShape.TongueOut], cfg.Tongue, dtSeconds);
         working[(int)PicoShape.TongueOut] = shapedTongue;
 
         // Stage 6: Eye gaze, openness, and host-version-aware pupil convention
-        float maxFaceActivity = ComputeMaxFaceActivity(working);
-        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion, maxFaceActivity);
+        float maxFaceActivity = _active.Mode == CalibrationMode.Legacy ? ComputeMaxFaceActivity(working) : 0;
+        float bonus = cfg.SmileBlinkCompensation ? MathF.Min(cfg.SmileBlinkCap, cfg.SmileBlinkSlope * smile) : 0;
+        ResolvedEyesResult eyes = _eyeResolver.Resolve(working, cfg.Eye, dtSeconds, hostMajorVersion, maxFaceActivity, _active.Mode, Session, bonus);
         output.LeftEye = eyes.Left;
         output.RightEye = eyes.Right;
 
@@ -222,7 +317,7 @@ public sealed class PspSignalPipeline
             float left = shapes[(int)leftIdx];
             float right = shapes[(int)rightIdx];
             float delta = MathF.Abs(left - right);
-            if (delta >= maxDelta)
+            if (left <= 0 || right <= 0 || delta >= maxDelta)
             {
                 continue;
             }
@@ -305,50 +400,5 @@ public sealed class PspSignalPipeline
         }
 
         return max;
-    }
-
-    private float ComputeDeltaSeconds(long sourceTimestamp)
-    {
-        const float defaultDt = 1f / 90f;
-        if (sourceTimestamp <= 0)
-        {
-            return defaultDt;
-        }
-
-        long prev = _lastTimestampUs;
-        _lastTimestampUs = sourceTimestamp;
-
-        if (prev == long.MinValue)
-        {
-            return defaultDt;
-        }
-
-        long diff = sourceTimestamp - prev;
-        if (diff <= 0)
-        {
-            return defaultDt;
-        }
-
-        // Auto-scale nanoseconds (PICO Connect 20.x ~11_100_000 ns/frame), microseconds (~11_100 us), or milliseconds (~11 ms).
-        float dt;
-        if (diff > 500_000L)
-        {
-            dt = diff / 1_000_000_000f;
-        }
-        else if (diff > 500L)
-        {
-            dt = diff / 1_000_000f;
-        }
-        else
-        {
-            dt = diff / 1_000f;
-        }
-
-        if (dt <= 0f || dt > 1.0f)
-        {
-            return defaultDt;
-        }
-
-        return Math.Clamp(dt, 1f / 1000f, 0.25f);
     }
 }
