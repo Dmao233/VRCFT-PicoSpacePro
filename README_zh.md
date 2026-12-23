@@ -60,7 +60,7 @@
 | 眼睛 | 双眼合成信号：强对齐，平滑 30 Hz 阶梯，单眼闭合保护时间长 | 每只眼一个相机：眨眼和视线各自独立，保留自然会聚，眼球转动更跟手 |
 | 单眼眨眼 | 固件把双眼误报成半闭时，保持住眨眼状态 | 闭上的眼睛跟随睁开那只，双眼真的半闭时如实呈现 |
 | 笑容 | 较强的笑眼防眯补偿 | 温和补偿，大笑时不会瞪眼 |
-| 面部 | 与 v1.4.1 相同 | 能学会偏高的静息下巴位置，说话、微笑、拢唇、撅嘴、脸颊和舌头的曲线更柔和 |
+| 面部 | 曲线与 v1.4.1 相同；自动学习静息下巴的通用门限放宽到 `0.28`，读数仍偏高时可直接用引导校准 | 同样能学会偏高的静息下巴位置；说话、微笑、拢唇、撅嘴、脸颊和舌头的曲线更柔和 |
 
 **PICO Space Pro 用户可以放心更新**：24 万帧测试中，输出与 v1.4.1 逐位一致。
 
@@ -129,6 +129,7 @@ Studio 是可选的辅助工具，不装它，模块的追踪效果也完全一�
 
 1. 前往 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载 **`PspCalibrationStudio-win-x64.zip`** 并完整解压。
 2. 双击运行 **`PspCalibrationStudio.exe`**（内置两款头显的 `v1.5.1` 离线模块包与 Edge WebView2 界面，无需安装 .NET 或 Python）。首次运行若被系统拦截或无反应，请右键 `PspCalibrationStudio.exe` → **属性** → 勾选底部 **解除锁定**，或检查 Windows Defender / 杀毒软件放行。
+   > 如果双击后完全没有反应，也没有任何错误窗口，多半是 Windows 10 的补丁太旧（事件查看器里会看到 `0x80131506`）。请改用新版 Studio，或先把 Windows 更新到最新。VRCFT 6.0 同样基于 .NET 10，如果它也无法启动，请更新 Windows。
 3. 在首页 **模块管理** 选好头显并点击 **安装**，Studio 会自动匹配你的 VRCFT 版本、备份其他 PICO 模块并核对 PICO Connect 配置（`faceTrackingMode = 1`、`faceTrackingTransferProtocol = 2`）。
 4. 在 PICO Connect 中连接头显 → 启动 **SteamVR** → 打开 **VRCFaceTracking** → 进 VRChat 放松面部并平视 2–3 秒即可自动完成会话校准。
 5. 只有你自己戴的话，校准一两次就够了：在 Studio 的 **镜前调参** 点击 **固化并关闭自动校准**，之后不会再自动重校。
@@ -240,7 +241,7 @@ Studio 是可选的辅助工具，不装它，模块的追踪效果也完全一�
 <summary><strong>2. PICO Connect 已经连上但 VRCFT 一直收不到面捕数据？</strong></summary>
 
 请确认：
-1. PICO Connect / PICO Connect TMP 的 `%APPDATA%\PICO Connect\settings.json` 中 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`（实测 PICO Connect TMP 20.6.7 写入 `mode = 2` 会被重置为 `0`，本工具已强制锁定 `mode = 1`）；
+1. PICO Connect / PICO Connect TMP 的 `%APPDATA%\PICO Connect\settings.json` 中 `lab.faceTrackingMode = 1` 且 `lab.faceTrackingTransferProtocol = 2`（实测 PICO Connect TMP 20.6.7 写入 `mode = 2` 会被重置为 `0`，本工具已强制锁定 `mode = 1`）。修改 `settings.json`（或用 Studio 修复）前，请先彻底退出 PICO Connect（含系统托盘），否则改动可能被覆盖；改完后必须重新启动 PICO Connect 才会生效；
 2. 启动顺序为 **PICO Connect 连接头显 → 启动 SteamVR → 启动 VRCFaceTracking**；
 3. 如果装了 Studio，打开它的 **系统诊断** 页签，4 项检查会直接指出具体卡点。
 

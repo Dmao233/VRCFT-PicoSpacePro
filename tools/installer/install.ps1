@@ -37,6 +37,7 @@ $BackupRoot = Join-Path $VrcftAppData "Backup"
 $Timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $ReplacedBackupDir = Join-Path $BackupRoot ("ReplacedPicoModules_" + $Timestamp)
 $RunningHostDirs = New-Object System.Collections.Generic.List[string]
+$PicoConnectFollowUp = ""  # "updated" or "skipped" once settings.json needed a change
 
 $KnownConflictIds = @(
     "4d885bd8-e97f-4e0d-be40-55c8503e0620", # Pico4SAFT
@@ -818,6 +819,67 @@ function Configure-LiveJson {
     }
 }
 
+function Get-PicoConnectProcesses {
+    return @(Get-Process -Name @("PICO Connect", "PICOConnect", "PICO Connect TMP", "PICOConnectTMP") -ErrorAction SilentlyContinue)
+}
+
+# Reads one settings.json and prepares the fix in memory. Writes nothing.
+function Read-PicoConnectSettings {
+    param([string]$Path)
+    $obj = Get-Content -Path $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($null -eq $obj) { throw "settings.json is empty / 文件为空" }
+    if ($null -eq $obj.PSObject.Properties["lab"] -or $null -eq $obj.lab) {
+        $obj | Add-Member -MemberType NoteProperty -Name "lab" -Value (New-Object PSObject) -Force
+    }
+    $needsUpdate = ($obj.lab.faceTrackingMode -ne 1) -or ($obj.lab.faceTrackingTransferProtocol -ne 2)
+    if ($needsUpdate) {
+        $obj.lab | Add-Member -MemberType NoteProperty -Name "faceTrackingMode" -Value 1 -Force
+        $obj.lab | Add-Member -MemberType NoteProperty -Name "faceTrackingTransferProtocol" -Value 2 -Force
+    }
+    return @{ Settings = $obj; NeedsUpdate = $needsUpdate }
+}
+
+# True when PICO Connect is not running, or the user agreed to close it and it is gone.
+function Confirm-PicoConnectClosed {
+    if ((Get-PicoConnectProcesses).Count -eq 0) { return $true }
+
+    Write-Warn "PICO Connect 正在运行，直接改配置不会生效，且退出时可能被覆盖。"
+    Write-Warn "PICO Connect is running: a change made now has no effect and may be overwritten when it exits."
+    if ($Force) {
+        Write-Warn "非交互模式 (-Force) 不会关闭 PICO Connect，以免中断串流 / -Force never closes PICO Connect, so your stream is not interrupted."
+        return $false
+    }
+
+    Write-Host ""
+    Write-Host "  关闭 PICO Connect 会使当前串流短暂断开，请选择 / Closing PICO Connect briefly disconnects the current stream:" -ForegroundColor White
+    Write-Host "    [1] 关闭 PICO Connect 并立即备份修复（完成后请重新启动 PICO Connect）" -ForegroundColor Cyan
+    Write-Host "        Close PICO Connect, back up and fix now (start it again afterwards)" -ForegroundColor Gray
+    Write-Host "    [2] 跳过此步，我稍后自行彻底退出 PICO Connect（含系统托盘）再处理" -ForegroundColor Cyan
+    Write-Host "        Skip. I will fully exit PICO Connect (including the tray icon) later" -ForegroundColor Gray
+    while ($true) {
+        $pick = Read-Host "  输入选项 [1/2] (默认 / Default: 2)"
+        if ([string]::IsNullOrWhiteSpace($pick) -or $pick.Trim() -eq "2") { return $false }
+        if ($pick.Trim() -eq "1") { break }
+        Write-Host "  请输入 1 或 2 / Please enter 1 or 2" -ForegroundColor DarkYellow
+    }
+
+    foreach ($p in (Get-PicoConnectProcesses)) {
+        try { $null = $p.CloseMainWindow() } catch { }
+    }
+    Start-Sleep -Milliseconds 2000
+    # Closing the window can leave it in the tray.
+    foreach ($p in (Get-PicoConnectProcesses)) {
+        try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { }
+    }
+    Start-Sleep -Milliseconds 800
+    if ((Get-PicoConnectProcesses).Count -gt 0) {
+        Write-Warn "未能完全关闭 PICO Connect / PICO Connect could not be closed completely."
+        return $false
+    }
+    Write-Ok "已关闭 PICO Connect / PICO Connect closed."
+    return $true
+}
+
 function Configure-PicoConnectSettings {
     Write-Step "6/6" "检查 PICO Connect 面捕协议配置 / Checking PICO Connect settings.json..."
     if ($SkipPicoConfig) {
@@ -831,39 +893,33 @@ function Configure-PicoConnectSettings {
     )
 
     $foundAny = $false
+    $closed = $null
     foreach ($sp in $settingsPaths) {
         if (-not (Test-Path $sp)) { continue }
         $foundAny = $true
         try {
-            $raw = Get-Content -Path $sp -Raw -Encoding UTF8
-            $obj = $raw | ConvertFrom-Json
-
-            $hasLab = ($null -ne $obj.PSObject.Properties["lab"])
-            if (-not $hasLab -or $null -eq $obj.lab) {
-                $labObj = New-Object PSObject
-                $labObj | Add-Member -MemberType NoteProperty -Name "faceTrackingMode" -Value 1 -Force
-                $labObj | Add-Member -MemberType NoteProperty -Name "faceTrackingTransferProtocol" -Value 2 -Force
-                $obj | Add-Member -MemberType NoteProperty -Name "lab" -Value $labObj -Force
-                $needsUpdate = $true
-            } else {
-                $curMode = $obj.lab.faceTrackingMode
-                $curProto = $obj.lab.faceTrackingTransferProtocol
-                $needsUpdate = ($curMode -ne 1) -or ($curProto -ne 2)
-                if ($needsUpdate) {
-                    $obj.lab | Add-Member -MemberType NoteProperty -Name "faceTrackingMode" -Value 1 -Force
-                    $obj.lab | Add-Member -MemberType NoteProperty -Name "faceTrackingTransferProtocol" -Value 2 -Force
+            $state = Read-PicoConnectSettings -Path $sp
+            if ($state.NeedsUpdate) {
+                if ($null -eq $closed) { $closed = Confirm-PicoConnectClosed }
+                if (-not $closed) {
+                    $script:PicoConnectFollowUp = "skipped"
+                    Write-Warn "未修改 / Not changed: $sp"
+                    continue
                 }
+                # PICO Connect may have saved its settings while closing.
+                $state = Read-PicoConnectSettings -Path $sp
             }
 
-            if ($needsUpdate) {
+            if ($state.NeedsUpdate) {
                 New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
                 $tag = if ($sp -match 'TMP') { "PICO_Connect_TMP" } else { "PICO_Connect" }
                 $bak = Join-Path $BackupRoot ($tag + "_settings_" + $Timestamp + ".json")
                 Copy-Item -Path $sp -Destination $bak -Force
 
-                $newJson = $obj | ConvertTo-Json -Depth 20
+                $newJson = $state.Settings | ConvertTo-Json -Depth 20
                 Write-Utf8NoBom -Path $sp -Content $newJson
                 Write-Ok "已更新 $sp -> lab.faceTrackingMode=1, lab.faceTrackingTransferProtocol=2 (备份: $bak)"
+                if ($script:PicoConnectFollowUp -ne "skipped") { $script:PicoConnectFollowUp = "updated" }
             } else {
                 Write-Ok "配置已正确 / Already valid: $sp (mode=1, protocol=2)"
             }
@@ -874,6 +930,13 @@ function Configure-PicoConnectSettings {
 
     if (-not $foundAny) {
         Write-Info "未找到本地 PICO Connect settings.json，安装 PICO Connect 后可在设置中开启面部追踪 / PICO Connect settings.json not found."
+    }
+    if ($closed -or $script:PicoConnectFollowUp -eq "updated") {
+        Write-Warn "请重新打开 PICO Connect 使新配置生效 / Start PICO Connect again to apply the new settings."
+    }
+    if ($script:PicoConnectFollowUp -eq "skipped") {
+        Write-Warn "请彻底退出 PICO Connect（含系统托盘），再重跑本安装脚本，或手动把 lab.faceTrackingMode 改为 1、lab.faceTrackingTransferProtocol 改为 2，然后重新打开 PICO Connect。"
+        Write-Warn "Fully exit PICO Connect (including the tray icon), then run this installer again or set both values by hand, and start PICO Connect again."
     }
 }
 
@@ -907,6 +970,10 @@ try {
     }
     Write-Host ""
     Write-Host "  下一步 / Next Steps:" -ForegroundColor Cyan
+    if ($PicoConnectFollowUp -eq "skipped") {
+        Write-Host "    0. PICO Connect 配置尚未修改，面捕可能收不到数据，请先按上面第 6 步的提示处理。" -ForegroundColor Yellow
+        Write-Host "       PICO Connect settings were not changed, so tracking data may not arrive. Follow the notes in step 6 first." -ForegroundColor Yellow
+    }
     Write-Host "    1. 打开 PICO Connect 连接 PICO Space Pro，并启动 SteamVR。" -ForegroundColor White
     Write-Host "       Connect PICO Space Pro via PICO Connect & launch SteamVR." -ForegroundColor Gray
     Write-Host "    2. 启动 VRCFaceTracking，确认 'PICO Space Pro' 模块卡片显示 Eye & Face 绿色激活。" -ForegroundColor White

@@ -134,7 +134,8 @@ def open_sockets(ports: tuple[int, ...]) -> list[tuple[int, socket.socket]]:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setblocking(False)
         try:
-            s.bind(("0.0.0.0", p))
+            # PICO Connect sends to this PC only. Loopback also avoids the Windows Firewall prompt.
+            s.bind(("127.0.0.1", p))
         except OSError as exc:
             for _, opened in socks:
                 opened.close()
@@ -482,6 +483,18 @@ def cmd_probe(args: argparse.Namespace) -> int:
             s.close()
 
 
+def wait_for_enter() -> bool:
+    """Let the user move the window and look straight ahead before the neutral stage. False when stdin is closed."""
+    print("\n请先将窗口移至屏幕正前方并放松平视，准备好后按 Enter 开始 10 步采样。")
+    print("Move this window straight ahead of you, relax and look forward, then press Enter to start.", flush=True)
+    try:
+        input()
+    except EOFError:
+        print("[结果] 无法读取键盘输入。自动化调用请加 --no-wait-enter。/ No keyboard input; use --no-wait-enter.")
+        return False
+    return True
+
+
 def cmd_sample(args: argparse.Namespace) -> int:
     socks = open_sockets(PORTS_DEFAULT)
     try:
@@ -489,11 +502,14 @@ def cmd_sample(args: argparse.Namespace) -> int:
         if not first:
             print("[结果] 超时未收到任何面捕 UDP 包。")
             return 2
+        if not args.no_wait_enter and not wait_for_enter():
+            return 2
+        drain_packets(socks, 0.0)  # discard packets queued while waiting
 
         all_records: list[dict[str, Any]] = []
         stage_map: dict[str, list[dict[str, Any]]] = {}
 
-        print("\n=== 开始 10 步标准表情采样（自动倒计时，无需碰键盘）===")
+        print("\n=== 开始 10 步标准表情采样（自动倒计时，之后无需碰键盘）===")
         for idx, (key, title, tip) in enumerate(SAMPLE_STAGES, 1):
             print(f"\n[{idx}/{len(SAMPLE_STAGES)}] 下一动作：{title} —— {tip}", flush=True)
             prep_end = time.monotonic() + args.prep
@@ -583,6 +599,7 @@ def main() -> int:
     p_sample.add_argument("--wait", type=float, default=90.0, help="等待首包超时秒数")
     p_sample.add_argument("--prep", type=float, default=3.0, help="每步准备倒计时秒数")
     p_sample.add_argument("--hold", type=float, default=3.5, help="每步采样持续秒数")
+    p_sample.add_argument("--no-wait-enter", action="store_true", help="收到首包后不等待回车，直接开始（自动化调用）")
     p_sample.add_argument("--out", default=str(Path(__file__).resolve().parent / "captures"), help="输出目录")
     p_sample.set_defaults(func=cmd_sample)
 

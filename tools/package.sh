@@ -150,7 +150,6 @@ package_oneclick() {
   cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
   cp "${INSTALLER_DIR}/Sample_For_Calibration.bat" "${stage_dir}/calibration/"
   cp "${REPO_ROOT}/tools/calibration/Sample_For_Calibration.ps1" "${stage_dir}/calibration/"
-  cp "${REPO_ROOT}/tools/psp_face_probe.py" "${stage_dir}/calibration/"
 
   for tfm in net10.0 net7.0; do
     stage_module "PicoSpacePro" "${tfm}" "${stage_dir}/payload/${tfm}"
