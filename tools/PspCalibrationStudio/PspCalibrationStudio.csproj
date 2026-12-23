@@ -10,6 +10,9 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <SelfContained>true</SelfContained>
+    <!-- Hardware shadow stacks stop .NET 10 at startup on Windows 10 without later updates. Keep this here:
+         passed on the command line, an incremental publish can reuse an apphost that still has the flag. -->
+    <CetCompat>false</CetCompat>
     <PublishDocumentationFiles>false</PublishDocumentationFiles>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

@@ -21,6 +21,26 @@ def check(condition, message):
         raise SystemExit("[package] " + message)
 
 
+def cet_compatible(pe):
+    """True when the exe asks Windows for hardware shadow stacks, which stops .NET on unpatched Windows 10."""
+    nt, = struct.unpack_from("<I", pe, 0x3C)
+    sections, = struct.unpack_from("<H", pe, nt + 6)
+    optional_size, = struct.unpack_from("<H", pe, nt + 20)
+    debug_rva, debug_size = struct.unpack_from("<II", pe, nt + 24 + 112 + 6 * 8)
+    for i in range(sections):
+        size, start, raw_size, raw = struct.unpack_from("<IIII", pe, nt + 24 + optional_size + i * 40 + 8)
+        if start <= debug_rva < start + max(size, raw_size):
+            entries = raw + debug_rva - start
+            break
+    else:
+        raise SystemExit("[package] Studio debug directory not found")
+    for i in range(debug_size // 28):
+        kind, size, _, raw = struct.unpack_from("<IIII", pe, entries + i * 28 + 12)
+        if kind == 20 and size >= 4:  # Extended DLL characteristics. Bit 0 is CET compatible.
+            return bool(struct.unpack_from("<I", pe, raw)[0] & 1)
+    return False
+
+
 def read_bundle(exe):
     # .NET bundle header marker. The preceding pointer and manifest integers are little-endian.
     marker = bytes.fromhex("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
@@ -116,6 +136,7 @@ for source in ["module.json", "src/VRCFT.Pico4Pro/module.json", "tools/PspCalibr
                "tools/PspCalibrationStudio.Core/CalibrationConstants.cs", "README.md", "README_zh.md"]:
     check(version in (root / source).read_text(encoding="utf-8"), "Version mismatch in " + source)
 exe = (out / "PspCalibrationStudio-win-x64/PspCalibrationStudio.exe").read_bytes()
+check(not cet_compatible(exe), "Studio is marked CET compatible and would not start on older Windows 10")
 bundle, native = read_bundle(exe)
 image = bundle["PspCalibrationStudio.dll"]
 scan_private("PspCalibrationStudio.exe", exe)
@@ -181,6 +202,8 @@ for headset, module_id in headsets.items():
                 for name in package.namelist():
                     oneclick[f"payload/{tfm}/{name}"] = package.read(name)
 compare_zip(out / "VRCFT-PicoSpacePro-Windows-OneClick.zip", oneclick)
+with zipfile.ZipFile(out / "VRCFT-PicoSpacePro-Windows-OneClick.zip") as package:
+    check("calibration/psp_face_probe.py" not in package.namelist(), "Developer probe script in the OneClick ZIP")
 archives = sorted(out.glob("*.zip"))
 check(len(archives) == 6, f"Expected six archives, found {len(archives)}")
 files = 0

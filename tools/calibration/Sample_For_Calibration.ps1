@@ -74,18 +74,19 @@ $Script:LrPairs = @(
 
 # Canonical 10 calibration stages (100% aligned with psp_face_probe.py & ReplayAnalyzer.cs)
 $Script:SampleStages = @(
-    @{ Key = "neutral";      TitleZh = "放松静息";     TitleEn = "Neutral Rest";        TipZh = "目视正前方，完全放松面部、自然闭嘴";       TipEn = "Look straight ahead, relax face & close mouth naturally" },
+    @{ Key = "neutral";      TitleZh = "放松静息";     TitleEn = "Neutral Rest";        TipZh = "目视正前方，完全放松面部、自然闭嘴";       TipEn = "Look straight ahead, relax face & close mouth naturally"; PrepSec = 3.0 },
     @{ Key = "blink_squint"; TitleZh = "闭眼与眯眼";   TitleEn = "Blink & Squint";      TipZh = "先自然闭眼 1 秒，再用力眯眼";             TipEn = "Close eyes firmly for 1s, then squint tightly" },
     @{ Key = "eye_wide";     TitleZh = "睁大眼睛";     TitleEn = "Eye Wide";            TipZh = "尽量睁大双眼";                           TipEn = "Open both eyes as wide as possible" },
     @{ Key = "brow_up";      TitleZh = "挑眉";         TitleEn = "Brow Up";             TipZh = "用力向上抬起双眉";                       TipEn = "Raise both eyebrows upward" },
     @{ Key = "brow_down";    TitleZh = "皱眉";         TitleEn = "Brow Down";           TipZh = "用力向下皱紧双眉";                       TipEn = "Furrow and lower both eyebrows" },
-    @{ Key = "eye_gaze";     TitleZh = "眼球四向转动"; TitleEn = "Eye Gaze 4-Way";      TipZh = "眼球依次向上、下、左、右看到极限";         TipEn = "Look up, down, left, and right to full range" },
-    @{ Key = "jaw_open";     TitleZh = "张大嘴";       TitleEn = "Jaw Open";            TipZh = "大幅度张开下巴（发“啊”音）";             TipEn = "Open jaw wide (say 'Ah')" },
+    @{ Key = "eye_gaze";     TitleZh = "眼球四向转动"; TitleEn = "Eye Gaze 4-Way";      TipZh = "眼球依次向上、下、左、右看到极限，每个方向约 1.5 秒"; TipEn = "Look up, down, left, and right to full range, about 1.5s each"; HoldSec = 6.0 },
+    @{ Key = "jaw_open";     TitleZh = "张大嘴";       TitleEn = "Jaw Open";            TipZh = "大幅度张开下巴（发「啊」音）";             TipEn = "Open jaw wide (say 'Ah')" },
     @{ Key = "smile";        TitleZh = "微笑 / 大笑";  TitleEn = "Smile";               TipZh = "用力微笑、嘴角向两侧上方拉起";             TipEn = "Smile widely, lifting both mouth corners" },
     @{ Key = "pucker_puff";  TitleZh = "撅嘴与鼓腮";   TitleEn = "Pucker & Cheek Puff"; TipZh = "先用力嘟嘴/撅嘴，再鼓起双颊";             TipEn = "Pucker lips tightly, then puff both cheeks" },
     @{ Key = "tongue_misc";  TitleZh = "吐舌与抿嘴";   TitleEn = "Tongue & Lip Press";  TipZh = "用力伸出舌头，最后轻抿双唇";               TipEn = "Stick tongue out fully, then lightly press lips" }
 )
 
+# Defaults per stage. PrepSec / HoldSec on a stage override them.
 $Script:PrepDurationSec = 1.5
 $Script:HoldDurationSec = 3.5
 
@@ -724,11 +725,12 @@ function Start-UdpListeners {
     Close-UdpListeners
     $Script:LastBindError = ""
 
+    # PICO Connect sends to this PC only. Loopback also avoids the Windows Firewall prompt.
     foreach ($p in @(29765, 29763)) {
         try {
             $udp = New-Object System.Net.Sockets.UdpClient
             $udp.Client.ReceiveBufferSize = 262144
-            $udp.Client.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, $p)))
+            $udp.Client.Bind((New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Loopback, $p)))
             [void]$Script:UdpClients.Add(@{ Port = $p; Client = $udp })
             if ($p -eq 29765) { $Script:Port29765Bound = $true }
             if ($p -eq 29763) { $Script:Port29763Bound = $true }
@@ -1215,7 +1217,7 @@ function Update-ConnectionHeader {
         if ($isStreaming) {
             $StartCaptureBtn.IsEnabled = $true
             $StageTitleText.Text = "头显数据流已就绪 / Ready to Capture"
-            $StageTipText.Text = "先做几个眨眼、张嘴、微笑确认上方进度条正常跳动，然后点击「开始 1 分钟采样 / Start Capture」。"
+            $StageTipText.Text = "先把本窗口移到屏幕正前方，再做几个眨眼、张嘴、微笑，确认进度条会跳动。点击「开始 1 分钟采样」后立即平视正前方，3 秒后开始第 1 步。 / Move this window straight ahead of you, check that the bars move, then click Start Capture and look straight ahead. Step 1 starts after 3 seconds."
         } else {
             $StartCaptureBtn.IsEnabled = $false
             $StageTitleText.Text = "等待面捕数据流 / Waiting for Stream..."
@@ -1270,6 +1272,17 @@ function Update-PreviewBars {
     $tongue = Clamp-Unit ([double]$s[51])
     $BarTongue.Value = $tongue
     $ValTongue.Text = $tongue.ToString("0.00", $Script:Culture)
+}
+
+function Get-StageSeconds {
+    param([int]$StageIdx, [string]$Phase)
+    $st = $Script:SampleStages[$StageIdx]
+    if ($Phase -eq "Prep") {
+        if ($st.ContainsKey("PrepSec")) { return [double]$st.PrepSec }
+        return [double]$Script:PrepDurationSec
+    }
+    if ($st.ContainsKey("HoldSec")) { return [double]$st.HoldSec }
+    return [double]$Script:HoldDurationSec
 }
 
 function Enter-StagePrep {
@@ -1417,18 +1430,20 @@ function Advance-CaptureState {
 
     if ($Script:CaptureMode -eq "Prep") {
         $elapsed = $NowMono - $Script:PhaseStartMono
-        $rem = [Math]::Max(0.0, $Script:PrepDurationSec - $elapsed)
+        $duration = Get-StageSeconds -StageIdx $Script:CurrentStageIndex -Phase "Prep"
+        $rem = [Math]::Max(0.0, $duration - $elapsed)
         $CountdownText.Text = $rem.ToString("0.0", $Script:Culture)
-        $StageProgressBar.Value = [Math]::Min(100.0, ($elapsed / $Script:PrepDurationSec) * 100.0)
-        if ($elapsed -ge $Script:PrepDurationSec) {
+        $StageProgressBar.Value = [Math]::Min(100.0, ($elapsed / $duration) * 100.0)
+        if ($elapsed -ge $duration) {
             Enter-StageRecording
         }
     } elseif ($Script:CaptureMode -eq "Recording") {
         $elapsed = $NowMono - $Script:PhaseStartMono
-        $rem = [Math]::Max(0.0, $Script:HoldDurationSec - $elapsed)
+        $duration = Get-StageSeconds -StageIdx $Script:CurrentStageIndex -Phase "Hold"
+        $rem = [Math]::Max(0.0, $duration - $elapsed)
         $CountdownText.Text = $rem.ToString("0.0", $Script:Culture)
-        $StageProgressBar.Value = [Math]::Min(100.0, ($elapsed / $Script:HoldDurationSec) * 100.0)
-        if ($elapsed -ge $Script:HoldDurationSec) {
+        $StageProgressBar.Value = [Math]::Min(100.0, ($elapsed / $duration) * 100.0)
+        if ($elapsed -ge $duration) {
             $stKey = $Script:SampleStages[$Script:CurrentStageIndex].Key
             $copyBuf = New-Object System.Collections.ArrayList
             foreach ($item in $Script:CurrentStageBuffer) {

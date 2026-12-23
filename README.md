@@ -60,7 +60,7 @@ Both modules are built from the same source, and each one is a single DLL with i
 | Eyes | One combined eye signal: strong alignment, smoothing of 30 Hz steps, long wink protection | One camera per eye: separate blinks and gaze, natural convergence, faster eye movement |
 | Winks | Holds a wink through the known half-lidded collapse | The closing eye follows the open one, and half-closed eyes stay half closed |
 | Smiles | Strong smile-blink guard | Gentle guard, so big smiles never look wide-eyed |
-| Face | Unchanged from v1.4.1 | Learns a higher resting jaw, with softer curves for speech, smile, funnel, pucker, cheeks and tongue |
+| Face | Same curves as v1.4.1. Auto now learns a resting jaw up to `0.28`; if yours reads higher, use guided calibration | Also learns a higher resting jaw, with softer curves for speech, smile, funnel, pucker, cheeks and tongue |
 
 **PICO Space Pro users lose nothing by updating**: over 240,000 test frames the output is bit-for-bit identical to v1.4.1.
 
@@ -129,6 +129,7 @@ Extract the ZIP to `%APPDATA%\VRCFaceTracking\CustomLibs\`, into the folder `6f3
 
 1. Download **`PspCalibrationStudio-win-x64.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract it to a regular folder.
 2. Launch **`PspCalibrationStudio.exe`** (self-contained `.NET 10` + offline WebView2 UI with the `v1.5.1` modules for both headsets embedded — no `.NET` runtime or Python needed). If Windows blocks the first launch, right-click `PspCalibrationStudio.exe` → **Properties** → check **Unblock**, or allow it in Windows Defender / your antivirus.
+   > If nothing happens at all, not even an error window, your Windows 10 is probably missing updates (Event Viewer shows `0x80131506`). Use a newer Studio, or install all Windows updates first. VRCFT 6.0 also runs on .NET 10, so if it does not start either, update Windows.
 3. On the **Modules** home screen, pick your headset and click **Install**. Studio matches your VRCFT runtime, backs up other PICO modules, and verifies PICO Connect settings (`faceTrackingMode = 1`, `faceTrackingTransferProtocol = 2`).
 4. Connect your headset in PICO Connect → launch **SteamVR** → open **VRCFaceTracking** → relax and look straight ahead for 2–3 seconds in VRChat for automatic session lock.
 5. If you are the only wearer, calibrating once or twice is enough: open **Tuning** in Studio and click **Save and lock** to keep this fit and turn automatic calibration off.
@@ -240,7 +241,7 @@ Use **`PspCalibrationStudio.exe`** to reinstall automatically, or manually insta
 <summary><strong>2. PICO Connect is connected, but VRCFT receives no face tracking data</strong></summary>
 
 Check these three items:
-1. Ensure `%APPDATA%\PICO Connect\settings.json` has `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2` (PICO Connect TMP 20.6.7 resets `mode = 2` to `0`; Studio enforces `mode = 1`);
+1. Ensure `%APPDATA%\PICO Connect\settings.json` has `lab.faceTrackingMode = 1` and `lab.faceTrackingTransferProtocol = 2` (PICO Connect TMP 20.6.7 resets `mode = 2` to `0`; Studio enforces `mode = 1`). Fully exit PICO Connect, including its tray icon, before you edit `settings.json` or repair it with Studio, or the change may be overwritten. Start PICO Connect again afterwards, because it only applies the change on restart;
 2. Launch order: **PICO Connect → SteamVR → VRCFaceTracking**;
 3. If you use Studio, open its **Diagnostics** tab to see which of the 4 checks needs attention.
 
