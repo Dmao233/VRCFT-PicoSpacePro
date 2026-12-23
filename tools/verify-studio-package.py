@@ -2,7 +2,6 @@
 from io import BytesIO
 from pathlib import Path
 import getpass
-import hashlib
 import json
 import re
 import socket
@@ -162,12 +161,6 @@ for resource in ["Assets/app_icon_512.png", "Assets/app_icon.ico", "wwwroot/inde
     check((studio / resource).read_bytes() in image, "Embedded resource differs from " + resource)
 license_bytes = (root / "LICENSE").read_bytes()
 compare_zip(out / "PspCalibrationStudio-win-x64.zip", {"PspCalibrationStudio.exe": exe, "LICENSE": license_bytes})
-oneclick = {"LICENSE": license_bytes}
-for name in ["install.ps1", "uninstall.ps1", "Sample_For_Calibration.bat", "Sample_For_Calibration.ps1"]:
-    source = "calibration" if name == "Sample_For_Calibration.ps1" else "installer"
-    payload = (root / "tools" / source / name).read_bytes()
-    check(f"v{version}".encode() in payload, "Version mismatch in " + name)
-    oneclick[("calibration/" if name.startswith("Sample_") else "") + name] = payload
 headsets = {"PicoSpacePro": "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"}
 profile = (root / "src/Shared/Configuration/HeadsetProfile.cs").read_text(encoding="utf-8")
 ids = re.findall(r'ModuleId = "([^"]+)"', profile)
@@ -199,14 +192,8 @@ for headset, module_id in headsets.items():
             config = json.loads(package.read(headset + "Config.example.json"))
             check(config["SchemaVersion"] == 2 and config["CalibrationMode"] == "Auto" and not config.get("Channels"),
                   "Expected a neutral schema v2 sample")
-            if headset == "PicoSpacePro":
-                for name in package.namelist():
-                    oneclick[f"payload/{tfm}/{name}"] = package.read(name)
-compare_zip(out / "VRCFT-PicoSpacePro-Windows-OneClick.zip", oneclick)
-with zipfile.ZipFile(out / "VRCFT-PicoSpacePro-Windows-OneClick.zip") as package:
-    check("calibration/psp_face_probe.py" not in package.namelist(), "Developer probe script in the OneClick ZIP")
 archives = sorted(out.glob("*.zip"))
-check(len(archives) == 6, f"Expected six archives, found {len(archives)}")
+check(len(archives) == 5, f"Expected five archives, found {len(archives)}")
 files = 0
 for archive in archives:
     with zipfile.ZipFile(archive) as package:
@@ -216,22 +203,7 @@ for archive in archives:
                 continue  # The executable was unpacked and scanned above.
             scan(entry.filename, package.read(entry))
             files += 1
-sums_path = out / "SHA256SUMS.txt"
-check(sums_path.is_file(), "Missing SHA256SUMS.txt")
-sums_bytes = sums_path.read_bytes()
-scan("SHA256SUMS.txt", sums_bytes)
-sums_entries = {}
-for raw_line in sums_bytes.decode("utf-8").splitlines():
-    if not raw_line.strip():
-        continue
-    parts = raw_line.split("  ", 1)
-    check(len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]), f"Invalid SHA256SUMS line: {raw_line!r}")
-    sums_entries[parts[1]] = parts[0]
-check(sorted(sums_entries) == [a.name for a in archives], "SHA256SUMS.txt archive list mismatch")
-for archive in archives:
-    actual_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-    check(sums_entries[archive.name] == actual_sha, f"SHA256SUMS.txt digest mismatch for {archive.name}")
 for picture in (root / "docs/images").glob("*.png"):
     scan_png(picture.name, picture.read_bytes())
-print(f"[package] Verified {len(archives)} archives, SHA256SUMS.txt, {files} files, {len(bundle)} unpacked EXE entries, {frames} Win32 icon frames, both headsets on both runtimes, "
+print(f"[package] Verified {len(archives)} archives, {files} files, {len(bundle)} unpacked EXE entries, {frames} Win32 icon frames, both headsets on both runtimes, "
       "HTML, PNG, XAML and WebView2 loader. No private paths, addresses or metadata.")

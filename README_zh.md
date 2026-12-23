@@ -84,17 +84,6 @@
 4. 在 PICO Connect 中连接头显 → 启动 **SteamVR** → 打开 **VRCFT** → 进 VRChat，放松平视 2–3 秒。[装好后是这样](#安装成功后的样子)
 5. 头显只有你自己戴？效果满意后，在**镜前调参**里点**固化并关闭自动校准**，以后就不再重新学习。
 
-<details>
-<summary><strong>另一种方式：Windows 批处理安装包（仅 PICO Space Pro）</strong></summary>
-
-1. 从 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) 下载 **`VRCFT-PicoSpacePro-Windows-OneClick.zip`**，完整解压后再运行，不要在压缩软件里直接双击。
-2. 双击 **`Install_OneClick.bat`**。它会识别 VRCFT 版本，备份其他 PICO 模块，安装模块，并检查 PICO Connect。如果设置需要修改，而 PICO Connect 正在运行，它会先问你：现在关闭并修复，还是稍后自己处理（默认）。
-3. 想卸载或换回旧模块时，双击 **`Uninstall_Rollback.bat`**。它会问你要不要恢复最近一次备份，个人设置默认保留。
-
-包里还有一个不需要 Python 的采样工具 `calibration\Sample_For_Calibration.bat`，可以录制[校准数据](#社区校准数据投稿)。
-
-</details>
-
 ---
 
 ## 安装成功后的样子
@@ -321,7 +310,7 @@
 
 完整说明见 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)。
 
-- **`v1.5.3`**：Studio 支持软件内一键自更新（应用内下载进度、SHA-256 与旧版 Win10 非 CET 校验、无脚本原生原子替换重启与失败自动回滚，保留手动下载兜底），发布产物新增 `SHA256SUMS.txt`。
+- **`v1.5.3`**：Studio 支持软件内一键自更新（应用内下载进度、SHA-256 与旧版 Win10 非 CET 校验、无脚本原生原子替换重启与失败自动回滚，保留手动下载兜底），同时精简发布资产为 5 个包（Studio + 4 个模块包）。
 - **`v1.5.2`**：Studio 深色界面与虚拟房间背景改版，新增细粒度 UDP 无信号诊断与安全的 PICO Connect 修复流程，修复旧版 Windows 10 的 CET 启动兼容问题，引导校准新增静息视线复测与中位数/MAD 稳健拟合，PICO Space Pro 自动校准静息下巴上限由 `0.24` 提升至 `0.28`。
 - **`v1.5.1`**：Studio 标题栏新增 GitHub Star 入口，启动异常时显示说明并写入日志，能自动识别标准版和微软商店版 VRCFT 的目录。
 - **`v1.5.0`**：推出 PICO 4 Pro 专属模块，左右眼独立追踪，面部按下方相机调校；Studio 支持两款头显切换与自动备份。
@@ -345,14 +334,13 @@
 dotnet build VRCFT-PicoSpacePro.sln -c Release
 dotnet test VRCFT-PicoSpacePro.sln -c Release
 
-# 2. 构建 Studio 界面，并生成全部 6 个发布包
+# 2. 构建 Studio 界面，并生成全部 5 个发布包
 ./tools/package.sh
 ```
 
 产物在 `artifacts/`：
 
 - `PspCalibrationStudio-win-x64.zip`：Studio 桌面应用（可选）
-- `VRCFT-PicoSpacePro-Windows-OneClick.zip`：PICO Space Pro 批处理安装与回滚包
 - `VRCFT-PicoSpacePro-net10.0.zip`、`VRCFT-Pico4Pro-net10.0.zip`：VRCFT 6.0 / 5.4.5+ 的模块包
 - `VRCFT-PicoSpacePro-net7.0.zip`、`VRCFT-Pico4Pro-net7.0.zip`：VRCFT 5.2.x 的模块包
 

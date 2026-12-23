@@ -10,7 +10,6 @@ LICENSE_FILE="${REPO_ROOT}/LICENSE"
 VERSION="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "${REPO_ROOT}/Directory.Build.props")"
 # Both modules follow one naming pattern: VRCFT.<id>, <id>Module.dll, <id>Config.example.json, VRCFT-<id>-<tfm>.zip
 HEADSETS=(PicoSpacePro Pico4Pro)
-INSTALLER_DIR="${REPO_ROOT}/tools/installer"
 RELEASE_BASE_URL="https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download"
 
 module_json() {
@@ -135,68 +134,6 @@ package_module() {
   echo "[package] Created ${zip_path} (${label})"
 }
 
-package_oneclick() {
-  local stage_dir="${ARTIFACTS_DIR}/stage-oneclick"
-  local zip_path="${ARTIFACTS_DIR}/VRCFT-PicoSpacePro-Windows-OneClick.zip"
-
-  rm -rf "${stage_dir}"
-  mkdir -p "${stage_dir}/calibration"
-
-  cp "${INSTALLER_DIR}/Install_OneClick.bat" "${stage_dir}/"
-  cp "${INSTALLER_DIR}/Uninstall_Rollback.bat" "${stage_dir}/"
-  cp "${INSTALLER_DIR}/install.ps1" "${stage_dir}/"
-  cp "${INSTALLER_DIR}/uninstall.ps1" "${stage_dir}/"
-  cp "${REPO_ROOT}/config/PicoSpaceProConfig.example.json" "${stage_dir}/"
-  cp "${LICENSE_FILE}" "${stage_dir}/LICENSE"
-  cp "${INSTALLER_DIR}/Sample_For_Calibration.bat" "${stage_dir}/calibration/"
-  cp "${REPO_ROOT}/tools/calibration/Sample_For_Calibration.ps1" "${stage_dir}/calibration/"
-
-  for tfm in net10.0 net7.0; do
-    stage_module "PicoSpacePro" "${tfm}" "${stage_dir}/payload/${tfm}"
-  done
-
-  cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
-================================================================
-  VRCFT-PicoSpacePro v1.5.3 - Windows One-Click Quickstart
-  PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
-================================================================
-
-[简体中文]
-本安装包只适用于 PICO Space Pro。PICO 4 Pro 请使用 PspCalibrationStudio.exe 安装。
-1. 请先将整个压缩包完整解压到一个普通文件夹（不要在压缩软件内直接双击运行）。
-2. 双击运行 Install_OneClick.bat：
-   - 自动检测并提示关闭正在运行的 VRCFaceTracking（关闭前记录其安装路径以精准识别版本）；
-   - 自动识别 VRCFT 6.0 / 5.4.5+ (net10.0) 或 VRCFT 5.2.x (net7.0)（支持自定义安装路径与日志版本识别）；
-   - 安全备份其他 PICO 模块（Pico4SAFT / UnifiedPicoModule / PICO 4 Pro 模块，绝不删除，且不影响 VirtualDesktop）；
-   - 自动写入默认实时热重载配置，并检查 PICO Connect 面捕协议 (mode=1, protocol=2)。
-3. 连接 PICO Space Pro -> 启动 SteamVR -> 打开 VRCFaceTracking，确认 PICO Space Pro 卡片亮绿灯。
-4. 若 VRCFT 5.2.x 提示 "No Modules Loaded" 或日志出现 "System.Runtime, Version=10.0.0.0"，说明误装了 net10.0 版本，请重新运行 Install_OneClick.bat 并选择 [2] VRCFT 5.2.x (net7.0)。
-5. 如需卸载并恢复旧 PICO 模块，双击 Uninstall_Rollback.bat 即可。
-6. 实时调参配置文件：%APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json（保存即热重载）。
-7. 可选社区校准数据贡献（零 Python 图形化采样器）：双击 calibration\Sample_For_Calibration.bat 打开可视化界面，按 10 步引导录制约 1 分钟表情，完成后自动打包为 captures\psp_calibration_<时间>.zip（仅含纯数值权重，无图像/音频/IP），可直接发送至 gucenfang@icloud.com。
-
-[English]
-This installer is for PICO Space Pro. For PICO 4 Pro, install with PspCalibrationStudio.exe.
-1. Extract this entire ZIP to a regular folder first (do not run directly inside a ZIP viewer).
-2. Double-click Install_OneClick.bat:
-   - Detects running VRCFaceTracking processes (recording executable path before stopping them cleanly);
-   - Auto-detects VRCFT 6.0 / 5.4.5+ (net10.0) vs VRCFT 5.2.x (net7.0), including custom install paths and VRCFT log version detection;
-   - Safely moves other PICO modules (Pico4SAFT / UnifiedPicoModule / the PICO 4 Pro module) to Backup (never deletes, never touches VirtualDesktop);
-   - Installs the module (with built-in PICO Space Pro headset icon), seeds live JSON config, and ensures PICO Connect settings (faceTrackingMode=1, faceTrackingTransferProtocol=2).
-3. Connect PICO Space Pro via PICO Connect -> Launch SteamVR -> Open VRCFaceTracking and verify Eye & Face are active.
-4. If VRCFT 5.2.x shows "No Modules Loaded" or logs "System.Runtime, Version=10.0.0.0", the net10.0 bundle was installed by mistake — re-run Install_OneClick.bat and pick [2] VRCFT 5.2.x (net7.0).
-5. To uninstall and optionally restore your previous PICO module, double-click Uninstall_Rollback.bat.
-6. Live hot-reload config: %APPDATA%\VRCFaceTracking\PicoSpaceProConfig.json (no restart required).
-7. Optional calibration contribution (Zero-Python GUI Collector): double-click calibration\Sample_For_Calibration.bat for the visual live-preview + 10-stage guided recorder; it auto-packs captures\psp_calibration_<timestamp>.zip (numeric weights only, no images/audio/IP) ready to email to gucenfang@icloud.com.
-
-License: MIT + NO CLAUDE License (MITNC-1.0, SPDX: LicenseRef-MITNC-1.0) — see LICENSE.
-EOF
-
-  make_zip "${stage_dir}" "${zip_path}"
-  rm -rf "${stage_dir}"
-  echo "[package] Created ${zip_path} (Windows One-Click Bundle)"
-}
-
 package_calibration_studio() {
   local publish_dir="${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64"
   local exe_path="${publish_dir}/PspCalibrationStudio.exe"
@@ -296,21 +233,8 @@ for id in "${HEADSETS[@]}"; do
   package_module "${id}" "net10.0" "VRCFT 6.0 / 5.4.5+"
   package_module "${id}" "net7.0" "VRCFT 5.2.x"
 done
-package_oneclick
 package_calibration_studio
-
-python3 - "${ARTIFACTS_DIR}" <<'PY'
-import hashlib, pathlib, sys
-art = pathlib.Path(sys.argv[1])
-lines = []
-for archive in sorted(art.glob("*.zip")):
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    lines.append(f"{digest}  {archive.name}\n")
-(art / "SHA256SUMS.txt").write_text("".join(lines), encoding="utf-8", newline="\n")
-print(f"[package] Created {art / 'SHA256SUMS.txt'} ({len(lines)} entries)")
-PY
-
 python3 "${SCRIPT_DIR}/verify-studio-package.py"
 
 echo "[package] Done:"
-ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/SHA256SUMS.txt" "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"
+ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"

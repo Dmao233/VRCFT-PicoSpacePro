@@ -84,17 +84,6 @@ Extract the ZIP into the matching folder under `%APPDATA%\VRCFaceTracking\Custom
 4. Connect the headset in PICO Connect → start **SteamVR** → open **VRCFT** → enter VRChat, relax and look ahead for 2–3 seconds. [This is what you should see](#what-it-looks-like-when-it-works)
 5. Are you the only one who wears the headset? Once it looks right, click **Save and lock** in **Tuning**, and it stops relearning.
 
-<details>
-<summary><strong>Another way: the Windows batch installer (PICO Space Pro only)</strong></summary>
-
-1. Download **`VRCFT-PicoSpacePro-Windows-OneClick.zip`** from [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest) and extract all of it before you run anything. Do not start it from inside an archive viewer.
-2. Double-click **`Install_OneClick.bat`**. It detects your VRCFT version, backs up other PICO modules, installs the module and checks PICO Connect. If the settings need a change while PICO Connect is running, it asks first: close and fix it now, or do it yourself later (the default).
-3. To uninstall or go back to an older module, double-click **`Uninstall_Rollback.bat`**. It asks whether to restore the latest backup, and keeps your settings by default.
-
-The ZIP also has a recorder that needs no Python, `calibration\Sample_For_Calibration.bat`, for sending in [calibration data](#community-calibration-submissions).
-
-</details>
-
 ---
 
 ## What It Looks Like When It Works
@@ -321,7 +310,7 @@ Public version numbers are lower than the test number `2.0.0`, so no update is o
 
 Full notes are on the [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) page.
 
-- **`v1.5.3`**: Native in-app Studio self-update with progress, SHA-256 and Windows 10 non-CET verification, atomic replacement with automatic rollback, `SHA256SUMS.txt` release checksums, and manual ZIP fallback.
+- **`v1.5.3`**: Native in-app Studio self-update with progress, SHA-256 and Windows 10 non-CET verification, atomic replacement with automatic rollback, manual ZIP fallback, and slimmed release assets (5 archives: Studio + 4 module ZIPs).
 - **`v1.5.2`**: Redesigned dark Studio interface with a blurred room backdrop, finer UDP no-signal diagnostics and safe PICO Connect repair, CET compatibility fix for older Windows 10, guided neutral gaze checks with median/MAD fitting, and Space Pro Auto resting jaw limit raised from `0.24` to `0.28`.
 - **`v1.5.1`**: A GitHub Star button in Studio's title bar, a clear message and log when startup fails, and automatic detection of standard and Microsoft Store VRCFT folders.
 - **`v1.5.0`**: A dedicated PICO 4 Pro module with separate eyes and face tuning for its lower camera. Studio switches between both headsets and backs up automatically.
@@ -345,14 +334,13 @@ You need the `.NET 10 SDK`, `Python 3` and `Node.js 20.19+` (for the Studio inte
 dotnet build VRCFT-PicoSpacePro.sln -c Release
 dotnet test VRCFT-PicoSpacePro.sln -c Release
 
-# 2. Build the Studio interface and create all 6 release archives
+# 2. Build the Studio interface and create all 5 release archives
 ./tools/package.sh
 ```
 
 The results are in `artifacts/`:
 
 - `PspCalibrationStudio-win-x64.zip`: the Studio desktop app (optional)
-- `VRCFT-PicoSpacePro-Windows-OneClick.zip`: batch installer and rollback for PICO Space Pro
 - `VRCFT-PicoSpacePro-net10.0.zip`, `VRCFT-Pico4Pro-net10.0.zip`: modules for VRCFT 6.0 / 5.4.5+
 - `VRCFT-PicoSpacePro-net7.0.zip`, `VRCFT-Pico4Pro-net7.0.zip`: modules for VRCFT 5.2.x
 
