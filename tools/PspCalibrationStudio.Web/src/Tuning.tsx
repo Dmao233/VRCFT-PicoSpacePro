@@ -1,6 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { motion } from "framer-motion";
-import { ArrowRight, Check, Crosshair, FolderOpen, Lock, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { headsets, rpc, useFrame, type Fit, type T } from "./bridge";
 import type { PanelProps } from "./main";
 import { Disclosure, Dot, Segmented, type Status } from "./components";
@@ -17,15 +16,14 @@ function TongueCurve({ config, label }: { config: Config; label: string }) {
   const floor = Number(at(config, "Tongue.ActivationFloor")),
     gain = Number(at(config, "Tongue.Gain")),
     gamma = Number(at(config, "Tongue.Gamma"));
-  const d = Array.from({ length: 41 }, (_, i) => {
-    const x = i / 40;
+  const d = Array.from({ length: 61 }, (_, i) => {
+    const x = i / 60;
     const y = x > floor ? Math.min(1, Math.pow((x - floor) / Math.max(1e-4, 1 - floor), gamma) * gain) : 0;
-    return (i ? "L" : "M") + (4 + x * 92).toFixed(1) + " " + (72 - y * 64).toFixed(1);
+    return (i ? "L" : "M") + (x * 100).toFixed(2) + " " + ((1 - y) * 100).toFixed(2);
   }).join("");
   return (
-    <svg className="curve" viewBox="0 0 100 76" role="img" aria-label={label}>
-      <path d="M4 8V72H96" className="axis" />
-      <path d="M4 72L96 8" className="linear" />
+    <svg className="curve" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={label}>
+      <path d="M0 100L100 0" className="linear" />
       <path d={d} className="response" />
     </svg>
   );
@@ -42,7 +40,7 @@ function readiness(t: T, fit: Fit | undefined, autoEye: boolean, autoFace: boole
   if (!autoEye && !autoFace) return wait(t("Turn on eye or face calibration first", "请先开启眼部或脸部自动校准"));
   if (outdated) return wait(t("Update the module to v1.4.1 first", "请先把追踪模块更新到 v1.4.1"));
   if (!eye && !face)
-    return wait(t("Wear the headset, look ahead for 2–3\u00a0s", "请先戴上头显，放松平视 2–3 秒"));
+    return wait(t("Wear the headset, look ahead for 2–\u20603\u00a0s", "请先戴上头显，放松平视 2–\u20603\u00a0秒"));
   if (autoEye && !eye) return ready(t("Eyes still learning. Saves the face only", "眼部仍在学习，现在固化只保存脸部"), "warn");
   if (autoFace && !face) return ready(t("Face still learning. Saves the eyes only", "脸部仍在学习，现在固化只保存眼部"), "warn");
   if (fit!.stale && fit!.capturedUtc) {
@@ -235,8 +233,8 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
 
   const explain: Record<string, string> = {
     Auto: t(
-      "Learns your resting face in 2–3 s. If only you wear this headset, lock it once and you are done.",
-      "放松平视 2–3 秒即可学会你的静息状态。只有你自己戴的话，校准一两次再固化就够了。",
+      "Learns your resting face in 2–\u20603\u00a0s. If only you wear this headset, lock it once and you are done.",
+      "放松平视 2–\u20603\u00a0秒即可学会你的静息状态。只有你自己戴的话，校准一两次再固化就够了。",
     ),
     Personal: t(
       "Your own fixed values. One or two calibrations are enough, so nothing relearns in the background.",
@@ -252,86 +250,9 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
     ),
   };
 
+  const overridden = failed || shadowed;
   return (
     <div className="tuning">
-      <section className="commandBar">
-        <Segmented
-          className="modes"
-          label={t("Calibration mode", "校准模式")}
-          disabled={!config || busy || writing > 0}
-          labels={[
-            t("Auto", "自动通用"),
-            t("Personal", "个人精校"),
-            t("Raw", "原始信号"),
-            ...(mode === "Legacy" ? [t("Legacy", "旧版配置")] : []),
-          ]}
-          selected={modes.indexOf(String(mode))}
-          onSelect={(i) => {
-            if (mode !== modes[i]) replace(modes[i]);
-          }}
-        />
-        <button
-          className={"recenter " + (countdown ? "counting" : "")}
-          disabled={!countdown && (!centerable || waiting)}
-          title={
-            !auto
-              ? t("Available in Auto mode", "仅在自动通用模式下可用")
-              : !autoEye
-                ? t("Turn on Auto eye calibration first", "请先开启自动眼部校准")
-                : undefined
-          }
-          onClick={() => setCountdown(countdown ? 0 : 3)}
-        >
-          {centered > 0 && (
-            <motion.i
-              key={centered}
-              className="ripple"
-              initial={{ opacity: 0.55, scale: 1 }}
-              animate={{ opacity: 0, scale: 1.16 }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
-            />
-          )}
-          {countdown ? <X /> : centered > 0 ? <Check /> : <Crosshair />}
-          {countdown
-            ? t(`Cancel (${countdown})`, `取消（${countdown}）`)
-            : centered > 0
-              ? t("Centering…", "正在居中…")
-              : t("Recenter now", "一键直视居中")}
-        </button>
-        <span className="utilities">
-          <button className="quiet" disabled={busy} onClick={() => act(() => rpc("folder"))}>
-            <FolderOpen />
-            {t("Folder", "配置目录")}
-          </button>
-          <button className="quiet" disabled={busy || !studio?.health.canRestore} onClick={() => replace()}>
-            <Undo2 />
-            {t("Restore", "恢复备份")}
-          </button>
-          <button className="quiet" disabled={busy} onClick={() => replace("Auto")}>
-            <RotateCcw />
-            {t("Reset", "重置")}
-          </button>
-        </span>
-      </section>
-      <div className="modeNote">
-        {countdown ? (
-          <p className="lookAhead" role="status">
-            {t(`Relax your face and look straight ahead (${countdown} s)…`, `请放松面部，目视正前方（${countdown} 秒）…`)}
-          </p>
-        ) : (
-          <p>{explain[String(mode)] ?? ""}</p>
-        )}
-        <span className={failed || shadowed ? "attention" : ""}>
-          <Dot state={failed || shadowed ? "warn" : config ? "ok" : "off"} />
-          {failed
-            ? t("Could not save. Check permissions and JSON.", "保存失败，请检查文件权限和 JSON 语法")
-            : shadowed
-              ? t("A module-local file overrides these edits", "模块目录下的配置优先于此处修改")
-              : writing
-                ? t("Saving…", "正在保存…")
-                : t("Saved on change, live in 200 ms", "调整即保存，200 ms 热重载")}
-        </span>
-      </div>
       {highJaw && (
         <div className="notice" role="status">
           <TriangleAlert />
@@ -347,33 +268,72 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
           <span className="actions">
             <button disabled={busy} onClick={() => goToTab(CALIBRATION)}>
               {t("Guided calibration", "前往引导校准")}
-              <ArrowRight />
             </button>
           </span>
         </div>
       )}
-      {config && (
-        <section className={"baseline " + (auto ? "" : "idle")}>
-          {toggle(
-            "AutoEye",
-            t("Auto eye calibration", "自动眼部校准"),
-            learned(autoEye, !!fit?.blinkLocked && fit.centerLocked, t("Using fixed eye values", "使用固定的眼部参数")),
-            !auto || shadowed,
-          )}
-          {toggle(
-            "AutoFace",
-            t("Auto face baseline", "自动脸部基线"),
-            learned(autoFace, !!fit?.faceLocked, t("Face is not corrected", "不修正脸部静息偏移")),
-            !auto || shadowed,
-          )}
-          <div className="saveFit">
-            <div>
+      <section className={"baseline " + (auto ? "" : "idle")}>
+        <h2>{t("Calibration mode", "校准模式")}</h2>
+        <Segmented
+          className="modes"
+          label={t("Calibration mode", "校准模式")}
+          disabled={!config || busy || writing > 0}
+          labels={[
+            t("Auto", "自动通用"),
+            t("Personal", "个人精校"),
+            t("Raw", "原始信号"),
+            ...(mode === "Legacy" ? [t("Legacy", "旧版配置")] : []),
+          ]}
+          selected={modes.indexOf(String(mode))}
+          onSelect={(i) => {
+            if (mode !== modes[i]) replace(modes[i]);
+          }}
+        />
+        {countdown ? (
+          <p className="modeNote lookAhead" role="status">
+            {t(`Relax your face and look straight ahead (${countdown} s)…`, `请放松面部，目视正前方（${countdown} 秒）…`)}
+          </p>
+        ) : (
+          <p className="modeNote">{explain[String(mode)] ?? ""}</p>
+        )}
+        <button
+          className="recenter large"
+          disabled={!countdown && (!centerable || waiting)}
+          title={
+            !auto
+              ? t("Available in Auto mode", "仅在自动通用模式下可用")
+              : !autoEye
+                ? t("Turn on Auto eye calibration first", "请先开启自动眼部校准")
+                : undefined
+          }
+          onClick={() => setCountdown(countdown ? 0 : 3)}
+        >
+          {countdown
+            ? t(`Cancel (${countdown})`, `取消（${countdown}）`)
+            : centered > 0
+              ? t("Centering…", "正在居中…")
+              : t("Recenter now", "一键直视居中")}
+        </button>
+        {config && (
+          <>
+            {toggle(
+              "AutoEye",
+              t("Auto eye calibration", "自动眼部校准"),
+              learned(autoEye, !!fit?.blinkLocked && fit.centerLocked, t("Using fixed eye values", "使用固定的眼部参数")),
+              !auto || shadowed,
+            )}
+            {toggle(
+              "AutoFace",
+              t("Auto face baseline", "自动脸部基线"),
+              learned(autoFace, !!fit?.faceLocked, t("Face is not corrected", "不修正脸部静息偏移")),
+              !auto || shadowed,
+            )}
+            <div className="saveFit">
               <h3>
                 {mode === "Personal" ? t("Calibration is locked", "校准已固化") : t("Save and lock calibration", "固化当前校准")}
               </h3>
               <p role="status">
-                {auto && <Dot state={shadowed ? "warn" : save.state} />}
-                {mode === "Personal" && <Dot state="ok" />}
+                {auto && (shadowed || save.state === "warn") && <Dot state="warn" />}
                 {auto
                   ? shadowed
                     ? t("Remove the module-local file first", "请先移除模块目录内的配置文件")
@@ -382,25 +342,20 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
                     ? t("To learn again, switch to Auto or use Restore", "想重新学习，可切回自动通用或恢复备份")
                     : t("Available in Auto mode", "仅在自动通用模式下可用")}
               </p>
+              {mode !== "Personal" && (
+                <button
+                  className={"large " + (auto && save.ready && !shadowed ? "primary" : "")}
+                  disabled={!auto || !save.ready || shadowed || busy || writing > 0}
+                  title={t("Saves to Personal and turns automatic calibration off", "存入个人精校，并关闭自动校准")}
+                  onClick={lock}
+                >
+                  {t("Save and lock", "固化并关闭自动校准")}
+                </button>
+              )}
             </div>
-            {mode === "Personal" ? (
-              <span className="fixedMark">
-                <Lock />
-              </span>
-            ) : (
-              <button
-                className={auto && save.ready && !shadowed ? "primary" : ""}
-                disabled={!auto || !save.ready || shadowed || busy || writing > 0}
-                title={t("Saves to Personal and turns automatic calibration off", "存入个人精校，并关闭自动校准")}
-                onClick={lock}
-              >
-                <Lock />
-                {t("Save and lock", "固化并关闭自动校准")}
-              </button>
-            )}
-          </div>
-        </section>
-      )}
+          </>
+        )}
+      </section>
       {config && (
         <div className={"groups " + (raw ? "paused" : "")}>
           <section className="group gaze">
@@ -498,13 +453,13 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
                 t("Tongue shaping", "舌形塑形"),
                 t("Turns a flickering signal into smooth motion", "把闪烁的吐舌信号变得连续平滑"),
                 false,
-                <div className="shaped">
-                  <TongueCurve config={config} label={t("Tongue response curve", "舌形响应曲线")} />
+                <>
                   {sliders([
                     ["Tongue.Gain", t("Tongue gain", "舌形增益"), 0.1, 4, 0.01],
                     ["Tongue.Gamma", t("Response curve", "响应曲线"), 0.2, 4, 0.01],
                   ])}
-                </div>,
+                  <TongueCurve config={config} label={t("Tongue response curve", "舌形响应曲线")} />
+                </>,
               )}
               <Disclosure title={t("Advanced timing", "高级时间设置")}>
                 {sliders([
@@ -518,6 +473,29 @@ export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
           </div>
         </div>
       )}
+      <footer className="footnote">
+        <span className={overridden ? "attention" : ""}>
+          {overridden && <Dot state="warn" />}
+          {failed
+            ? t("Could not save. Check permissions and JSON.", "保存失败，请检查文件权限和 JSON 语法")
+            : shadowed
+              ? t("A module-local file overrides these edits", "模块目录下的配置优先于此处修改")
+              : writing
+                ? t("Saving…", "正在保存…")
+                : t("Saved on change, live in 200 ms", "调整即保存，200 ms 热重载")}
+        </span>
+        <span className="links">
+          <button className="quiet" disabled={busy} onClick={() => act(() => rpc("folder"))}>
+            {t("Folder", "配置目录")}
+          </button>
+          <button className="quiet" disabled={busy || !studio?.health.canRestore} onClick={() => replace()}>
+            {t("Restore", "恢复备份")}
+          </button>
+          <button className="quiet" disabled={busy} onClick={() => replace("Auto")}>
+            {t("Reset", "重置")}
+          </button>
+        </span>
+      </footer>
     </div>
   );
 }

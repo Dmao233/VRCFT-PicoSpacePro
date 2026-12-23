@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, Star, X } from "lucide-react";
+import { BookOpen, Minus, Star, X } from "lucide-react";
 import { version } from "../package.json";
 import { capturing, command, headsets, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
 import { Dot, Segmented, SlidingNumber } from "./components";
@@ -172,7 +172,7 @@ function App() {
     incomplete: t("Repeat all ten stages with a steady signal.", "请保持信号稳定，重新完成十个动作。"),
     host: t("Check the VRCFT version and select its runtime.", "请核对 VRCFT 版本并选择对应运行时。"),
     unlocked: t(
-      "Nothing learned yet. Put on the headset and look straight ahead for 2–3 s.",
+      "Nothing learned yet. Put on the headset and look straight ahead for 2–\u20603\u00a0s.",
       "还没有完成锁锚，请戴上头显放松平视 2–3 秒后再试。",
     ),
     mode: t("Switch to Auto first.", "请先切换到自动通用模式。"),
@@ -192,12 +192,9 @@ function App() {
         }}
       >
         <div className="brand">
-          <span className="emblem">
-            <img src="/icon.png" alt="" draggable={false} />
-          </span>
           <strong>{headsets(studio).current.name}</strong>
           <button
-            className="edition"
+            className="quiet edition"
             title={t("Release notes", "更新公告")}
             aria-label={t("Release notes", "更新公告") + " v" + (studio?.version ?? version)}
             disabled={recording || !!sheet}
@@ -218,25 +215,8 @@ function App() {
         <nav inert={!!sheet}>
           <Segmented
             label={t("Workspace", "工作区")}
-            className={recording ? "locked" : ""}
-            labels={[
-              <>
-                <Box />
-                {t("Modules", "模块管理")}
-              </>,
-              <>
-                <Smile />
-                {t("Calibration", "引导校准")}
-              </>,
-              <>
-                <SlidersHorizontal />
-                {t("Tuning", "镜前调参")}
-              </>,
-              <>
-                <Activity />
-                {t("Diagnostics", "系统诊断")}
-              </>,
-            ]}
+            className={"tabs " + (recording ? "locked" : "")}
+            labels={[t("Modules", "模块管理"), t("Calibration", "引导校准"), t("Tuning", "镜前调参"), t("Diagnostics", "系统诊断")]}
             selected={tab}
             disabled={busy || recording}
             onSelect={(i) => {

@@ -76,7 +76,7 @@ export function HeadsetPicker({
 }) {
   return (
     <Segmented
-      className="headsets"
+      className="tabs headsets"
       label={label}
       labels={all.map((h) => h.name)}
       selected={all.findIndex((h) => h.id === current)}
@@ -124,12 +124,4 @@ export function Disclosure({ title, children }: { title: ReactNode; children: Re
 export type Status = "live" | "ok" | "warn" | "bad" | "off";
 export function Dot({ state = "off" }: { state?: Status }) {
   return <i className={"dot " + state} />;
-}
-export function Pill({ state, children }: { state: Status; children: ReactNode }) {
-  return (
-    <span className={"statusPill " + state}>
-      <Dot state={state} />
-      {children}
-    </span>
-  );
 }

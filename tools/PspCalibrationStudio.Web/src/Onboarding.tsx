@@ -1,6 +1,5 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, Check, ChevronRight, CircleStop, Eye, Lock, PackageCheck, ScanFace, Smile, Sparkles, Waves, Wrench, Zap } from "lucide-react";
 import { Avatar, helloLabel } from "./Avatar";
 import { useFrame, type T } from "./bridge";
 import { ConnectRepair } from "./ConnectRepair";
@@ -17,9 +16,11 @@ export const MODULES = 0,
 function Task({ state, title, note, children }: { state: Status; title: string; note: ReactNode; children?: ReactNode }) {
   return (
     <div className="task">
-      <span className={"taskMark " + state}>{state === "ok" ? <Check /> : <Dot state={state} />}</span>
       <div>
-        <h3>{title}</h3>
+        <h2>
+          {title}
+          {state === "warn" && <Dot state="warn" />}
+        </h2>
         <p>{note}</p>
       </div>
       {children}
@@ -54,25 +55,21 @@ export function Onboarding({
 
   const features = [
     {
-      icon: Eye,
       clip: "eye_gaze",
       title: t("Auto eye calibration", "自动眼部校准"),
       body: t("Learns how far your lids open and where center is", "学习你的睁眼幅度和视线中心"),
     },
     {
-      icon: ScanFace,
       clip: "neutral",
       title: t("Auto face baseline", "自动脸部基线"),
       body: t("Keeps a relaxed mouth from twitching", "放松时嘴角不误动"),
     },
     {
-      icon: Smile,
       clip: "smile",
       title: t("Smile-blink guard", "笑眼防眯补偿"),
       body: t("Your eyes stay open when you laugh", "大笑时双眼不会被误判为眯眼"),
     },
     {
-      icon: Waves,
       clip: "tongue_misc",
       title: t("Tongue curve", "舌形响应曲线"),
       body: t("Smooths a flickering tongue signal", "让闪烁的吐舌信号变得平滑"),
@@ -99,7 +96,7 @@ export function Onboarding({
           />
           {h && !host && (
             <Segmented
-              className="runtime"
+              className="tabs runtime"
               label={t("VRCFT version", "VRCFT 版本")}
               labels={["VRCFT 5.2.x", "VRCFT 5.4.5+ · 6.0"]}
               selected={["net7.0", "net10.0"].indexOf(setup.choice)}
@@ -128,12 +125,10 @@ export function Onboarding({
             >
               {h && !installed && bundled && (setup.running ? (
                 <button disabled={busy} onClick={setup.stop}>
-                  <CircleStop />
                   {t("Stop VRCFT", "关闭 VRCFT")}
                 </button>
               ) : (
                 <button className="primary" disabled={setup.blocked} onClick={() => setup.install("bundle")}>
-                  <PackageCheck />
                   {(module && upgrade ? t("Upgrade to ", "升级到 ") : t("Install ", "安装 ")) + "v" + bundled}
                 </button>
               ))}
@@ -155,7 +150,6 @@ export function Onboarding({
             >
               {connect.repairable && !connect.running && (
                 <button disabled={busy} onClick={() => setup.repair()}>
-                  <Wrench />
                   {t("Repair", "备份并修复")}
                 </button>
               )}
@@ -167,7 +161,7 @@ export function Onboarding({
     },
     {
       name: t("Calibrate", "校准"),
-      clip: guided ? "jaw_open" : "neutral",
+      clip: guided ? "jaw_open" : "greet",
       title: t("Pick how you calibrate", "选一种校准方式"),
       lead: t(
         "For a single wearer, once or twice is enough. Both paths end in a fixed profile that does not keep changing.",
@@ -177,7 +171,6 @@ export function Onboarding({
         <div className="paths" role="radiogroup" aria-label={t("Calibration", "校准方式")}>
           {[
             {
-              icon: Zap,
               title: t("Quick fit", "快速校准"),
               time: t("2–3 seconds", "2–3 秒"),
               body: t(
@@ -187,7 +180,6 @@ export function Onboarding({
               flow: [t("Auto", "自动通用"), t("Save and lock", "固化"), t("Personal", "个人精校")],
             },
             {
-              icon: Sparkles,
               title: t("3D guided calibration", "3D 引导校准"),
               time: t("About 1 minute", "约 1 分钟"),
               body: t(
@@ -196,7 +188,7 @@ export function Onboarding({
               ),
               flow: [t("Ten expressions", "十个表情"), t("Apply", "应用"), t("Personal", "个人精校")],
             },
-          ].map(({ icon: Icon, title, time, body, flow }, i) => (
+          ].map(({ title, time, body, flow }, i) => (
             <button
               key={title}
               role="radio"
@@ -205,20 +197,11 @@ export function Onboarding({
               onClick={() => chooseGuided(!!i)}
             >
               <span className="pathHead">
-                <Icon />
                 <b>{title}</b>
                 <small>{time}</small>
               </span>
               <span className="pathBody">{body}</span>
-              <span className="flow">
-                {flow.map((name, n) => (
-                  <span key={name}>
-                    {n > 0 && <ChevronRight />}
-                    {n === 2 && <Lock />}
-                    {name}
-                  </span>
-                ))}
-              </span>
+              <span className="flow">{flow.join(" → ")}</span>
             </button>
           ))}
         </div>
@@ -235,13 +218,10 @@ export function Onboarding({
       body: (
         <>
           <div className="features">
-            {features.map(({ icon: Icon, title, body }, i) => (
+            {features.map(({ title, body }, i) => (
               <button key={title} aria-pressed={feature === i} onClick={() => show(i)}>
-                <Icon />
-                <span>
-                  <b>{title}</b>
-                  <small>{body}</small>
-                </span>
+                <b>{title}</b>
+                <small>{body}</small>
               </button>
             ))}
           </div>
@@ -268,9 +248,8 @@ export function Onboarding({
             ))}
           </ol>
           <div className="fresh4">
-            <span className="tag">v{latest.version}</span>
             <div>
-              <h3>{t("New in this version", "这个版本新增")}</h3>
+              <h2>{t(`New in v${latest.version}`, `v${latest.version} 新增`)}</h2>
               <p>{latest.items.slice(0, 2).map((item) => t(item.title.en, item.title.zh)).join(t(" · ", "、"))}</p>
             </div>
             <button className="quiet" onClick={onNews}>
@@ -295,20 +274,13 @@ export function Onboarding({
     <Sheet t={t} className="guide" title={t("Quick guide", "新手指引")} onClose={() => onFinish()}>
       <div className="guideStage">
         <Avatar name={clip} take={step} label={clip === "hello" ? helloLabel(t) : t("Demonstration avatar", "示范角色")} />
-        <div className="nameplate">
-          <Dot state={installed && connect.ready ? "ok" : h ? "warn" : "off"} />
-          <b>{headset.name}</b>
-        </div>
       </div>
       <div className="guideBody">
         <ol className="rail">
           {steps.map((s, i) => (
             <li key={s.name} className={i < step ? "done" : i === step ? "current" : ""}>
               <button aria-current={i === step ? "step" : undefined} onClick={() => go(i)}>
-                <span>
-                  <i style={{ "--done": i <= step ? 1 : 0 } as CSSProperties} />
-                </span>
-                <small>{s.name}</small>
+                {s.name}
               </button>
             </li>
           ))}
@@ -343,13 +315,11 @@ export function Onboarding({
                 {next === CALIBRATION && <button onClick={() => onFinish(MODULES)}>{t("Modules", "模块管理")}</button>}
                 <button className="primary" onClick={() => onFinish(next)}>
                   {jump[next]}
-                  <ArrowRight />
                 </button>
               </>
             ) : (
               <button className="primary" onClick={() => go(step + 1)}>
                 {t("Next", "下一步")}
-                <ArrowRight />
               </button>
             )}
           </span>

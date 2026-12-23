@@ -119,7 +119,7 @@ internal sealed class StudioController
                 _runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PspCalibrationStudio", "WebView2"));
-                var view = _view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(14, 27, 32) };
+                var view = _view = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(16, 17, 20) };
                 view.Margin = new Thickness(3);
                 host.Children.Add(view);
                 await view.EnsureCoreWebView2Async(env);

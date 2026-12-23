@@ -60,15 +60,16 @@ export type Studio = {
   health: Health;
   locations: boolean[];
   index: number;
-  stages: {
-    key: string;
-    titleZh: string;
-    titleEn: string;
-    tipZh: string;
-    tipEn: string;
-    prepDurationSec: number;
-    holdDurationSec: number;
-  }[];
+  stages: Stage[];
+};
+export type Stage = {
+  key: string;
+  titleZh: string;
+  titleEn: string;
+  tipZh: string;
+  tipEn: string;
+  prepDurationSec: number;
+  holdDurationSec: number;
 };
 /** The selected headset and the other one. Names are fixed, so they also work before the desktop answers. */
 export function headsets(studio?: Studio) {

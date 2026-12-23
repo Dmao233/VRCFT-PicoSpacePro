@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Copy, FolderOpen, ScanSearch } from "lucide-react";
 import { headsets, rpc, useFrame, type Telemetry } from "./bridge";
-import { Pill, SlidingNumber, type Status } from "./components";
+import { Dot, SlidingNumber, type Status } from "./components";
 import { configStatus, connectStatus, connectValue, dataRoot, DataLocation } from "./health";
 import type { PanelProps } from "./main";
 import { MODULES } from "./Onboarding";
 
 function Check({
-  index,
   title,
   state,
   status,
@@ -15,7 +13,6 @@ function Check({
   readings,
   action,
 }: {
-  index: number;
   title: string;
   state: Status;
   status: string;
@@ -25,21 +22,23 @@ function Check({
 }) {
   return (
     <article className={"check " + state}>
-      <span className="ordinal">{index}</span>
       <div className="checkTitle">
         <h2>{title}</h2>
         <p>{hint}</p>
       </div>
-      <dl>
-        {readings.map(([label, value], i) => (
-          <div key={i}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
       <div className="checkState">
-        <Pill state={state}>{status}</Pill>
+        <strong>
+          {(state === "warn" || state === "live") && <Dot state={state} />}
+          {status}
+        </strong>
+        <dl>
+          {readings.map(([label, value], i) => (
+            <div key={i}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
         {action}
       </div>
     </article>
@@ -91,7 +90,7 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
     stopped: t("The data just stopped. Check that the headset is on and connected.", "数据刚刚中断，请检查头显是否戴好并保持连接。"),
     heartbeat: t(
       "PICO Connect is there, but no face data yet. Wear the headset and turn on eye and lip tracking under Lab in its settings.",
-      "已连上 PICO 互联，但还没有面捕数据。请戴好头显，并在头显设置的实验室里打开眼动和唇动追踪。",
+      "已连上 PICO 互联，但还没有面捕数据。请戴好头显，并在头显设置的实验室里\u200b打开眼动和唇动追踪。",
     ),
     zero: t(
       "Data arrives, but every value is 0. Wear the headset and check that eye and lip tracking are on.",
@@ -107,33 +106,31 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
     ),
   }[quiet];
   const toModules = (label: string) => (
-    <button onClick={() => goToTab(MODULES)} disabled={busy}>
+    <button className="small" onClick={() => goToTab(MODULES)} disabled={busy}>
       {label}
-      <ArrowRight />
     </button>
   );
   return (
     <div className="diagnostics">
       <aside className="summary">
-        <span className="eyebrow">{t("Preflight", "使用前检查")}</span>
-        <div className="score">
-          <SlidingNumber value={count} />
-          <span>/4</span>
-        </div>
-        <h1>{count === 4 ? t("Ready for VRChat", "可以进 VRChat 了") : t("A few things to check", "还有项目待检查")}</h1>
-        <p>
+        <h1 className="display">
+          {count === 4
+            ? t("Ready for VRChat", "可以进 VRChat 了")
+            : count === 3
+              ? t("One thing to check", "还有\u00a01\u00a0项\u200b待检查")
+              : t(`${4 - count} things to check`, `还有\u00a0${4 - count}\u00a0项\u200b待检查`)}
+        </h1>
+        <p className="lead">
           {count === 4
             ? t("Every link from headset to avatar is in order.", "从头显到虚拟形象，各个环节都已就绪。")
             : t("Work down the list. Each item says what it needs.", "请从上到下逐项查看，每项都写明了所需操作。")}
         </p>
-        <button onClick={() => act(refresh)} disabled={busy}>
-          <ScanSearch />
+        <button className="large" onClick={() => act(refresh)} disabled={busy}>
           {t("Scan again", "重新检测")}
         </button>
       </aside>
       <div className="checks">
         <Check
-          index={1}
           title="PICO Connect"
           state={connect.ready ? "ok" : "warn"}
           status={connect.ready ? ok : connect.needsRestart ? t("Restart needed", "需重启") : review}
@@ -166,7 +163,6 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
           readings={(h?.connect ?? []).map((c) => [connect.name(c.tmp), connectValue(t, c)])}
         />
         <Check
-          index={2}
           title={t("Tracking stream", "追踪信号")}
           state={active ? "live" : running ? "ok" : "warn"}
           status={active ? t("Receiving", "接收中") : running ? t("In use", "VRCFT 使用中") : /^(zero|compact|unknown)$/.test(quiet) ? t("No face data", "无面捕数据") : t("No signal", "无信号")}
@@ -194,7 +190,6 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
           ])}
         />
         <Check
-          index={3}
           title={t("Host and module", "主程序与模块")}
           state={matched ? "ok" : "warn"}
           status={matched ? ok : review}
@@ -240,7 +235,6 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
           }
         />
         <Check
-          index={4}
           title={t("Live configuration", "实时配置")}
           state={passed[3] ? "ok" : "warn"}
           status={h?.config === "missing" ? t("Using defaults", "使用默认值") : passed[3] ? ok : review}
@@ -250,14 +244,13 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
             [t("Folder", "目录"), h?.msix ? "MSIX LocalCache" : dataRoot()],
           ]}
           action={
-            <button onClick={() => act(() => rpc("folder"))} disabled={busy}>
-              <FolderOpen />
+            <button className="small" onClick={() => act(() => rpc("folder"))} disabled={busy}>
               {t("Open folder", "打开目录")}
             </button>
           }
         />
       </div>
-      <footer className="report">
+      <footer className="footnote">
         <span>
           {t(
             "The report leaves out paths, account names and network addresses.",
@@ -268,7 +261,6 @@ export function Diagnostics({ t, act, busy, studio, refresh, update, goToTab }: 
           onClick={() => act(() => rpc("report"), t("Sanitized report copied", "已复制脱敏报告"))}
           disabled={busy}
         >
-          <Copy />
           {t("Copy report", "复制诊断报告")}
         </button>
       </footer>

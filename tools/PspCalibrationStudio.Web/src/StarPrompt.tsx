@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import type { T } from "./bridge";
 import { Sheet } from "./Sheet";
 
@@ -15,9 +14,6 @@ export function StarPrompt({
   return (
     <Sheet t={t} className="starPrompt" title={t("Star on GitHub", "在 GitHub 点个 Star")} dismissOnScrim onClose={onDismiss}>
       <div className="starPromptBody">
-        <div className="starBadge" aria-hidden="true">
-          <Star />
-        </div>
         <h1>{t("Enjoying the tracking? Star on GitHub", "用得顺手的话，给项目点个 Star？")}</h1>
         <p className="lead">
           {t(
@@ -27,19 +23,18 @@ export function StarPrompt({
         </p>
         <p className="starHint">
           {t(
-            "You can open the repo anytime from the top-right star icon. This reminder won't show again.",
+            "You can open the repo anytime from the top\u2011right star icon. This reminder won’t show again.",
             "以后随时可点右上角星标直达仓库，本提示不会再弹出。",
           )}
         </p>
       </div>
       <footer>
         <span className="actions">
+          <button className="primary large" onClick={onStar}>
+            {t("Star on GitHub", "去点个 Star")}
+          </button>
           <button className="quiet" onClick={onDismiss}>
             {t("Maybe later", "下次一定")}
-          </button>
-          <button className="primary" onClick={onStar}>
-            <Star />
-            {t("Star on GitHub", "去点个 Star")}
           </button>
         </span>
       </footer>

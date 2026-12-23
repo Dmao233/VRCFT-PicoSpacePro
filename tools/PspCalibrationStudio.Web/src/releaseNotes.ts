@@ -1,11 +1,9 @@
-import { ArrowLeftRight, BellRing, Box, Eye, Lock, Mail, MonitorCheck, ScanFace, SlidersHorizontal, Smile, Sparkles, Star, type LucideIcon } from "lucide-react";
-
 type Text = { en: string; zh: string };
 export type LocalRelease = {
   version: string;
   title: Text;
   lead: Text;
-  items: { icon: LucideIcon; title: Text; body: Text }[];
+  items: { title: Text; body: Text }[];
 };
 
 /** Newest first. The first entry must describe the version being built. */
@@ -19,7 +17,6 @@ export const releases: LocalRelease[] = [
     },
     items: [
       {
-        icon: Star,
         title: { en: "Permanent GitHub Star shortcut", zh: "顶栏常驻 GitHub Star 快捷入口" },
         body: {
           en: "Click the star icon in the title bar at any time to open the project repository in your default browser.",
@@ -27,7 +24,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: BellRing,
         title: { en: "One-time second-launch reminder", zh: "第二次启动时的一次性轻提醒" },
         body: {
           en: "New users see a single gentle Star reminder on their second launch. Starring or choosing Maybe later dismisses it for good.",
@@ -35,7 +31,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: MonitorCheck,
         title: { en: "Startup crash log & native dialog", zh: "启动异常崩溃日志与原生弹窗提示" },
         body: {
           en: "Unexpected startup errors now write to crash.log and show a clear native error dialog with troubleshooting steps instead of exiting silently.",
@@ -43,7 +38,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: ArrowLeftRight,
         title: { en: "Smart dual VRCFT folder detection", zh: "双 VRCFT 目录自动识别与快捷切换" },
         body: {
           en: "Automatically picks the active folder when both Standard (%APPDATA%) and Microsoft Store (MSIX) installs exist, with a quick switcher right on the home screen.",
@@ -61,7 +55,6 @@ export const releases: LocalRelease[] = [
     },
     items: [
       {
-        icon: Eye,
         title: { en: "Two eyes that move on their own", zh: "左右眼各自独立" },
         body: {
           en: "The PICO 4 Pro module keeps each eye's own blink and gaze, so winks look crisp and the open eye stays on target.",
@@ -69,7 +62,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Smile,
         title: { en: "The whole face, tuned for PICO 4 Pro", zh: "整张脸都为 PICO 4 Pro 调过" },
         body: {
           en: "Learns your resting jaw and mouth in 2–3 seconds, then shapes speech, smiles, cheeks and tongue for its lower camera.",
@@ -77,7 +69,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: ArrowLeftRight,
         title: { en: "Pick your headset in Modules", zh: "在模块管理里选头显" },
         body: {
           en: "Each headset has its own module and settings. Switching backs up the other module, and you can go back in one click.",
@@ -85,7 +76,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Mail,
         title: { en: "Captures name the headset", zh: "采集包会注明头显" },
         body: {
           en: "Anonymous calibration ZIPs now say which headset they came from. PICO 4 Pro recordings are especially welcome.",
@@ -103,7 +93,6 @@ export const releases: LocalRelease[] = [
     },
     items: [
       {
-        icon: Lock,
         title: { en: "Save and lock", zh: "一键固化当前校准" },
         body: {
           en: "One click in Tuning saves what Auto has learned as your Personal profile and turns automatic calibration off. Your avatar looks the same before and after.",
@@ -111,7 +100,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Eye,
         title: { en: "Eyes and face, separately", zh: "眼部与脸部分开校准" },
         body: {
           en: "Auto eye calibration has its own switch. Turning it off leaves the face baseline as it is.",
@@ -119,7 +107,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Sparkles,
         title: { en: "A guide for the first launch", zh: "首次使用有新手指引" },
         body: {
           en: "Four short steps from installing the module to your first mirror. Reopen it from the title bar at any time.",
@@ -127,7 +114,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: BellRing,
         title: { en: "Release notes come first", zh: "更新前先看公告" },
         body: {
           en: "Studio shows what changed after an upgrade, and before you download a newer version.",
@@ -145,7 +131,6 @@ export const releases: LocalRelease[] = [
     },
     items: [
       {
-        icon: ScanFace,
         title: { en: "Automatic fit in 2–3 seconds", zh: "2–3 秒自动适配" },
         body: {
           en: "Learns your resting eyelids, gaze center and mouth each session, and does not drift while you hold a smile.",
@@ -153,7 +138,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Sparkles,
         title: { en: "Calibration with a 3D avatar", zh: "3D 角色示范校准" },
         body: {
           en: "Copy ten expressions in about 50 seconds to build a Personal profile.",
@@ -161,7 +145,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: SlidersHorizontal,
         title: { en: "Live tuning at a mirror", zh: "镜前实时调参" },
         body: {
           en: "Changes reach VRChat in about 200 ms, without restarting VRCFT.",
@@ -169,7 +152,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: MonitorCheck,
         title: { en: "Install, roll back, diagnose", zh: "安装、回滚与诊断" },
         body: {
           en: "Picks the right build for VRCFT 6.0 or 5.2.x, keeps backups, and checks four links before you play.",
@@ -187,7 +169,6 @@ export const releases: LocalRelease[] = [
     },
     items: [
       {
-        icon: Box,
         title: { en: "One file, nothing to install", zh: "单文件，免安装" },
         body: {
           en: "PspCalibrationStudio.exe runs without Python or a separate .NET runtime.",
@@ -195,7 +176,6 @@ export const releases: LocalRelease[] = [
         },
       },
       {
-        icon: Eye,
         title: { en: "Live signal preview", zh: "实时信号预览" },
         body: {
           en: "Watch gaze, eyelids and mouth respond before you record.",

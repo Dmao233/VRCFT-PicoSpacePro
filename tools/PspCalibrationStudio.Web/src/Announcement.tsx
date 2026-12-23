@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, CircleStop, CloudDownload, ExternalLink } from "lucide-react";
 import { rpc, type Studio, type T } from "./bridge";
 import { spring } from "./components";
 import { Markdown } from "./Markdown";
@@ -77,19 +76,16 @@ export function Announcement({
             {local ? (
               <>
                 <span className="eyebrow">
-                  {offered ? t("Ready to install", "可以更新") : version === current ? t("What's new", "本次更新") : t("Earlier release", "历史版本")}
+                  {offered ? t("Ready to install", "可以更新") : version === current ? t("What’s new", "本次更新") : t("Earlier release", "历史版本")}
                   <span>v{version}</span>
                 </span>
                 <h1>{t(local.title.en, local.title.zh)}</h1>
                 <p className="lead">{t(local.lead.en, local.lead.zh)}</p>
                 <ul>
-                  {local.items.map(({ icon: Icon, title, body }) => (
+                  {local.items.map(({ title, body }) => (
                     <li key={title.en}>
-                      <Icon />
-                      <div>
-                        <h3>{t(title.en, title.zh)}</h3>
-                        <p>{t(body.en, body.zh)}</p>
-                      </div>
+                      <h2>{t(title.en, title.zh)}</h2>
+                      <p>{t(body.en, body.zh)}</p>
                     </li>
                   ))}
                 </ul>
@@ -120,7 +116,6 @@ export function Announcement({
           {offerGuide && (
             <button className="quiet" onClick={onGuide}>
               {t("Open quick guide", "查看新手指引")}
-              <ArrowRight />
             </button>
           )}
           <span className="actions">
@@ -135,19 +130,16 @@ export function Announcement({
                     disabled={busy}
                     onClick={() => act(() => rpc("studio"))}
                   >
-                    <ExternalLink />
                     {t("Download Studio", "下载 Studio")}
                   </button>
                 )}
                 {setup.online &&
                   (setup.running ? (
                     <button disabled={busy} onClick={setup.stop}>
-                      <CircleStop />
                       {t("Stop VRCFT to update", "关闭 VRCFT 后更新")}
                     </button>
                   ) : (
                     <button className="primary" disabled={setup.blocked} onClick={() => setup.install("online", onClose)}>
-                      <CloudDownload />
                       {setup.downloading
                         ? setup.progress + "%"
                         : t("Update module to ", "更新模块到 ") + "v" + release!.moduleVersion}
