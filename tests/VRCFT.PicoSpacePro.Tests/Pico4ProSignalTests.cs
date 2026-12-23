@@ -248,8 +248,8 @@ public sealed class Pico4ProSignalTests
             Assert.Equal(0f, p4p[shape], 0.001f);
         Assert.Equal(1f, p4p.L.Openness, 0.001f);
         Assert.Equal(1f, p4p.R.Openness, 0.001f);
-        // The Space Pro gates treat this jaw as speech and these lids as a wink, so they never learn it.
-        var psp = new Rig(Psp).Settle();
+        // The Space Pro gates treat a jaw this high as speech and these lids as a wink, so they never learn it.
+        var psp = new Rig(Psp).Settle(With(Rest(), (JawOpen, 0.30f)));
         Assert.False(psp.Pipeline.Session.FaceLocked || psp.Pipeline.Session.BlinkLocked);
     }
 

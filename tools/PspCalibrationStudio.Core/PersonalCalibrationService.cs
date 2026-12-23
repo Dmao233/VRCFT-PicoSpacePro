@@ -8,6 +8,17 @@ namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 public sealed record CalibrationChange(string Field, float Before, float After);
 public sealed record CalibrationPreview(int Frames, int Channels, IReadOnlyList<CalibrationChange> Changes)
 {
+    /// <summary>The jaw rests above what Auto accepts, so Auto never learns this face and the personal fit is the one to use.</summary>
+    public bool HighRestJaw { get; init; }
+    public float NeutralJaw { get; init; }
+    public float RestJawLimit { get; init; }
+
+    /// <summary>Any of "up", "down", "left", "right" that the eye_gaze stage never reached.</summary>
+    public IReadOnlyList<string> MissingGazeDirections { get; init; } = [];
+
+    /// <summary>How many channels need the largest gain. Many of them mean the expressions were recorded too gently.</summary>
+    public int CappedGainCount { get; init; }
+
     internal JsonObject Patch { get; init; } = new();
     internal string Original { get; init; } = "";
 }
@@ -18,6 +29,7 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
     {
         var neutral = CalibrationFitter.CreateBuckets();
         var all = CalibrationFitter.CreateBuckets();
+        var gaze = CalibrationFitter.CreateBuckets();
         foreach (var stage in CalibrationConstants.CanonicalStages)
         {
             if (!stages.TryGetValue(stage.Key, out var frames) || frames.Count < 10)
@@ -29,14 +41,16 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
                 for (int i = 0; i < all.Length; ++i)
                 {
                     all[i].Add(shapes[i]);
-                    if (stage.Key == "neutral") neutral[i].Add(shapes[i]);
+                    if (stage.Key == CalibrationConstants.NeutralStage) neutral[i].Add(shapes[i]);
+                    if (stage.Key == CalibrationConstants.EyeGazeStage) gaze[i].Add(shapes[i]);
                 }
             }
         }
         // A disconnected or frozen sensor must not turn missing gaze into maximum gain.
         if (Enumerable.Range(0, all.Length).All(i => all[i].Max() - all[i].Min() < 0.05f))
             throw new InvalidDataException("flat");
-        var fitted = CalibrationFitter.BuildSuggestedConfig(neutral, all, true, config.Headset);
+        var fit = CalibrationFitter.Fit(neutral, all, true, config.Headset, gaze);
+        var fitted = fit.Config;
         var eye = LiveConfigService.ToJson(fitted.Eye);
         string[] fields = ["GazeRestOffsetX", "GazeRestOffsetY", "BlinkOpenThreshold", "BlinkOpenThresholdL",
                            "BlinkOpenThresholdR", "BlinkClosedThreshold",
@@ -58,7 +72,7 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
                 "GazeGainDown" => CalibrationConstants.IdxEyeLookDownL,
                 _ => -1
             };
-            if (index >= 0 && all[index].Max() - neutral[index].Average() < 0.05f) continue;
+            if (index >= 0 && all[index].Max() - CalibrationFitter.Percentile(neutral[index], 0.5f) < 0.05f) continue;
             overrides[field] = eye[field]!.DeepClone();
             changes.Add(new(field, (current["Eye"]![field] ?? current["Eye"]!["BlinkOpenThreshold"])!.GetValue<float>(), eye[field]!.GetValue<float>()));
         }
@@ -75,7 +89,12 @@ public sealed class PersonalCalibrationService(LiveConfigService config)
                 changes.Add(new(channel + "." + key, prior, values[key]!.GetValue<float>()));
             }
         }
-        return new(all[0].Count, fitted.Channels.Count, changes) { Patch = patch, Original = before.ToJsonString() };
+        return new(all[0].Count, fitted.Channels.Count, changes)
+        {
+            Patch = patch, Original = before.ToJsonString(),
+            HighRestJaw = fit.HighRestJaw, NeutralJaw = fit.NeutralJawMedian, RestJawLimit = fit.RestJawLimit,
+            MissingGazeDirections = fit.MissingGazeDirections, CappedGainCount = fit.CappedGainChannels.Count
+        };
     }
 
     public void Apply(CalibrationPreview preview) => config.Update(doc =>

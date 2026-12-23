@@ -13,6 +13,11 @@ public sealed class LiveSessionTracker(HeadsetProfile? headset = null)
     private const float FirstDt = 1f / 90f;
     private readonly HeadsetProfile _headset = headset ?? HeadsetProfile.PicoSpacePro;
     private readonly SessionCalibration _session = new((headset ?? HeadsetProfile.PicoSpacePro).Session);
+
+    // A second estimator that differs only in its jaw limit. Whatever it learns is a face at rest by every other
+    // measure, so its jaw level tells whether the real limit is what keeps Auto from learning.
+    private const float ProbeJawLimit = 0.45f;
+    private readonly SessionCalibration _probe = new((headset ?? HeadsetProfile.PicoSpacePro).Session with { RestJaw = ProbeJawLimit });
     private long _timestamp;
     private double _received;
     private int _port;
@@ -20,11 +25,27 @@ public sealed class LiveSessionTracker(HeadsetProfile? headset = null)
 
     public SessionSnapshot? Snapshot => _seen == default ? null : SessionSnapshot.Capture(_session, CalibrationMode.Auto, _seen);
 
+    /// <summary>Jaw level of the latest 1.5 seconds of resting face, or null until there was one.</summary>
+    public float? ObservedRestJaw { get; private set; }
+
+    /// <summary>The highest resting jaw Auto accepts on this headset.</summary>
+    public float RestJawLimit => _headset.Session.RestJaw;
+
+    /// <summary>Auto cannot learn this face because its jaw rests too high. Guided calibration can.</summary>
+    public bool HighRestJawBlockingAuto => !_session.FaceLocked && ObservedRestJaw > RestJawLimit;
+
     public void Reset(bool recenter = false)
     {
-        _session.Reset(manual: recenter);
+        ResetSession(recenter);
         _timestamp = 0;
         _seen = default;
+    }
+
+    private void ResetSession(bool recenter = false)
+    {
+        _session.Reset(manual: recenter);
+        _probe.Reset();
+        ObservedRestJaw = null;
     }
 
     public void Add(CalibrationPacketRecord packet)
@@ -47,10 +68,20 @@ public sealed class LiveSessionTracker(HeadsetProfile? headset = null)
         _seen = DateTime.UtcNow;
         if (dt > 0.15)
         {
-            if (dt >= 5) _session.Reset();
-            else _session.ClearUnconfirmed();
+            if (dt >= 5) ResetSession();
+            else
+            {
+                _session.ClearUnconfirmed();
+                _probe.ClearUnconfirmed();
+            }
             dt = FirstDt;
         }
         _session.Update(packet.Body.Shapes, (float)dt, autoFace: true, autoEye: true);
+        _probe.Update(packet.Body.Shapes, (float)dt, autoFace: true, autoEye: false);
+        if (_probe.FaceLocked)
+        {
+            ObservedRestJaw = _probe.LearnedFloor(PicoShape.JawOpen);
+            _probe.Reset();
+        }
     }
 }

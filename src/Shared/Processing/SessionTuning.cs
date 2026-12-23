@@ -5,7 +5,8 @@ namespace VRCFT.PicoSpacePro.Processing;
 
 /// <summary>
 /// Sensor characteristics used while a session is learned, and the expression response applied afterwards.
-/// The defaults are the PICO Space Pro values measured for v1.4.
+/// The defaults are the PICO Space Pro values measured for v1.4, with the resting jaw limit since raised to
+/// the one its eyes already used.
 /// </summary>
 public sealed record SessionTuning
 {
@@ -36,7 +37,7 @@ public sealed record SessionTuning
     public float RestBlinkAsymmetry { get; init; } = 0.06f;
 
     /// <summary>Highest jaw reading accepted as a closed resting mouth. Also the most that is ever subtracted.</summary>
-    public float RestJaw { get; init; } = 0.24f;
+    public float RestJaw { get; init; } = 0.28f;
     public float RestJawForEyes { get; init; } = 0.28f;
 
     /// <summary>Smile, pucker and cheek puff reach 0.86 at this input, then ease toward 1.</summary>

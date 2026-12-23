@@ -1,3 +1,6 @@
+using PspCalibration;
+using VRCFT.PicoSpacePro.Protocol;
+
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
 public enum CaptureMode
@@ -5,7 +8,13 @@ public enum CaptureMode
     Idle,
     Prep,
     Recording,
-    Completed
+    Completed,
+
+    /// <summary>
+    /// Neutral was recorded off center or unsteady more than once. Waits for ConfirmNeutral or RedoCurrentStage,
+    /// because some headsets really do report a resting gaze away from zero.
+    /// </summary>
+    ConfirmNeutral
 }
 
 public sealed record EyeTelemetrySnapshot(
@@ -84,24 +93,34 @@ public sealed record CalibrationTickState(
     double OverallProgress01,
     int CurrentStageFrames,
     int TotalCapturedFrames,
-    bool JustCompleted);
+    bool JustCompleted,
+    int NeutralRetryCount = 0,
+    string? NeutralWarning = null,
+    float NeutralGazeX = 0f,
+    float NeutralGazeY = 0f,
+    int SubCueIndex = -1);
 
 public sealed class CalibrationEngine
 {
     private readonly IReadOnlyList<CalibrationStageDefinition> _stages;
-    private readonly double _prepDurationSec;
-    private readonly double _holdDurationSec;
+    private readonly double? _prepDurationSec;
+    private readonly double? _holdDurationSec;
     private readonly Queue<double> _recentPacketTimes = new();
     private readonly Dictionary<string, List<CalibrationPacketRecord>> _stageRecords = new(StringComparer.Ordinal);
     private readonly List<CalibrationPacketRecord> _currentStageBuffer = new();
     private readonly float[] _latestShapes = new float[CalibrationConstants.ShapeCount];
 
     private double _phaseStartMono;
+    private bool _justCompleted;
+    private int _neutralRetries;
+    private string? _neutralWarning;
+    private float _neutralGazeX, _neutralGazeY;
 
+    /// <summary>A duration given here applies to every stage. Otherwise each stage uses its own.</summary>
     public CalibrationEngine(
         IReadOnlyList<CalibrationStageDefinition>? stages = null,
-        double prepDurationSec = CalibrationConstants.PrepDurationSec,
-        double holdDurationSec = CalibrationConstants.HoldDurationSec)
+        double? prepDurationSec = null,
+        double? holdDurationSec = null)
     {
         _stages = stages ?? CalibrationConstants.CanonicalStages;
         if (_stages.Count == 0)
@@ -109,9 +128,12 @@ public sealed class CalibrationEngine
             throw new ArgumentException("At least one calibration stage is required.", nameof(stages));
         }
 
-        _prepDurationSec = Math.Max(0.1, prepDurationSec);
-        _holdDurationSec = Math.Max(0.1, holdDurationSec);
+        _prepDurationSec = prepDurationSec;
+        _holdDurationSec = holdDurationSec;
     }
+
+    private double PrepDuration => Math.Max(0.1, _prepDurationSec ?? CurrentStage.PrepDurationSec);
+    private double HoldDuration => Math.Max(0.1, _holdDurationSec ?? CurrentStage.HoldDurationSec);
 
     public CaptureMode Mode { get; private set; } = CaptureMode.Idle;
     public int CurrentStageIndex { get; private set; }
@@ -166,23 +188,35 @@ public sealed class CalibrationEngine
 
     public void StartCapture(double nowMonoSec)
     {
-        _stageRecords.Clear();
-        _currentStageBuffer.Clear();
-        CurrentStageIndex = 0;
-        _phaseStartMono = nowMonoSec;
-        Mode = CaptureMode.Prep;
+        CancelCapture();
+        BeginPrep(nowMonoSec);
     }
 
     public void RedoCurrentStage(double nowMonoSec)
     {
-        if (Mode is not (CaptureMode.Prep or CaptureMode.Recording))
+        if (Mode == CaptureMode.ConfirmNeutral)
+        {
+            _stageRecords.Remove(CurrentStage.Key);
+            _neutralRetries++;
+        }
+        else if (Mode is not (CaptureMode.Prep or CaptureMode.Recording))
         {
             return;
         }
 
-        _currentStageBuffer.Clear();
-        _phaseStartMono = nowMonoSec;
-        Mode = CaptureMode.Prep;
+        BeginPrep(nowMonoSec);
+    }
+
+    /// <summary>The user was looking straight ahead: keep the recorded neutral stage and go on.</summary>
+    public void ConfirmNeutral(double nowMonoSec)
+    {
+        if (Mode != CaptureMode.ConfirmNeutral)
+        {
+            return;
+        }
+
+        _neutralWarning = null;
+        Advance(nowMonoSec);
     }
 
     public void CancelCapture()
@@ -190,6 +224,10 @@ public sealed class CalibrationEngine
         _stageRecords.Clear();
         _currentStageBuffer.Clear();
         CurrentStageIndex = 0;
+        _justCompleted = false;
+        _neutralRetries = 0;
+        _neutralWarning = null;
+        _neutralGazeX = _neutralGazeY = 0f;
         Mode = CaptureMode.Idle;
     }
 
@@ -200,61 +238,47 @@ public sealed class CalibrationEngine
 
     public CalibrationTickState Tick(double nowMonoSec)
     {
-        bool justCompleted = false;
         double remaining = 0.0;
         double stageProgress = 0.0;
 
         if (Mode == CaptureMode.Prep)
         {
             double elapsed = Math.Max(0.0, nowMonoSec - _phaseStartMono);
-            if (elapsed >= _prepDurationSec)
+            if (elapsed >= PrepDuration)
             {
                 Mode = CaptureMode.Recording;
                 _phaseStartMono = nowMonoSec;
                 _currentStageBuffer.Clear();
-                remaining = _holdDurationSec;
-                stageProgress = 0.0;
+                remaining = HoldDuration;
             }
             else
             {
-                remaining = Math.Max(0.0, _prepDurationSec - elapsed);
-                stageProgress = Math.Clamp(elapsed / _prepDurationSec, 0.0, 1.0);
+                remaining = Math.Max(0.0, PrepDuration - elapsed);
+                stageProgress = Math.Clamp(elapsed / PrepDuration, 0.0, 1.0);
             }
         }
         else if (Mode == CaptureMode.Recording)
         {
             double elapsed = Math.Max(0.0, nowMonoSec - _phaseStartMono);
-            if (elapsed >= _holdDurationSec)
+            if (elapsed >= HoldDuration)
             {
-                _stageRecords[CurrentStage.Key] = [.. _currentStageBuffer];
-                _currentStageBuffer.Clear();
-
-                if (CurrentStageIndex + 1 < _stages.Count)
-                {
-                    CurrentStageIndex++;
-                    Mode = CaptureMode.Prep;
-                    _phaseStartMono = nowMonoSec;
-                    remaining = _prepDurationSec;
-                    stageProgress = 0.0;
-                }
-                else
-                {
-                    Mode = CaptureMode.Completed;
-                    justCompleted = true;
-                    remaining = 0.0;
-                    stageProgress = 1.0;
-                }
+                FinishStage(nowMonoSec);
+                remaining = Mode == CaptureMode.Prep ? PrepDuration : 0.0;
             }
             else
             {
-                remaining = Math.Max(0.0, _holdDurationSec - elapsed);
-                stageProgress = Math.Clamp(elapsed / _holdDurationSec, 0.0, 1.0);
+                remaining = Math.Max(0.0, HoldDuration - elapsed);
+                stageProgress = Math.Clamp(elapsed / HoldDuration, 0.0, 1.0);
             }
         }
-        else if (Mode == CaptureMode.Completed)
+
+        if (Mode is CaptureMode.Completed or CaptureMode.ConfirmNeutral)
         {
             stageProgress = 1.0;
         }
+
+        bool justCompleted = _justCompleted;
+        _justCompleted = false;
 
         double overallProgress = Mode switch
         {
@@ -262,6 +286,7 @@ public sealed class CalibrationEngine
             CaptureMode.Completed => 1.0,
             CaptureMode.Prep => (CurrentStageIndex + (0.25 * stageProgress)) / _stages.Count,
             CaptureMode.Recording => (CurrentStageIndex + 0.25 + (0.75 * stageProgress)) / _stages.Count,
+            CaptureMode.ConfirmNeutral => (CurrentStageIndex + 1.0) / _stages.Count,
             _ => 0.0
         };
 
@@ -275,7 +300,91 @@ public sealed class CalibrationEngine
             OverallProgress01: Math.Clamp(overallProgress, 0.0, 1.0),
             CurrentStageFrames: _currentStageBuffer.Count,
             TotalCapturedFrames: GetTotalCapturedFrames(),
-            JustCompleted: justCompleted);
+            JustCompleted: justCompleted,
+            NeutralRetryCount: _neutralRetries,
+            NeutralWarning: _neutralWarning,
+            NeutralGazeX: _neutralGazeX,
+            NeutralGazeY: _neutralGazeY,
+            SubCueIndex: Mode == CaptureMode.Recording && CurrentStage.Key == CalibrationConstants.EyeGazeStage
+                ? Math.Min(3, (int)(4 * stageProgress)) : -1);
+    }
+
+    private void BeginPrep(double nowMonoSec)
+    {
+        _currentStageBuffer.Clear();
+        _phaseStartMono = nowMonoSec;
+        Mode = CaptureMode.Prep;
+    }
+
+    private void FinishStage(double nowMonoSec)
+    {
+        bool isNeutral = CurrentStage.Key == CalibrationConstants.NeutralStage;
+        if (isNeutral)
+        {
+            _neutralWarning = CheckNeutralGaze();
+            if (_neutralWarning != null && _neutralRetries == 0)
+            {
+                _neutralRetries++;
+                BeginPrep(nowMonoSec);
+                return;
+            }
+        }
+
+        _stageRecords[CurrentStage.Key] = [.. _currentStageBuffer];
+        _currentStageBuffer.Clear();
+        if (isNeutral && _neutralWarning != null)
+        {
+            Mode = CaptureMode.ConfirmNeutral;
+            return;
+        }
+
+        Advance(nowMonoSec);
+    }
+
+    private void Advance(double nowMonoSec)
+    {
+        if (CurrentStageIndex + 1 < _stages.Count)
+        {
+            CurrentStageIndex++;
+            BeginPrep(nowMonoSec);
+        }
+        else
+        {
+            Mode = CaptureMode.Completed;
+            _justCompleted = true;
+        }
+    }
+
+    /// <summary>The median gaze becomes the personal center, so a glance to the side must not pass unnoticed.</summary>
+    private string? CheckNeutralGaze()
+    {
+        var all = (X: new List<float>(), Y: new List<float>());
+        var open = (X: new List<float>(), Y: new List<float>());
+        foreach (CalibrationPacketRecord record in _currentStageBuffer)
+        {
+            float[] shapes = record.Body.Shapes;
+            if (!PicoShapeConstants.IsValid(shapes)) continue;
+            var gaze = PicoShapeConstants.Gaze(shapes);
+            all.X.Add(gaze.X);
+            all.Y.Add(gaze.Y);
+            // A closing eye loses its pupil and can report a hard look down. That is a blink, not a glance.
+            if (MathF.Max(shapes[CalibrationConstants.IdxEyeBlinkL], shapes[CalibrationConstants.IdxEyeBlinkR]) > 0.44f) continue;
+            open.X.Add(gaze.X);
+            open.Y.Add(gaze.Y);
+        }
+
+        var (xs, ys) = 2 * open.X.Count >= all.X.Count ? open : all;
+        _neutralGazeX = CalibrationFitter.Percentile(xs, 0.5f);
+        _neutralGazeY = CalibrationFitter.Percentile(ys, 0.5f);
+        if (MathF.Max(MathF.Abs(_neutralGazeX), MathF.Abs(_neutralGazeY)) > CalibrationConstants.NeutralGazeOffsetLimit)
+        {
+            return "off_center";
+        }
+
+        return MathF.Max(Spread(xs), Spread(ys)) > CalibrationConstants.NeutralGazeSpreadLimit ? "unsteady" : null;
+
+        static float Spread(List<float> values) =>
+            CalibrationFitter.Percentile(values, 0.9f) - CalibrationFitter.Percentile(values, 0.1f);
     }
 
     public int GetTotalCapturedFrames()
