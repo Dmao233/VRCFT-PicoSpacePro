@@ -7,12 +7,26 @@ namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 public sealed record PortState(int Port, bool Bound, int Hz, string? Format);
 public sealed record TelemetryFrame(
     CalibrationTickState Tick, EyeTelemetrySnapshot Eye, long Packets, int Hz,
-    PortState[] Ports, bool Running, bool Active);
+    PortState[] Ports, bool Running, bool Active)
+{
+    /// <summary>
+    /// What arrived on each port in the last five seconds, or empty while Studio does not listen. A stream that has
+    /// just stopped still counts as "live" here, so use <see cref="Active"/> for the current state.
+    /// </summary>
+    public PortDiagnosticsSnapshot[] Diagnostics { get; init; } = [];
+
+    /// <summary>See <see cref="LiveSessionTracker"/>.</summary>
+    public float? ObservedRestJaw { get; init; }
+    public bool HighRestJawBlockingAuto { get; init; }
+    public float RestJawLimit { get; init; }
+}
 
 public sealed class CalibrationSessionController : IDisposable
 {
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly CalibrationEngine _engine = new();
+    private readonly CalibrationEngine _engine;
+    private readonly Func<bool> _hostRunning;
+    private readonly int? _primaryPort, _legacyPort;
     private readonly CalibrationEngine[] _meters = [new(), new()];
     private HeadsetProfile _headset = HeadsetProfile.PicoSpacePro;
     private LiveSessionTracker _session = new();
@@ -21,7 +35,21 @@ public sealed class CalibrationSessionController : IDisposable
     private bool _running;
     private bool _listen = true;
     private bool _live;
-    public bool Recording => _engine.Mode is CaptureMode.Prep or CaptureMode.Recording;
+
+    public CalibrationSessionController() : this(new CalibrationEngine(), VrcftHostDetector.IsRunning) { }
+
+    /// <summary>Lets tests use short stages and free ports, whatever else runs on the machine.</summary>
+    internal CalibrationSessionController(CalibrationEngine engine, Func<bool> hostRunning, int? primaryPort = null, int? legacyPort = null)
+    {
+        _engine = engine;
+        _hostRunning = hostRunning;
+        (_primaryPort, _legacyPort) = (primaryPort, legacyPort);
+    }
+
+    internal int? BoundPrimaryPort => _receiver?.BoundPrimaryPort;
+
+    /// <summary>A capture is under way, including while it waits for an answer about the neutral gaze.</summary>
+    public bool Recording => _engine.Mode is CaptureMode.Prep or CaptureMode.Recording or CaptureMode.ConfirmNeutral;
 
     public void Listen(bool enabled)
     {
@@ -56,11 +84,17 @@ public sealed class CalibrationSessionController : IDisposable
         _engine.StartCapture(_clock.Elapsed.TotalSeconds);
     }
 
+    /// <summary>Keeps a neutral stage that was recorded off center. Does nothing unless the capture asks for it.</summary>
+    public void ConfirmNeutral() => _engine.ConfirmNeutral(_clock.Elapsed.TotalSeconds);
     public void Redo() => _engine.RedoCurrentStage(_clock.Elapsed.TotalSeconds);
     public void Cancel() => _engine.CancelCapture();
 
     public IReadOnlyDictionary<string, IReadOnlyList<CalibrationPacketRecord>> Snapshot() =>
         _engine.Mode == CaptureMode.Completed ? _engine.GetStageRecordsSnapshot() : throw new InvalidOperationException();
+
+    /// <summary>Counts for 29765, then 29763. Empty while Studio does not listen.</summary>
+    public PortDiagnosticsSnapshot[] GetPortDiagnostics() => GetPortDiagnostics(_clock.Elapsed.TotalSeconds);
+    private PortDiagnosticsSnapshot[] GetPortDiagnostics(double now) => _receiver == null ? [] : [.. _receiver.GetDiagnostics(now)];
 
     public TelemetryFrame Tick()
     {
@@ -69,10 +103,10 @@ public sealed class CalibrationSessionController : IDisposable
         if (now - _lastCheck >= (_receiver == null ? 1 : 0.5))
         {
             _lastCheck = now;
-            _running = VrcftHostDetector.IsRunning();
+            _running = _hostRunning();
             if ((_listen || Recording) && !_running)
             {
-                _receiver ??= new(_clock, _headset.AcceptCompactPackets);
+                _receiver ??= new(_clock, _headset.AcceptCompactPackets, _primaryPort, _legacyPort);
                 _receiver.TryBindMissingPorts();
             }
             else ReleasePorts();
@@ -96,11 +130,18 @@ public sealed class CalibrationSessionController : IDisposable
         }
         bool active = _live = _receiver != null && _engine.IsStreamActive(now, 0.5);
         int rate = (int)Math.Round(_engine.ComputeLiveHz(now));
-        if (Recording && !active) _engine.RedoCurrentStage(now);
+        // A finished neutral stage stays while it waits for an answer, even if the headset comes off to click the button.
+        if (!active && _engine.Mode is CaptureMode.Prep or CaptureMode.Recording) _engine.RedoCurrentStage(now);
         return new(_engine.Tick(now), active ? _engine.GetLatestTelemetry() : EyeTelemetrySnapshot.Empty,
             _engine.TotalPacketsSeen, active ? rate : 0,
             [Meter(_meters[0], CalibrationConstants.PrimaryPort, _receiver?.IsPort29765Bound == true),
-             Meter(_meters[1], CalibrationConstants.LegacyPort, _receiver?.IsPort29763Bound == true)], _running, active);
+             Meter(_meters[1], CalibrationConstants.LegacyPort, _receiver?.IsPort29763Bound == true)], _running, active)
+        {
+            Diagnostics = GetPortDiagnostics(now),
+            ObservedRestJaw = _session.ObservedRestJaw,
+            HighRestJawBlockingAuto = _session.HighRestJawBlockingAuto,
+            RestJawLimit = _session.RestJawLimit
+        };
     }
 
     public void Dispose() => ReleasePorts();

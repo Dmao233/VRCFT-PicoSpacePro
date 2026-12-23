@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Activity, BookOpen, Box, Minus, SlidersHorizontal, Smile, Star, X } from "lucide-react";
 import { version } from "../package.json";
-import { command, headsets, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
+import { capturing, command, headsets, rpc, useFrame, type Health, type Studio, type StudioState, type T } from "./bridge";
 import { Dot, Segmented, SlidingNumber } from "./components";
 import { Capture } from "./Capture";
 import { Diagnostics } from "./Diagnostics";
@@ -25,6 +25,7 @@ export type PanelProps = {
   setup: Setup;
   openNews: () => void;
   openGuide: () => void;
+  goToTab: (tab: number) => void;
   busy: boolean;
   refresh: () => Promise<void>;
   update: (health: Health, index?: number) => void;
@@ -64,7 +65,7 @@ function App() {
   const [starDismissedInSession, setStarDismissedInSession] = useState(false);
   const guiding = sheet === "guide";
   const starred = !!studio?.studioState?.starClicked;
-  const recording = useFrame((f) => f.tick.mode === 1 || f.tick.mode === 2);
+  const recording = useFrame((f) => capturing(f.tick.mode));
   const update = (health: Health, index?: number) => set((s) => s && { ...s, health, index: index ?? s.index });
   const refresh = async () => update(await rpc("status", { discover: true }));
   const act: Act = async (fn, message = "") => {
@@ -81,7 +82,7 @@ function App() {
       lock(false);
     }
   };
-  const setup = useSetup({ studio, act, busy, update, announce: () => open("news") });
+  const setup = useSetup({ t, studio, act, busy, update, announce: () => open("news") });
   // Remember what was shown. Losing this file only means showing it once more.
   const remember = (method: "completeOnboarding" | "acknowledgeRelease" | "dismissStar" | "openStar") =>
     rpc<StudioState>(method)
@@ -160,6 +161,10 @@ function App() {
     access: t("Access denied. Check folder permissions.", "访问被拒绝，请检查文件夹权限。"),
     stream: t("Wait for a live tracking signal.", "请等待追踪信号。"),
     running: t("Stop VRCFT before installing.", "安装前请关闭 VRCFT。"),
+    connect_running: t(
+      "PICO Connect is still running. Quit it from the system tray first.",
+      "PICO Connect 仍在运行，请先从系统托盘彻底退出。",
+    ),
     recording: t("Finish or cancel the capture first.", "请先完成或取消当前采集。"),
     changed: t("Settings changed. Review the new preview.", "配置已更改，请重新核对预览。"),
     invalid: t("Check the settings file for invalid JSON.", "请检查配置文件中的 JSON 格式。"),
@@ -275,7 +280,7 @@ function App() {
         transition={{ duration: 0.18, ease: "easeOut" }}
       >
         {/* Loaded settings belong to one headset. Modules has nothing to reload, and keeps its selector animation. */}
-        <Panel key={(studio?.index ?? 0) + (tab ? headsets(studio).current.id : "")} {...{ t, studio, busy, act, update, refresh, setup }} openNews={() => open("news")} openGuide={() => open("guide")} />
+        <Panel key={(studio?.index ?? 0) + (tab ? headsets(studio).current.id : "")} {...{ t, studio, busy, act, update, refresh, setup }} openNews={() => open("news")} openGuide={() => open("guide")} goToTab={select} />
       </motion.main>
       <AnimatePresence>
         {sheet === "guide" && (

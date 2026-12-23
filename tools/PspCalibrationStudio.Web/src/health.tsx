@@ -12,9 +12,21 @@ export const dataRoot = (msix?: boolean) =>
   (msix ? "LocalCache\\Roaming" : "%APPDATA%") + "\\VRCFaceTracking";
 
 export function connectStatus(t: T, list: Health["connect"]) {
-  const ready = list.length > 0 && list.every((c) => c.ready);
   const invalid = list.some((c) => c.invalid);
-  return { ready, invalid, repairable: !ready && list.length > 0, name: (tmp: boolean) => (tmp ? "TMP" : t("Standard", "标准版")) };
+  const configured = list.length > 0 && list.every((c) => c.configured);
+  const ready = configured && !list.some((c) => c.needsRestart);
+  return {
+    ready,
+    invalid,
+    /** Every file is right, but a client still runs with what it read before. */
+    needsRestart: configured && !ready,
+    repairable: list.length > 0 && !configured && !invalid,
+    /** PICO Connect undid an earlier repair. */
+    reverted: list.some((c) => c.reverted),
+    /** A client that is not ready is open, so it has to close before a repair can last. */
+    running: list.some((c) => c.running && !c.ready),
+    name: (tmp: boolean) => (tmp ? "TMP" : t("Standard", "标准版")),
+  };
 }
 
 export function connectValue(t: T, c: Health["connect"][number]) {

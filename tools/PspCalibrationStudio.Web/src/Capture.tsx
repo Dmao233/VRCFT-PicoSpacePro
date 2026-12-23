@@ -1,9 +1,21 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
-import { Check, CircleStop, Copy, Download, Play, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, CircleStop, Copy, Download, Play, RotateCcw, TriangleAlert, Volume2, VolumeX, X } from "lucide-react";
 import { fieldLabel } from "./fields";
 import { Avatar, helloLabel } from "./Avatar";
-import { headsets, useFrame, rpc, type Preview, type T } from "./bridge";
+import {
+  capturing,
+  COMPLETED,
+  CONFIRM_NEUTRAL,
+  headsets,
+  PREP,
+  RECORDING,
+  rpc,
+  useFrame,
+  type Preview,
+  type T,
+} from "./bridge";
+import { closeCues, playCue } from "./cues";
 import { Dot, Fold, FoldButton, SlidingNumber } from "./components";
 import type { PanelProps } from "./main";
 
@@ -140,12 +152,35 @@ function Metric({ label, before, after }: { label: string; before?: number; afte
   );
 }
 
+/** What the finished recording lacks. None of it stops the profile from being used. */
+function remarks(t: T, preview: Preview) {
+  const names = { up: t("up", "向上"), down: t("down", "向下"), left: t("left", "向左"), right: t("right", "向右") };
+  const missing = preview.missingGazeDirections.map((d) => names[d]).join(t(", ", "、"));
+  return [
+    preview.highRestJaw &&
+      t(
+        `Your jaw rests at ${preview.neutralJaw.toFixed(3)}, above the ${preview.restJawLimit.toFixed(2)} Auto accepts. This profile fits you better, so apply it.`,
+        `你的静息下巴读数 ${preview.neutralJaw.toFixed(3)} 高于自动模式上限 ${preview.restJawLimit.toFixed(2)}，建议直接应用这份个人校准。`,
+      ),
+    missing &&
+      t(
+        `Eye movement not fully recorded: ${missing}. The profile still works. Start over if you want these too.`,
+        `眼球转动没有录全：${missing}。这份校准仍可使用，需要时可重新采集。`,
+      ),
+    preview.cappedGainCount > 0 &&
+      t(
+        `${preview.cappedGainCount} channels reached the largest gain, 2.5. If they look exaggerated in a mirror, tune them down or start over.`,
+        `有 ${preview.cappedGainCount} 个通道的增益达到上限 2.5。镜前若觉得偏夸张，可微调或重新采集。`,
+      ),
+  ].filter(Boolean);
+}
+
 export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
   const tick = useFrame((f) => f.tick),
     active = useFrame((f) => f.active),
     running = useFrame((f) => f.running);
   const bound = useFrame((f) => f.ports[0].bound);
-  const { mode, stageIndex, overallProgress01, remainingSeconds, totalCapturedFrames } = tick;
+  const { mode, stageIndex, overallProgress01, remainingSeconds, totalCapturedFrames, subCueIndex } = tick;
   const stage = studio?.stages[stageIndex];
   const headset = headsets(studio).current.name;
   const [preview, setPreview] = useState<Preview>();
@@ -156,7 +191,7 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
   const [all, showAll] = useState(false);
   const [take, setTake] = useState(0);
   useEffect(() => {
-    if (mode !== 3) {
+    if (mode !== COMPLETED) {
       setPreview(undefined);
       setApplied(false);
       setZip("");
@@ -176,8 +211,42 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
       current = false;
     };
   }, [mode, revision, studio?.index]);
-  const recording = mode === 1 || mode === 2;
+  const recording = capturing(mode);
+  const asking = mode === CONFIRM_NEUTRAL;
+  const finished = mode === COMPLETED;
   const pending = !active && recording;
+  const rolling = mode === RECORDING && active;
+  const seconds = Math.round((studio?.stages ?? []).reduce((sum, s) => sum + s.prepDurationSec + s.holdDurationSec, 0));
+  const directions = [
+    { icon: ArrowUp, name: t("Up", "向上看"), label: t("Look up", "向上看") },
+    { icon: ArrowDown, name: t("Down", "向下看"), label: t("Look down", "向下看") },
+    { icon: ArrowLeft, name: t("Left", "向左看"), label: t("Look left", "向左看") },
+    { icon: ArrowRight, name: t("Right", "向右看"), label: t("Look right", "向右看") },
+  ];
+  const fourWay = recording && stage?.key === "eye_gaze";
+  const cue = fourWay ? directions[subCueIndex] : undefined;
+  // Only the first repeat is automatic. Later ones were asked for.
+  const repeated = stage?.key === "neutral" && tick.neutralRetryCount === 1 && !asking;
+
+  const [sound, setSound] = useState(() => localStorage.cueSound !== "off");
+  const heard = useRef({ mode, subCueIndex });
+  useEffect(() => {
+    const before = heard.current;
+    heard.current = { mode, subCueIndex };
+    if (!sound) return;
+    if (mode === RECORDING && (before.mode !== RECORDING || subCueIndex > before.subCueIndex)) playCue("go");
+    else if (mode === before.mode) return;
+    else if (mode === PREP && before.mode !== 0) playCue("rest");
+    else if (mode === CONFIRM_NEUTRAL) playCue("ask");
+    else if (mode === COMPLETED) playCue("done");
+  }, [mode, subCueIndex]);
+  useEffect(() => closeCues, []);
+  const redo = () =>
+    act(async () => {
+      await rpc("redo");
+      setTake((n) => n + 1);
+    });
+
   const hint = running
     ? t("Stop VRCFT to release the tracking ports.", "请先关闭 VRCFT，释放追踪端口。")
     : !bound
@@ -192,13 +261,13 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
     .reduce<Preview["changes"][number] | undefined>((top, c) => (top && top.after >= c.after ? top : c), undefined);
 
   return (
-    <div className={"calibration " + (mode === 3 ? "finished" : "")}>
+    <div className={"calibration " + (finished ? "finished" : "")}>
       <Coach
         t={t}
         name={headset}
         busy={busy}
-        done={mode === 3}
-        stage={recording ? stage : undefined}
+        done={finished}
+        stage={recording && !asking ? stage : undefined}
         take={take}
         stop={() => act(async () => update(await rpc("stop")))}
       />
@@ -217,7 +286,7 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
             );
           })}
         </ol>
-        {mode === 3 ? (
+        {finished ? (
           <>
             <div className="directorRow">
               <div className="instruction">
@@ -292,6 +361,12 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
                 )}
               </div>
             </div>
+            {preview && !applied && remarks(t, preview).map((text, i) => (
+              <p className="caution" key={i}>
+                <TriangleAlert />
+                {text}
+              </p>
+            ))}
             <div className="metrics">
               <Metric label={t("Resting blink floor", "静息睁眼阈值")} before={blink?.before} after={blink?.after} />
               <Metric label={t("Gaze center Y", "视线中心 Y")} before={gaze?.before} after={gaze?.after} />
@@ -342,56 +417,96 @@ export function Capture({ t, studio, act, busy, refresh, update }: PanelProps) {
           <div className="directorRow">
             <motion.div
               className="instruction"
-              key={recording ? stageIndex : -1}
+              key={asking ? "ask" : recording ? stageIndex : -1}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.18 }}
             >
-              <span className={"eyebrow " + (mode === 2 && active ? "rolling" : "")}>
+              <span className={"eyebrow " + (rolling ? "rolling" : "")}>
                 {recording ? (
                   <>
                     <span className="mono">{String(stageIndex + 1).padStart(2, "0")} / 10</span>
-                    {mode === 2 && active && <i className="rec" />}
-                    {pending ? t("Paused", "已暂停") : mode === 1 ? t("Get ready", "准备动作") : t("Recording", "正在采集")}
+                    {rolling && <i className="rec" />}
+                    {asking ? t("One question", "请确认") : pending ? t("Paused", "已暂停") : mode === PREP ? t("Get ready", "准备动作") : t("Recording", "正在采集")}
                   </>
                 ) : (
-                  t("Ten expressions, 50 seconds", "十个表情，约 50 秒")
+                  t("Ten expressions", "十个表情") + (seconds ? t(`, ${seconds} seconds`, `，约 ${seconds} 秒`) : "")
                 )}
               </span>
               <h1>
-                {recording && stage
+                {asking
+                  ? t("Were you looking straight ahead?", "你刚才看的是正前方吗？")
+                  : cue
+                  ? cue.label
+                  : recording && stage
                   ? t(stage.titleEn, stage.titleZh)
                   : active
                     ? t("Ready when you are", "可以开始了")
                     : t("Waiting for tracking data", "等待追踪数据")}
               </h1>
-              <p>
-                {!active
-                  ? hint
-                  : recording && stage
-                    ? t(stage.tipEn, stage.tipZh)
-                    : t(
-                        "Face forward and copy the avatar. For one wearer, doing this once is enough.",
-                        "面向正前方，跟着示范做动作。只有你自己戴的话，校准一次就够了。",
-                      )}
+              <p role={asking || repeated ? "status" : undefined}>
+                {asking
+                  ? (tick.neutralWarning === "unsteady"
+                      ? t("Your gaze moved a lot at rest", "检测到静息视线晃动较大")
+                      : t("Your resting gaze is off center", "检测到静息视线偏离正中")) +
+                    t(
+                      ` (X ${signed(tick.neutralGazeX)}, Y ${signed(tick.neutralGazeY)}). Some headsets sit at an angle that really shifts it. If you looked ahead, go on.`,
+                      `（X ${signed(tick.neutralGazeX)}，Y ${signed(tick.neutralGazeY)}）。有些头显的佩戴角度本身就带有视线偏置，只要看的是正前方就可以继续。`,
+                    )
+                  : !active
+                    ? hint
+                    : repeated
+                      ? tick.neutralWarning === "unsteady"
+                        ? t("Your gaze moved too much, so step 1 starts again. Relax and look straight ahead.", "刚才视线晃动较大，已自动重录第 1 步，请放松平视正前方。")
+                        : t("Your gaze was off center, so step 1 starts again. Relax and look straight ahead.", "刚才视线偏离中心，已自动重录第 1 步，请放松平视正前方。")
+                      : recording && stage
+                        ? t(stage.tipEn, stage.tipZh)
+                        : t(
+                            "Move this window straight in front of you first. After you start, relax and look at the center.",
+                            "请先将窗口移到屏幕正前方，点击开始后放松目视中央。",
+                          )}
               </p>
+              {fourWay && (
+                <ol className="directions">
+                  {directions.map(({ icon: Icon, name }, i) => (
+                    <li key={i} className={i < subCueIndex ? "done" : i === subCueIndex ? "current" : ""} aria-current={i === subCueIndex ? "step" : undefined}>
+                      <Icon />
+                      {name}
+                    </li>
+                  ))}
+                </ol>
+              )}
             </motion.div>
-            {recording && (
-              <div className={"countdown " + (mode === 2 && active ? "rolling" : "")}>
+            {recording && !asking && (
+              <div className={"countdown " + (rolling ? "rolling" : "")}>
                 <SlidingNumber value={Math.floor(remainingSeconds)} />
                 <span>.{Math.floor((remainingSeconds % 1) * 10)}</span>
                 <small>{t("s", "秒")}</small>
               </div>
             )}
             <div className="actions">
+              <button
+                className="quiet soundButton"
+                aria-pressed={sound}
+                title={sound ? t("Mute cues", "关闭提示音") : t("Turn on cues", "打开提示音")}
+                aria-label={t("Sound cues", "提示音")}
+                onClick={() => {
+                  localStorage.cueSound = sound ? "off" : "on";
+                  setSound(!sound);
+                  if (!sound) playCue("go");
+                }}
+              >
+                {sound ? <Volume2 /> : <VolumeX />}
+              </button>
               {recording ? (
                 <>
-                  <button disabled={busy} onClick={() =>
-                      act(async () => {
-                        await rpc("redo");
-                        setTake((n) => n + 1);
-                      })
-                    }>
+                  {asking && (
+                    <button className="primary" disabled={busy} onClick={() => act(() => rpc("confirmNeutral"))}>
+                      <Check />
+                      {t("Yes, go on", "是的，继续下一步")}
+                    </button>
+                  )}
+                  <button disabled={busy} onClick={redo}>
                     <RotateCcw />
                     {t("Redo step", "重录本步")}
                   </button>

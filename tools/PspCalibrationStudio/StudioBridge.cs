@@ -76,7 +76,8 @@ internal sealed class StudioBridge : IDisposable
         return Health = await Task.Run(() => DiagnosticsService.Inspect(location, _host, Roaming, headset));
     }
 
-    public string Report() => DiagnosticsService.Report(Health ?? throw new InvalidOperationException(), _frame?.Ports ?? []);
+    public string Report() => DiagnosticsService.Report(Health ?? throw new InvalidOperationException(), _frame?.Ports ?? [],
+        _capture.GetPortDiagnostics());
 
     /// <summary>The checked release from the point of view of the selected headset.</summary>
     private object? ReleaseView()
@@ -141,7 +142,7 @@ internal sealed class StudioBridge : IDisposable
             {
                 HttpRequestException or TaskCanceledException => "offline",
                 UnauthorizedAccessException => "access",
-                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" or "recording" } => ex.Message,
+                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" or "recording" or "connect_running" } => ex.Message,
                 InvalidDataException { Message: "incomplete" or "flat" } => "incomplete",
                 InvalidDataException or BadImageFormatException => "package",
                 JsonException => "invalid",
@@ -229,7 +230,9 @@ internal sealed class StudioBridge : IDisposable
                 StudioController.Open(_release!.Assets[GitHubReleaseService.StudioAsset].AbsoluteUri);
                 break;
             case "repair":
-                await Task.Run(() => ModuleInstallerService.InspectConnect(Roaming, true, _headset));
+                // Closing PICO Connect interrupts streaming, so only do it when the user chose to.
+                bool stopRunning = args.TryGetProperty("stopRunning", out var stop) && stop.GetBoolean();
+                await Task.Run(() => ModuleInstallerService.RepairConnect(Roaming, _headset, stopRunning));
                 return await RefreshAsync(false);
             case "install":
             case "keepOnly":
@@ -260,6 +263,7 @@ internal sealed class StudioBridge : IDisposable
                 return await RefreshAsync(false);
             case "start": _capture.Start(); _preview = null; break;
             case "redo": _capture.Redo(); break;
+            case "confirmNeutral": _capture.ConfirmNeutral(); break;
             case "cancel": _capture.Cancel(); _preview = null; break;
             case "preview":
                 var stages = _capture.Snapshot();

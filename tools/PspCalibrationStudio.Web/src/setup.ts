@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { headsets, rpc, useFrame, useProgress, type Health, type HeadsetId, type Release, type Studio } from "./bridge";
+import { headsets, rpc, useFrame, useProgress, type Health, type HeadsetId, type Release, type Studio, type T } from "./bridge";
+import { connectStatus } from "./health";
 import type { Act } from "./main";
 
 export const newer = (left: string, right: string) => {
@@ -11,12 +12,14 @@ export const newer = (left: string, right: string) => {
 
 /** Headset, module, runtime and update state, shared by Modules, the first-run guide and the announcement. */
 export function useSetup({
+  t,
   studio,
   act,
   busy,
   update,
   announce,
 }: {
+  t: T;
   studio?: Studio;
   act: Act;
   busy: boolean;
@@ -95,7 +98,23 @@ export function useSetup({
         if (next.moduleUpdate || next.studioUpdate) announce();
       }),
     stop: () => act(async () => update(await rpc("stop"))),
-    repair: () => act(async () => update(await rpc("repair"))),
+    /** Corrects the PICO Connect settings. A running client is closed only when asked to, otherwise it refuses. */
+    repair: (stopRunning = false) =>
+      act(async () => {
+        const { needsRestart } = connectStatus(t, h?.connect ?? []);
+        try {
+          update(await rpc("repair", { stopRunning }));
+        } catch (e) {
+          // PICO Connect may have been opened since the last look. Showing that brings up the two choices.
+          await rpc<Health>("status").then((next) => update(next), () => {});
+          throw e;
+        }
+        return needsRestart
+          ? t("Closed. Please open PICO Connect again", "已关闭，请重新打开 PICO Connect")
+          : stopRunning
+            ? t("Closed and repaired. Please open PICO Connect again", "已关闭并修复，请重新打开 PICO Connect")
+            : t("Repaired. Please open PICO Connect", "已修复，请打开 PICO Connect");
+      }),
     keepOnly: () => act(async () => update(await rpc("keepOnly"))),
     rollback: () =>
       act(async () => {

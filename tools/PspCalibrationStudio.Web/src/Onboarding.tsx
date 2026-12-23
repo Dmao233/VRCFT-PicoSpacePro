@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, Check, ChevronRight, CircleStop, Eye, Lock, PackageCheck, ScanFace, Smile, Sparkles, Waves, Wrench, Zap } from "lucide-react";
 import { Avatar, helloLabel } from "./Avatar";
 import { useFrame, type T } from "./bridge";
+import { ConnectRepair } from "./ConnectRepair";
 import { Dot, HeadsetPicker, Segmented, type Status } from "./components";
 import { connectStatus, connectValue } from "./health";
 import { releases } from "./releaseNotes";
@@ -145,19 +146,22 @@ export function Onboarding({
                   ? t("Checking this PC", "正在检查本机")
                   : connect.ready
                     ? connectValue(t, shown!)
+                    : connect.needsRestart
+                      ? t("Settings saved, waiting for a restart", "配置已写入，等待重启")
                     : shown
                       ? t("Face tracking needs Mode 1 · Protocol 2", "面部追踪需要模式 1 · 协议 2")
                       : t("Open PICO Connect once, then come back", "请先启动一次 PICO Connect")
               }
             >
-              {connect.repairable && (
-                <button disabled={busy || connect.invalid} onClick={setup.repair}>
+              {connect.repairable && !connect.running && (
+                <button disabled={busy} onClick={() => setup.repair()}>
                   <Wrench />
                   {t("Repair", "备份并修复")}
                 </button>
               )}
             </Task>
           </div>
+          <ConnectRepair {...{ t, setup, busy }} />
         </>
       ),
     },

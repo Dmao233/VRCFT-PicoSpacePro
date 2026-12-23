@@ -18,7 +18,21 @@ export type Health = {
   config: string;
   canRestore: boolean;
   canRollback: boolean;
-  connect: { tmp: boolean; mode: number | null; protocol: number | null; ready: boolean; invalid: boolean }[];
+  connect: {
+    tmp: boolean;
+    mode: number | null;
+    protocol: number | null;
+    invalid: boolean;
+    running: boolean;
+    /** The file is right. A client started before the repair still uses the old settings. */
+    configured: boolean;
+    needsRestart: boolean;
+    ready: boolean;
+    /** True once a repair was undone, false once it survived a restart, null while unknown. */
+    reverted: boolean | null;
+  }[];
+  /** Also known when there is no settings file to list. */
+  connectRunning: boolean;
 };
 export type StudioState = {
   onboardingCompleted: boolean;
@@ -46,7 +60,15 @@ export type Studio = {
   health: Health;
   locations: boolean[];
   index: number;
-  stages: { key: string; titleZh: string; titleEn: string; tipZh: string; tipEn: string }[];
+  stages: {
+    key: string;
+    titleZh: string;
+    titleEn: string;
+    tipZh: string;
+    tipEn: string;
+    prepDurationSec: number;
+    holdDurationSec: number;
+  }[];
 };
 /** The selected headset and the other one. Names are fixed, so they also work before the desktop answers. */
 export function headsets(studio?: Studio) {
@@ -71,19 +93,51 @@ export type Preview = {
   channels: number;
   frames: number;
   changes: { field: string; before: number; after: number }[];
+  /** The jaw rests above what Auto accepts. */
+  highRestJaw: boolean;
+  neutralJaw: number;
+  restJawLimit: number;
+  missingGazeDirections: ("up" | "down" | "left" | "right")[];
+  cappedGainCount: number;
 };
+/** Capture modes as the desktop numbers them. */
+export const PREP = 1,
+  RECORDING = 2,
+  COMPLETED = 3,
+  CONFIRM_NEUTRAL = 4;
+export const capturing = (mode: number) => mode === PREP || mode === RECORDING || mode === CONFIRM_NEUTRAL;
 export type Telemetry = {
   running: boolean;
   active: boolean;
   packets: number;
   hz: number;
   ports: { port: number; bound: boolean; hz: number; format: string | null }[];
+  /** Counts of the last five seconds. They lag behind, so only "active" tells whether data arrives now. */
+  diagnostics: {
+    port: number;
+    rawPackets: number;
+    validPackets: number;
+    heartbeatPackets: number;
+    allZeroPackets: number;
+    compactRejectedPackets: number;
+    lastRejectedLength: number | null;
+  }[];
+  observedRestJaw: number | null;
+  /** The jaw rests too high for Auto to learn this face. */
+  highRestJawBlockingAuto: boolean;
+  restJawLimit: number;
   tick: {
     mode: number;
     stageIndex: number;
     remainingSeconds: number;
     overallProgress01: number;
     totalCapturedFrames: number;
+    neutralRetryCount: number;
+    neutralWarning: "off_center" | "unsteady" | null;
+    neutralGazeX: number;
+    neutralGazeY: number;
+    /** Up, down, left, right while eye_gaze records, otherwise -1. */
+    subCueIndex: number;
   };
   eye: {
     leftGazeX: number;
@@ -107,7 +161,22 @@ const empty: Telemetry = {
   packets: 0,
   hz: 0,
   ports: [29765, 29763].map((port) => ({ port, bound: false, hz: 0, format: null })),
-  tick: { mode: 0, stageIndex: 0, remainingSeconds: 0, overallProgress01: 0, totalCapturedFrames: 0 },
+  diagnostics: [],
+  observedRestJaw: null,
+  highRestJawBlockingAuto: false,
+  restJawLimit: 0,
+  tick: {
+    mode: 0,
+    stageIndex: 0,
+    remainingSeconds: 0,
+    overallProgress01: 0,
+    totalCapturedFrames: 0,
+    neutralRetryCount: 0,
+    neutralWarning: null,
+    neutralGazeX: 0,
+    neutralGazeY: 0,
+    subCueIndex: -1,
+  },
   eye: {
     leftGazeX: 0,
     leftGazeY: 0,
@@ -157,7 +226,7 @@ host?.addEventListener("message", ({ data }) => {
       next.packets = frame.packets;
       next.hz = frame.hz;
     }
-    if (next.tick.mode === frame.tick.mode && (next.tick.mode === 0 || next.tick.mode === 3))
+    if (next.tick.mode === frame.tick.mode && (next.tick.mode === 0 || next.tick.mode === COMPLETED))
       next.tick = frame.tick;
     frame = next;
   } else if (data.method === "progress") progress = data.params;

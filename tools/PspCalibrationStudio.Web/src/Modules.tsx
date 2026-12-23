@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Avatar, helloLabel } from "./Avatar";
 import { rpc, type T } from "./bridge";
+import { ConnectRepair } from "./ConnectRepair";
 import { Dot, Fold, FoldButton, HeadsetPicker, Pill, Segmented, SlidingNumber, type Status } from "./components";
 import { configStatus, connectStatus, connectValue, dataRoot, DataLocation } from "./health";
 import type { PanelProps } from "./main";
@@ -88,7 +89,9 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
             ? t("An update is ready", "有新版本可用")
             : connect.ready
               ? t("Ready for VRChat", "可以进 VRChat 了")
-              : t("One step left in PICO Connect", "还差 PICO Connect 一步");
+              : connect.needsRestart
+                ? t("Restart PICO Connect to finish", "重启 PICO Connect 就好")
+                : t("One step left in PICO Connect", "还差 PICO Connect 一步");
   const lead = !h
     ? t("Host, module and PICO Connect are being checked.", "正在检查主程序、追踪模块和 PICO Connect。")
     : !host
@@ -103,7 +106,9 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
                 "Put on the headset, relax and look ahead for a moment, then say hi to your avatar in a mirror.",
                 "戴好头显，放松直视前方几秒，再去镜子前和你的虚拟形象打个招呼。",
               )
-            : t("Turn on face tracking there, then you can hop into VRChat.", "在那里开启面部追踪，就能进 VRChat 了。")
+            : connect.needsRestart
+              ? t("It loads the new settings the next time it starts.", "它会在下次启动时读取新配置。")
+              : t("Turn on face tracking there, then you can hop into VRChat.", "在那里开启面部追踪，就能进 VRChat 了。")
           : t(
               "Existing PICO modules are backed up first. VirtualDesktop is left untouched.",
               "安装前自动备份已有 PICO 模块，VirtualDesktop 模块保持不变。",
@@ -259,23 +264,26 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
           note={
             connect.ready
               ? t("Face tracking stream enabled", "面捕传输已开启")
+              : connect.needsRestart
+                ? t("Restart it to apply", "重启后生效")
+              : connect.invalid
+                ? t("Check its settings.json", "请检查 settings.json")
+              : connect.reverted
+                ? t("Settings were changed back", "配置被改回")
               : shown
                 ? t("Needs mode 1, protocol 2", "需要模式 1、协议 2")
                 : t("Open PICO Connect once", "请先启动一次 PICO Connect")
           }
         >
-          {connect.repairable && (
-            <button
-              className="inlineAction"
-              disabled={busy || connect.invalid}
-              onClick={setup.repair}
-            >
+          {connect.repairable && !connect.running && (
+            <button className="inlineAction" disabled={busy} onClick={() => setup.repair()}>
               <Wrench />
               {t("Repair", "备份并修复")}
             </button>
           )}
         </Fact>
       </section>
+      <ConnectRepair {...{ t, setup, busy }} />
 
       <section className="ledger">
         <div className="ledgerItem">

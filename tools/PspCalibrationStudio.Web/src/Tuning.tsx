@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { Check, Crosshair, FolderOpen, Lock, RotateCcw, Undo2 } from "lucide-react";
-import { headsets, rpc, type Fit, type T } from "./bridge";
+import { ArrowRight, Check, Crosshair, FolderOpen, Lock, RotateCcw, TriangleAlert, Undo2, X } from "lucide-react";
+import { headsets, rpc, useFrame, type Fit, type T } from "./bridge";
 import type { PanelProps } from "./main";
 import { Disclosure, Dot, Segmented, type Status } from "./components";
+import { CALIBRATION } from "./Onboarding";
 import { newer } from "./setup";
 
 type Config = { [key: string]: Config | number | boolean | string };
@@ -57,12 +58,13 @@ function readiness(t: T, fit: Fit | undefined, autoEye: boolean, autoFace: boole
   );
 }
 
-export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
+export function Tuning({ t, studio, busy, act, refresh, goToTab }: PanelProps) {
   const binocular = headsets(studio).current.id === "Pico4Pro";
   const [config, set] = useState<Config>();
   const [writing, mark] = useState(0);
   const [failed, fail] = useState(false);
   const [centered, setCentered] = useState(0);
+  const [countdown, setCountdown] = useState(0);
   const [fit, setFit] = useState<Fit>();
   useEffect(() => {
     rpc<Config>("config")
@@ -111,6 +113,7 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
       .finally(() => mark((n) => n - 1));
   }
   function replace(name?: string) {
+    setCountdown(0);
     act(
       async () => {
         set(await rpc<Config>(name ? "preset" : "restore", { name }));
@@ -121,6 +124,7 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
     );
   }
   function lock() {
+    setCountdown(0);
     act(async () => {
       const saved = await rpc<{ config: Config; eye: boolean; face: boolean }>("lockCalibration");
       set(saved.config);
@@ -150,6 +154,32 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
           ? t("Locked for this session", "本次佩戴已锁锚")
           : t("Learning now", "正在学习静息状态");
   const shadowed = studio?.health.config === "shadowed";
+  const centerable = auto && autoEye && !shadowed;
+  const waiting = busy || writing > 0;
+  // The module takes the center half a second after the request, while the eyes would still be on the button.
+  useEffect(() => {
+    if (!countdown) return;
+    if (!centerable) {
+      setCountdown(0);
+      return;
+    }
+    if (waiting) return;
+    const timer = setTimeout(() => {
+      setCountdown(countdown - 1);
+      if (countdown > 1) return;
+      act(
+        async () => {
+          set(await rpc<Config>("recenter"));
+          setCentered((n) => n + 1);
+        },
+        t("Centering. Keep looking straight ahead", "正在居中，请继续目视正前方"),
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [countdown, centerable, waiting]);
+  const restJaw = useFrame((f) => (f.highRestJawBlockingAuto ? f.observedRestJaw : null)),
+    restJawLimit = useFrame((f) => f.restJawLimit);
+  const highJaw = auto && autoFace && !shadowed && !fit?.faceLocked && restJaw !== null;
 
   const toggle = (path: string, label: string, hint: string, disabled = false, controls?: ReactNode) => {
     const on = !!at(config!, path);
@@ -241,8 +271,8 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
           }}
         />
         <button
-          className="recenter"
-          disabled={!auto || !autoEye || busy || writing > 0 || shadowed}
+          className={"recenter " + (countdown ? "counting" : "")}
+          disabled={!countdown && (!centerable || waiting)}
           title={
             !auto
               ? t("Available in Auto mode", "仅在自动通用模式下可用")
@@ -250,15 +280,7 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
                 ? t("Turn on Auto eye calibration first", "请先开启自动眼部校准")
                 : undefined
           }
-          onClick={() =>
-            act(
-              async () => {
-                set(await rpc<Config>("recenter"));
-                setCentered((n) => n + 1);
-              },
-              t("Look straight ahead and relax", "请放松面部，目视正前方"),
-            )
-          }
+          onClick={() => setCountdown(countdown ? 0 : 3)}
         >
           {centered > 0 && (
             <motion.i
@@ -269,8 +291,12 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
               transition={{ duration: 0.7, ease: "easeOut" }}
             />
           )}
-          {centered > 0 ? <Check /> : <Crosshair />}
-          {centered > 0 ? t("Centering…", "正在居中…") : t("Recenter now", "一键直视居中")}
+          {countdown ? <X /> : centered > 0 ? <Check /> : <Crosshair />}
+          {countdown
+            ? t(`Cancel (${countdown})`, `取消（${countdown}）`)
+            : centered > 0
+              ? t("Centering…", "正在居中…")
+              : t("Recenter now", "一键直视居中")}
         </button>
         <span className="utilities">
           <button className="quiet" disabled={busy} onClick={() => act(() => rpc("folder"))}>
@@ -288,7 +314,13 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
         </span>
       </section>
       <div className="modeNote">
-        <p>{explain[String(mode)] ?? ""}</p>
+        {countdown ? (
+          <p className="lookAhead" role="status">
+            {t(`Relax your face and look straight ahead (${countdown} s)…`, `请放松面部，目视正前方（${countdown} 秒）…`)}
+          </p>
+        ) : (
+          <p>{explain[String(mode)] ?? ""}</p>
+        )}
         <span className={failed || shadowed ? "attention" : ""}>
           <Dot state={failed || shadowed ? "warn" : config ? "ok" : "off"} />
           {failed
@@ -300,6 +332,26 @@ export function Tuning({ t, studio, busy, act, refresh }: PanelProps) {
                 : t("Saved on change, live in 200 ms", "调整即保存，200 ms 热重载")}
         </span>
       </div>
+      {highJaw && (
+        <div className="notice" role="status">
+          <TriangleAlert />
+          <div>
+            <h3>{t("Your jaw reads high at rest", "你的静息下巴读数偏高")}</h3>
+            <p>
+              {t(
+                `Measured ${restJaw.toFixed(3)}, above the ${restJawLimit.toFixed(2)} Auto accepts, so the face may never lock. Guided calibration fits a profile to it.`,
+                `实测 ${restJaw.toFixed(3)}，高于自动模式上限 ${restJawLimit.toFixed(2)}，自动脸部校准可能无法锁定。建议用引导校准生成个人配置。`,
+              )}
+            </p>
+          </div>
+          <span className="actions">
+            <button disabled={busy} onClick={() => goToTab(CALIBRATION)}>
+              {t("Guided calibration", "前往引导校准")}
+              <ArrowRight />
+            </button>
+          </span>
+        </div>
+      )}
       {config && (
         <section className={"baseline " + (auto ? "" : "idle")}>
           {toggle(
