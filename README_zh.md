@@ -12,7 +12,7 @@
 **基于 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) 的眼动与面捕模块**<br />
 导入一个 `.zip` 就能用，桌面应用可装可不装。
 
-[![Release](https://img.shields.io/badge/Release-v1.5.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.5.2-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#安装方式)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
@@ -321,6 +321,7 @@
 
 完整说明见 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)。
 
+- **`v1.5.2`**：Studio 深色界面与虚拟房间背景改版，新增细粒度 UDP 无信号诊断与安全的 PICO Connect 修复流程，修复旧版 Windows 10 的 CET 启动兼容问题，引导校准新增静息视线复测与中位数/MAD 稳健拟合，PICO Space Pro 自动校准静息下巴上限由 `0.24` 提升至 `0.28`。
 - **`v1.5.1`**：Studio 标题栏新增 GitHub Star 入口，启动异常时显示说明并写入日志，能自动识别标准版和微软商店版 VRCFT 的目录。
 - **`v1.5.0`**：推出 PICO 4 Pro 专属模块，左右眼独立追踪，面部按下方相机调校；Studio 支持两款头显切换与自动备份。
 - **`v1.4.1`**：眼部与脸部自动校准可以分别开关，新增一键固化、新手指引与更新公告。

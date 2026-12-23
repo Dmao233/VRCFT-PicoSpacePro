@@ -11,7 +11,7 @@ public sealed record CalibrationStageDefinition(
 
 public static class CalibrationConstants
 {
-    public const string StudioVersion = "1.5.1";
+    public const string StudioVersion = "1.5.2";
     public const string SubmissionEmail = "gucenfang@icloud.com";
     public const int PrimaryPort = 29765;
     public const int LegacyPort = 29763;

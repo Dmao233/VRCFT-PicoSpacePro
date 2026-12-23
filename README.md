@@ -12,7 +12,7 @@
 **Eye and face tracking modules for [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking)**<br />
 Import one `.zip` and go. The desktop app is optional.
 
-[![Release](https://img.shields.io/badge/Release-v1.5.1-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.5.2-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#installation)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
@@ -321,6 +321,7 @@ Public version numbers are lower than the test number `2.0.0`, so no update is o
 
 Full notes are on the [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) page.
 
+- **`v1.5.2`**: Redesigned dark Studio interface with a blurred room backdrop, finer UDP no-signal diagnostics and safe PICO Connect repair, CET compatibility fix for older Windows 10, guided neutral gaze checks with median/MAD fitting, and Space Pro Auto resting jaw limit raised from `0.24` to `0.28`.
 - **`v1.5.1`**: A GitHub Star button in Studio's title bar, a clear message and log when startup fails, and automatic detection of standard and Microsoft Store VRCFT folders.
 - **`v1.5.0`**: A dedicated PICO 4 Pro module with separate eyes and face tuning for its lower camera. Studio switches between both headsets and backs up automatically.
 - **`v1.4.1`**: Separate switches for automatic eye and face calibration, save and lock, a quick guide and release notes.

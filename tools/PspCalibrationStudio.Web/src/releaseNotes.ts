@@ -9,6 +9,51 @@ export type LocalRelease = {
 /** Newest first. The first entry must describe the version being built. */
 export const releases: LocalRelease[] = [
   {
+    version: "1.5.2",
+    title: { en: "Redesigned Studio, clearer diagnostics & safer calibration", zh: "Studio 深色改版、无信号诊断与稳健校准" },
+    lead: {
+      en: "A redesigned dark Studio interface, finer no-signal diagnostics, older Windows 10 startup compatibility, guided gaze checks and a wider Space Pro resting jaw limit.",
+      zh: "带来全新的 Studio 深色界面与虚拟房间背景、细粒度无信号诊断与安全修复、旧版 Windows 10 启动修复、引导校准复测与稳健拟合，以及更宽的 Space Pro 静息下巴上限。",
+    },
+    items: [
+      {
+        title: { en: "Redesigned dark Studio & virtual room backdrop", zh: "Studio 深色界面改版与虚拟房间背景" },
+        body: {
+          en: "Cleaner near-black layout with aligned columns, matching startup window colors with no white flash, and the demonstration avatar standing in a softly blurred dusk room.",
+          zh: "采用更克制的近黑三栏排版，WPF 启动窗口底色与页面对齐不再闪白，示范角色置身柔和虚化的暮色房间背景。",
+        },
+      },
+      {
+        title: { en: "No-signal UDP diagnostics & safe PICO Connect repair", zh: "无信号 UDP 诊断与 PICO Connect 安全修复" },
+        body: {
+          en: "Diagnostics now separates no packets, heartbeat-only, all-zero frames, wrong-headset payloads and non-face traffic on UDP 29765/29763. Repairing settings checks whether PICO Connect is running, lets you close-and-repair or quit manually, and reminds you to restart it.",
+          zh: "诊断页现可细分无数据、仅心跳包、全零帧、头显模式不匹配与非面捕包；修复 settings.json 前会检测 PICO Connect 是否运行，支持一键关闭并修复或手动退出，并提醒重启以防配置被写回。",
+        },
+      },
+      {
+        title: { en: "Older Windows 10 startup & WebView2 guidance", zh: "旧版 Windows 10 启动修复与 WebView2 提示" },
+        body: {
+          en: "Disabled hardware shadow-stack CET compatibility so the standalone .NET 10 app starts cleanly on unpatched Windows 10 instead of exiting silently with 0x80131506, alongside clearer WebView2 runtime prompts.",
+          zh: "关闭硬件影子栈 CET 兼容标志，解决未更新补丁的旧版 Windows 10 上 .NET 10 单文件程序静默闪退（0x80131506）的问题，并完善缺失 WebView2 时的引导提示。",
+        },
+      },
+      {
+        title: { en: "Neutral gaze checks & robust personal fitting", zh: "引导校准静息视线复测与稳健拟合" },
+        body: {
+          en: "Gives 3 s to look back at center and 6 s with four-direction cues for eye gaze, checks neutral gaze centering with auto-retry and confirmation, adds a 3-2-1 recenter countdown, and fits baselines with median and MAD so brief slips do not skew your profile.",
+          zh: "放松静息准备延长至 3 秒、四向眼球采集延长至 6 秒并附分向提示，静息看偏或晃动时自动复测并支持二次确认，直视居中增加 3-2-1 倒计时，个人拟合改用中位数与 MAD 抵御偶发抖动。",
+        },
+      },
+      {
+        title: { en: "Higher Space Pro resting jaw limit", zh: "PICO Space Pro 静息下巴上限提升至 0.28" },
+        body: {
+          en: "Raised PICO Space Pro Auto RestJaw limit from 0.24 to 0.28 so wearers with higher resting jaw readings lock onto Auto calibration reliably, with live hints in Studio when readings stay above the limit.",
+          zh: "将 PICO Space Pro 自动校准静息下巴上限从 0.24 放宽至 0.28，解决静息下巴偏高导致长期锁不住脸的问题，并在 Studio 中为高于阈值的佩戴者提供实时提示。",
+        },
+      },
+    ],
+  },
+  {
     version: "1.5.1",
     title: { en: "Quick link to GitHub", zh: "新增 GitHub 星标快捷入口" },
     lead: {
