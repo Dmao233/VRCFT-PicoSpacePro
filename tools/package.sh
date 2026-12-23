@@ -157,7 +157,7 @@ package_oneclick() {
 
   cat > "${stage_dir}/QUICKSTART.txt" <<'EOF'
 ================================================================
-  VRCFT-PicoSpacePro v1.5.2 - Windows One-Click Quickstart
+  VRCFT-PicoSpacePro v1.5.3 - Windows One-Click Quickstart
   PICO Space Pro 眼动与面捕模块 · Windows 一键安装快速指南
 ================================================================
 
@@ -261,7 +261,7 @@ PY
 
   cat > "${stage_dir}/README_Calibrator.txt" <<'EOF'
 ================================================================
-  Studio v1.5.2 for PICO Space Pro and PICO 4 Pro  ·  Windows x64
+  Studio v1.5.3 for PICO Space Pro and PICO 4 Pro  ·  Windows x64
 ================================================================
 
 [简体中文]
@@ -298,7 +298,19 @@ for id in "${HEADSETS[@]}"; do
 done
 package_oneclick
 package_calibration_studio
+
+python3 - "${ARTIFACTS_DIR}" <<'PY'
+import hashlib, pathlib, sys
+art = pathlib.Path(sys.argv[1])
+lines = []
+for archive in sorted(art.glob("*.zip")):
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    lines.append(f"{digest}  {archive.name}\n")
+(art / "SHA256SUMS.txt").write_text("".join(lines), encoding="utf-8", newline="\n")
+print(f"[package] Created {art / 'SHA256SUMS.txt'} ({len(lines)} entries)")
+PY
+
 python3 "${SCRIPT_DIR}/verify-studio-package.py"
 
 echo "[package] Done:"
-ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"
+ls -lh "${ARTIFACTS_DIR}"/*.zip "${ARTIFACTS_DIR}/SHA256SUMS.txt" "${ARTIFACTS_DIR}/PspCalibrationStudio-win-x64/PspCalibrationStudio.exe"

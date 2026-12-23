@@ -1317,8 +1317,11 @@ input[type="range"]:disabled {
 }
 .news article {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
   min-width: 0;
+}
+.news .download {
+  margin-right: 40px;
 }
 .newsBody {
   overflow: hidden auto;

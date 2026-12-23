@@ -12,7 +12,7 @@
 **基于 [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking) 的眼动与面捕模块**<br />
 导入一个 `.zip` 就能用，桌面应用可装可不装。
 
-[![Release](https://img.shields.io/badge/Release-v1.5.2-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.5.3-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#安装方式)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
@@ -194,7 +194,7 @@
 
 <br />
 
-- **模块管理**：选好头显，一键安装或更新，自动匹配 VRCFT 的版本和位置（Steam 版、微软商店版、自选目录）。其他 PICO 模块会先备份，可以回滚，Virtual Desktop 模块不会动。只有你点**检查更新**时，它才会访问 GitHub。
+- **模块管理**：选好头显，一键安装或更新，自动匹配 VRCFT 的版本和位置（Steam 版、微软商店版、自选目录）。其他 PICO 模块会先备份，可以回滚，Virtual Desktop 模块不会动。只有你点**检查更新**时，它才会访问 GitHub，并支持在软件内直接下载、校验 SHA-256 并自动替换重启更新 Studio 自身。
 - **引导校准**：跟着 3D 角色做十个表情，约 54 秒。提示音会告诉你什么时候做、什么时候放松，不用盯着窗口。第一步视线没看正时，会自动重录一次。完成后一键应用成个人精校，也可以导出匿名数据包。
 - **镜前调参**：站在 VRChat 镜子前拨开关，约 200 毫秒就能看到变化，不用重启 VRCFT。视线偏了就点**一键直视居中**，倒数 3 秒后重新学习；效果满意就点**固化并关闭自动校准**。
 - **系统诊断**：四项只读检查，看 PICO Connect 设置、追踪信号、主程序与模块、实时配置。没有信号时，直接说出原因和下一步。诊断报告不含本机路径、账户名和网络地址。
@@ -321,6 +321,7 @@
 
 完整说明见 [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases)。
 
+- **`v1.5.3`**：Studio 支持软件内一键自更新（应用内下载进度、SHA-256 与旧版 Win10 非 CET 校验、无脚本原生原子替换重启与失败自动回滚，保留手动下载兜底），发布产物新增 `SHA256SUMS.txt`。
 - **`v1.5.2`**：Studio 深色界面与虚拟房间背景改版，新增细粒度 UDP 无信号诊断与安全的 PICO Connect 修复流程，修复旧版 Windows 10 的 CET 启动兼容问题，引导校准新增静息视线复测与中位数/MAD 稳健拟合，PICO Space Pro 自动校准静息下巴上限由 `0.24` 提升至 `0.28`。
 - **`v1.5.1`**：Studio 标题栏新增 GitHub Star 入口，启动异常时显示说明并写入日志，能自动识别标准版和微软商店版 VRCFT 的目录。
 - **`v1.5.0`**：推出 PICO 4 Pro 专属模块，左右眼独立追踪，面部按下方相机调校；Studio 支持两款头显切换与自动备份。

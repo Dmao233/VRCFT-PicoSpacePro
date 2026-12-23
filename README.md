@@ -12,7 +12,7 @@
 **Eye and face tracking modules for [VRCFaceTracking](https://github.com/benaclejames/VRCFaceTracking)**<br />
 Import one `.zip` and go. The desktop app is optional.
 
-[![Release](https://img.shields.io/badge/Release-v1.5.2-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.5.3-38BDF8?style=flat-square&logo=github&logoColor=white)](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest)
 [![VRCFT](https://img.shields.io/badge/VRCFaceTracking-6.0%20%7C%205.4.5%2B%20%7C%205.2.x-22D3EE?style=flat-square)](https://docs.vrcft.io/)
 [![Target Frameworks](https://img.shields.io/badge/.NET-10.0%20%26%207.0-0EA5E9?style=flat-square&logo=dotnet&logoColor=white)](#installation)
 [![License](https://img.shields.io/badge/License-MITNC--1.0-EF4444?style=flat-square)](LICENSE)
@@ -194,7 +194,7 @@ An optional Windows app that installs, calibrates, tunes and finds problems in o
 
 <br />
 
-- **Modules**: pick your headset and install or update in one click. Studio finds your VRCFT and its version (Steam, Microsoft Store or a folder of your own). Other PICO modules are backed up first and can be rolled back, and the Virtual Desktop module is left alone. It contacts GitHub only when you click **Check for updates**.
+- **Modules**: pick your headset and install or update in one click. Studio finds your VRCFT and its version (Steam, Microsoft Store or a folder of your own). Other PICO modules are backed up first and can be rolled back, and the Virtual Desktop module is left alone. It contacts GitHub only when you click **Check for updates**, and can also update Studio itself in-app with SHA-256 verification and automatic rollback.
 - **Calibration**: copy ten expressions from a 3D avatar in about 54 seconds. Tones tell you when to act and when to relax, so you do not have to watch the window. If you were not looking straight ahead in the first step, it records that step again once. Apply the result as your Personal profile, or export an anonymous ZIP.
 - **Tuning**: stand at a VRChat mirror and flip a switch. You see it in about 200 ms, without restarting VRCFT. If your gaze is off, click **Recenter now**: it counts down 3 seconds and learns again. When it looks right, click **Save and lock**.
 - **Diagnostics**: four read-only checks for PICO Connect settings, the tracking stream, host and module, and the live configuration. When there is no signal, it names the reason and what to do next. The report you can copy leaves out paths, account names and network addresses.
@@ -321,6 +321,7 @@ Public version numbers are lower than the test number `2.0.0`, so no update is o
 
 Full notes are on the [Releases](https://github.com/Dmao233/VRCFT-PicoSpacePro/releases) page.
 
+- **`v1.5.3`**: Native in-app Studio self-update with progress, SHA-256 and Windows 10 non-CET verification, atomic replacement with automatic rollback, `SHA256SUMS.txt` release checksums, and manual ZIP fallback.
 - **`v1.5.2`**: Redesigned dark Studio interface with a blurred room backdrop, finer UDP no-signal diagnostics and safe PICO Connect repair, CET compatibility fix for older Windows 10, guided neutral gaze checks with median/MAD fitting, and Space Pro Auto resting jaw limit raised from `0.24` to `0.28`.
 - **`v1.5.1`**: A GitHub Star button in Studio's title bar, a clear message and log when startup fails, and automatic detection of standard and Microsoft Store VRCFT folders.
 - **`v1.5.0`**: A dedicated PICO 4 Pro module with separate eyes and face tuning for its lower camera. Studio switches between both headsets and backs up automatically.

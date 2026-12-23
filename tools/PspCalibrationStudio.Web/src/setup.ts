@@ -30,6 +30,7 @@ export function useSetup({
   const [choice, choose] = useState("");
   const [release, setRelease] = useState<Release>();
   const [downloading, setDownloading] = useState(false);
+  const [updatingStudio, setUpdatingStudio] = useState(false);
   const progress = useProgress();
   const running = useFrame((f) => f.running);
   const host = h?.host.tfm;
@@ -61,6 +62,7 @@ export function useSetup({
     progress,
     running,
     downloading,
+    updatingStudio,
     module,
     bundled,
     mismatch,
@@ -97,6 +99,17 @@ export function useSetup({
         // Say what changed before offering the download.
         if (next.moduleUpdate || next.studioUpdate) announce();
       }),
+    updateStudio: () =>
+      act(async () => {
+        setUpdatingStudio(true);
+        try {
+          await rpc("updateStudio");
+          return t("Verified. Restarting Studio…", "校验通过，正在替换并重启 Studio…");
+        } finally {
+          setUpdatingStudio(false);
+        }
+      }),
+    downloadStudio: () => act(() => rpc("studio")),
     stop: () => act(async () => update(await rpc("stop"))),
     /** Corrects the PICO Connect settings. A running client is closed only when asked to, otherwise it refuses. */
     repair: (stopRunning = false) =>

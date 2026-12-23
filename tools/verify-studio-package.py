@@ -2,6 +2,7 @@
 from io import BytesIO
 from pathlib import Path
 import getpass
+import hashlib
 import json
 import re
 import socket
@@ -215,7 +216,22 @@ for archive in archives:
                 continue  # The executable was unpacked and scanned above.
             scan(entry.filename, package.read(entry))
             files += 1
+sums_path = out / "SHA256SUMS.txt"
+check(sums_path.is_file(), "Missing SHA256SUMS.txt")
+sums_bytes = sums_path.read_bytes()
+scan("SHA256SUMS.txt", sums_bytes)
+sums_entries = {}
+for raw_line in sums_bytes.decode("utf-8").splitlines():
+    if not raw_line.strip():
+        continue
+    parts = raw_line.split("  ", 1)
+    check(len(parts) == 2 and re.fullmatch(r"[0-9a-f]{64}", parts[0]), f"Invalid SHA256SUMS line: {raw_line!r}")
+    sums_entries[parts[1]] = parts[0]
+check(sorted(sums_entries) == [a.name for a in archives], "SHA256SUMS.txt archive list mismatch")
+for archive in archives:
+    actual_sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+    check(sums_entries[archive.name] == actual_sha, f"SHA256SUMS.txt digest mismatch for {archive.name}")
 for picture in (root / "docs/images").glob("*.png"):
     scan_png(picture.name, picture.read_bytes())
-print(f"[package] Verified {len(archives)} archives, {files} files, {len(bundle)} unpacked EXE entries, {frames} Win32 icon frames, both headsets on both runtimes, "
+print(f"[package] Verified {len(archives)} archives, SHA256SUMS.txt, {files} files, {len(bundle)} unpacked EXE entries, {frames} Win32 icon frames, both headsets on both runtimes, "
       "HTML, PNG, XAML and WebView2 loader. No private paths, addresses or metadata.")

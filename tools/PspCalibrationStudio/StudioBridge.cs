@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -142,8 +143,9 @@ internal sealed class StudioBridge : IDisposable
             {
                 HttpRequestException or TaskCanceledException => "offline",
                 UnauthorizedAccessException => "access",
-                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" or "recording" or "connect_running" } => ex.Message,
+                InvalidOperationException { Message: "stream" or "changed" or "running" or "offline" or "host" or "profile" or "unlocked" or "mode" or "recording" or "connect_running" or "readonly" or "package" } => ex.Message,
                 InvalidDataException { Message: "incomplete" or "flat" } => "incomplete",
+                InvalidDataException { Message: "checksum" or "cet" } => ex.Message,
                 InvalidDataException or BadImageFormatException => "package",
                 JsonException => "invalid",
                 _ => "failed"
@@ -229,6 +231,18 @@ internal sealed class StudioBridge : IDisposable
             case "studio":
                 StudioController.Open(_release!.Assets[GitHubReleaseService.StudioAsset].AbsoluteUri);
                 break;
+            case "updateStudio":
+                if (_capture.Recording) throw new InvalidOperationException("recording");
+                if (_release == null || !_release.Assets.ContainsKey(GitHubReleaseService.StudioAsset))
+                    throw new InvalidOperationException("package");
+                var staged = await StudioSelfUpdateService.DownloadAndStageAsync(
+                    releases,
+                    _release,
+                    Environment.ProcessPath ?? "",
+                    StudioSelfUpdateService.DefaultUpdatesDirectory,
+                    new Progress<int>(n => Notify("progress", n)));
+                StartSelfUpdateAndExit(staged);
+                break;
             case "repair":
                 // Closing PICO Connect interrupts streaming, so only do it when the user chose to.
                 bool stopRunning = args.TryGetProperty("stopRunning", out var stop) && stop.GetBoolean();
@@ -301,6 +315,33 @@ internal sealed class StudioBridge : IDisposable
             default: throw new ArgumentException();
         }
         return true;
+    }
+
+    private void StartSelfUpdateAndExit(StagedStudioUpdate staged)
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = staged.StagedExePath,
+                WorkingDirectory = staged.StagingDirectory,
+                UseShellExecute = false
+            };
+            foreach (string arg in StudioSelfUpdateService.BuildApplyArguments(staged, Environment.ProcessId))
+                startInfo.ArgumentList.Add(arg);
+            using var helper = Process.Start(startInfo) ?? throw new InvalidOperationException("failed");
+            if (helper.WaitForExit(150) && helper.ExitCode != 0)
+                throw new InvalidOperationException("failed");
+        }
+        catch
+        {
+            StudioSelfUpdateService.CleanupStagingDirectory(staged.StagingDirectory);
+            throw;
+        }
+        _committing = false;
+        _ = Task.Delay(250).ContinueWith(_ =>
+            _window.Dispatcher.InvokeAsync(() => _window.Close(), DispatcherPriority.Background),
+            TaskScheduler.Default);
     }
 
     private Stream? SelectArchive()

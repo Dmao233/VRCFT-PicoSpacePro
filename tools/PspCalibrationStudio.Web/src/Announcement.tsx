@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { rpc, type Studio, type T } from "./bridge";
-import { spring } from "./components";
+import { type Studio, type T } from "./bridge";
+import { Fold, spring } from "./components";
 import { Markdown } from "./Markdown";
 import { releases } from "./releaseNotes";
-import type { Act } from "./main";
 import type { Setup } from "./setup";
 import { Sheet } from "./Sheet";
 
@@ -13,7 +12,6 @@ export function Announcement({
   t,
   studio,
   setup,
-  act,
   busy,
   offerGuide,
   onGuide,
@@ -22,7 +20,6 @@ export function Announcement({
   t: T;
   studio?: Studio;
   setup: Setup;
-  act: Act;
   busy: boolean;
   offerGuide: boolean;
   onGuide: () => void;
@@ -112,6 +109,11 @@ export function Announcement({
             )}
           </motion.div>
         </div>
+        <Fold open={setup.updatingStudio || setup.downloading}>
+          <div className="download" role="progressbar" aria-valuenow={setup.progress} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{ transform: "scaleX(" + setup.progress / 100 + ")" }} />
+          </div>
+        </Fold>
         <footer>
           {offerGuide && (
             <button className="quiet" onClick={onGuide}>
@@ -125,13 +127,25 @@ export function Announcement({
                   {t("Later", "稍后再说")}
                 </button>
                 {release?.studioUpdate && (
-                  <button
-                    className={setup.online ? "" : "primary"}
-                    disabled={busy}
-                    onClick={() => act(() => rpc("studio"))}
-                  >
-                    {t("Download Studio", "下载 Studio")}
-                  </button>
+                  <>
+                    <button
+                      className="quiet"
+                      disabled={busy}
+                      title={t("Download the release ZIP in your browser instead.", "改为通过浏览器手动下载压缩包。")}
+                      onClick={setup.downloadStudio}
+                    >
+                      {t("Download ZIP", "手动下载")}
+                    </button>
+                    <button
+                      className={setup.online ? "" : "primary"}
+                      disabled={busy}
+                      onClick={setup.updateStudio}
+                    >
+                      {setup.updatingStudio
+                        ? setup.progress + "%"
+                        : t("Update Studio to ", "更新 Studio 到 ") + "v" + release.studioVersion}
+                    </button>
+                  </>
                 )}
                 {setup.online &&
                   (setup.running ? (

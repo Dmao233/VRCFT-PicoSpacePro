@@ -176,12 +176,26 @@ function App() {
       "还没有完成锁锚，请戴上头显放松平视 2–3 秒后再试。",
     ),
     mode: t("Switch to Auto first.", "请先切换到自动通用模式。"),
+    readonly: t(
+      "Studio’s folder is read-only. Use Download ZIP in Release notes or move Studio to a writable folder.",
+      "当前目录不可写，请在更新公告中点「手动下载」，或将 Studio 移至可写目录后再试。",
+    ),
+    checksum: t(
+      "Checksum verification failed. Nothing was replaced; please retry or use Download ZIP.",
+      "校验和验证未通过，未修改原程序。请重试或改用手动下载。",
+    ),
+    cet: t(
+      "Downloaded build failed Windows 10 compatibility check. Nothing was replaced.",
+      "下载的包未通过 Windows 10 兼容性校验，未修改原程序。",
+    ),
     state: t("Could not save. This may be shown again next time.", "无法保存记录，下次启动可能会再次显示。"),
   };
   const toast = error
     ? (errors[error] ?? t("Action failed. Check diagnostics and try again.", "操作失败，请检查系统诊断后重试。"))
     : busy
-      ? t("Working…", "正在处理…")
+      ? setup.updatingStudio
+        ? t("Downloading & verifying Studio…", "正在下载并校验 Studio…")
+        : t("Working…", "正在处理…")
       : notice;
   const Panel = [Modules, Capture, Tuning, Diagnostics][tab];
   return (
@@ -277,7 +291,7 @@ function App() {
         {sheet === "news" && (
           <Announcement
             key="news"
-            {...{ t, studio, setup, act, busy }}
+            {...{ t, studio, setup, busy }}
             offerGuide={!!studio && !studio.studioState?.onboardingCompleted}
             onGuide={() => {
               closeNews();

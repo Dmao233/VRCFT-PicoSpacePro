@@ -41,7 +41,7 @@ function Row({
 
 export function Modules({ t, act, busy, studio, refresh, update, setup, openNews, openGuide }: PanelProps) {
   const [details, showDetails] = useState(false);
-  const { h, host, tfm, choice, choose, release, progress, running, downloading, module, bundled } = setup;
+  const { h, host, tfm, choice, choose, release, progress, running, downloading, updatingStudio, module, bundled } = setup;
   const { mismatch, available, blocked, online, upgrade, settled, install, check, headset, other } = setup;
   const connect = connectStatus(t, h?.connect ?? []);
   const shown = h?.connect.find((c) => !c.ready) ?? h?.connect[0];
@@ -277,13 +277,13 @@ export function Modules({ t, act, busy, studio, refresh, update, setup, openNews
                 </button>
               )}
               {release.studioUpdate && (
-                <button className="quiet" disabled={busy} onClick={() => act(() => rpc("studio"))}>
-                  {t("Get Studio", "下载 Studio")}
+                <button className="quiet" disabled={busy} onClick={setup.updateStudio}>
+                  {updatingStudio ? progress + "%" : t("Update Studio", "更新 Studio")}
                 </button>
               )}
             </Row>
           )}
-          <Fold open={downloading}>
+          <Fold open={downloading || updatingStudio}>
             <div className="download" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
               <i style={{ transform: "scaleX(" + progress / 100 + ")" }} />
             </div>

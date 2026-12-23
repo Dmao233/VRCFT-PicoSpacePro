@@ -3,9 +3,9 @@
   "ModuleName": "PICO 4 Pro",
   "DllFileName": "Pico4ProModule.dll",
   "AuthorName": "Dmao233",
-  "Version": "1.5.2",
+  "Version": "1.5.3",
   "ModulePageUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro",
   "DownloadUrl": "https://github.com/Dmao233/VRCFT-PicoSpacePro/releases/latest/download/VRCFT-Pico4Pro-net10.0.zip",
-  "ModuleDescription": "PICO 4 Pro eye and face tracking for PICO OS 5 and PICO Connect 10.6.x. Keeps each eye's own blink and gaze, learns your resting mouth and jaw in 2–3 seconds, and shapes speech, smiles, cheeks and tongue for the built-in face camera. Tune it live in Studio 1.5.2.\n\n适用于 PICO OS 5 和 PICO Connect 10.6.x 的 PICO 4 Pro 眼动与面捕模块。保留左右眼各自的眨眼与视线，2–3 秒学会静息嘴型与下巴位置，并针对内置面捕相机优化说话、微笑、脸颊与舌头表现。可在 Studio 1.5.2 中镜前实时调参。",
+  "ModuleDescription": "PICO 4 Pro eye and face tracking for PICO OS 5 and PICO Connect 10.6.x. Keeps each eye's own blink and gaze, learns your resting mouth and jaw in 2–3 seconds, and shapes speech, smiles, cheeks and tongue for the built-in face camera. Tune it live in Studio 1.5.3.\n\n适用于 PICO OS 5 和 PICO Connect 10.6.x 的 PICO 4 Pro 眼动与面捕模块。保留左右眼各自的眨眼与视线，2–3 秒学会静息嘴型与下巴位置，并针对内置面捕相机优化说话、微笑、脸颊与舌头表现。可在 Studio 1.5.3 中镜前实时调参。",
   "UsageInstructions": "1. Install the bundle matching your VRCFaceTracking version (net10.0 for VRCFT 6.0 / 5.4.5+, net7.0 for VRCFT 5.2.x) and remove other PICO modules, because they share UDP 29765. 2. Enable PICO Connect face tracking (mode=1, protocol=2) and launch SteamVR before starting VRCFT. 3. Edit %APPDATA%\\VRCFaceTracking\\Pico4ProConfig.json for live tuning without restarting VRCFT.\n\n1. 按 VRCFaceTracking 版本安装对应构建包（VRCFT 6.0 / 5.4.5+ 选 net10.0，VRCFT 5.2.x 选 net7.0），并移除其他 PICO 模块，它们共用 UDP 29765。2. 在 PICO Connect 中开启面捕（mode=1、protocol=2），先启动 SteamVR 再打开 VRCFT。3. 编辑 %APPDATA%\\VRCFaceTracking\\Pico4ProConfig.json 即可实时调参，无需重启 VRCFT。"
 }

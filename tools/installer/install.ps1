@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    VRCFT-PicoSpacePro v1.5.2 Windows One-Click Installer & Replacement Tool
+    VRCFT-PicoSpacePro v1.5.3 Windows One-Click Installer & Replacement Tool
     PICO Space Pro 专版 VRCFaceTracking 一键安装 / 安全替换脚本 (零外部依赖)
 #>
 [CmdletBinding()]
@@ -21,7 +21,7 @@ try {
 } catch { }
 
 $ModuleId = "6f3e2b9a-8c41-4d75-b2e0-91a4d7c3f812"
-$ModuleVersion = "1.5.2"
+$ModuleVersion = "1.5.3"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $AppData = $env:APPDATA
 if ([string]::IsNullOrWhiteSpace($AppData)) {

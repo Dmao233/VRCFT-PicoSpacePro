@@ -9,6 +9,37 @@ export type LocalRelease = {
 /** Newest first. The first entry must describe the version being built. */
 export const releases: LocalRelease[] = [
   {
+    version: "1.5.3",
+    title: { en: "In-app Studio self-update", zh: "Studio 支持软件内一键自更新" },
+    lead: {
+      en: "Update Studio itself in one click: in-app download with progress, SHA-256 and Windows 10 compatibility verification, and automatic replacement with rollback.",
+      zh: "无需再去浏览器下载解压包，点击即可在 Studio 内直接下载、校验完整性并自动替换重启，失败时自动回滚。",
+    },
+    items: [
+      {
+        title: { en: "One-click in-app self-update", zh: "软件内一键下载、替换并重启" },
+        body: {
+          en: "Click Update Studio after checking for updates to download with a live progress bar, swap PspCalibrationStudio.exe cleanly without helper batch scripts, and reopen into the new version.",
+          zh: "检查更新后直接点「更新 Studio」，即可在应用内带进度条下载，退出后由新程序原生完成替换并自动重启，不再依赖外部批处理脚本。",
+        },
+      },
+      {
+        title: { en: "Strict SHA-256 & Windows 10 safety checks", zh: "SHA-256 校验和与旧版 Win10 兼容双重核验" },
+        body: {
+          en: "Verifies archive SHA-256 (from GitHub release digests and SHA256SUMS.txt), Zip-Slip safety, PE32+ x64 headers, and disabled CET shadow stacks before touching your current executable.",
+          zh: "替换原程序前严格校验压缩包 SHA-256、防路径穿越与 PE32+ x64 / 非 CET 标志；任何一项不通过即中止并保持原程序不动。",
+        },
+      },
+      {
+        title: { en: "Automatic rollback & manual ZIP fallback", zh: "替换失败自动回滚与手动下载兜底" },
+        body: {
+          en: "Checks folder write permissions before downloading, automatically restores the previous executable if replacement fails, and keeps Download ZIP available in Release notes.",
+          zh: "下载前先检测当前目录是否可写，替换失败时自动恢复原版本；如目录受限，仍可在更新公告中一键打开浏览器手动下载压缩包。",
+        },
+      },
+    ],
+  },
+  {
     version: "1.5.2",
     title: { en: "Redesigned Studio, clearer diagnostics & safer calibration", zh: "Studio 深色改版、无信号诊断与稳健校准" },
     lead: {
