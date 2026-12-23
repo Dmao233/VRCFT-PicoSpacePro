@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -7,9 +8,18 @@ using VRCFT.PicoSpacePro.Configuration;
 
 namespace VRCFT.PicoSpacePro.CalibrationStudio.Core;
 
-public sealed record ConnectStatus(bool Tmp, int? Mode, int? Protocol, bool Invalid = false)
+/// <param name="Running">This PICO Connect client is running now.</param>
+/// <param name="NeedsRestart">The file is right, but the running client started before Studio repaired it.</param>
+/// <param name="Reverted">
+/// Whether a repair made by this Studio was undone: true once the settings are wrong again, false once a restarted
+/// client has kept them, null while that is not known.
+/// </param>
+public sealed record ConnectStatus(bool Tmp, int? Mode, int? Protocol, bool Invalid = false,
+    bool Running = false, bool NeedsRestart = false, bool? Reverted = null)
 {
-    public bool Ready => Mode == 1 && Protocol == 2;
+    /// <summary>The settings file is right. A running client may still use what it read before.</summary>
+    public bool Configured => Mode == 1 && Protocol == 2;
+    public bool Ready => Configured && !NeedsRestart;
 }
 
 public sealed record InstalledModule(string Version, string Tfm);
@@ -227,36 +237,105 @@ public sealed class ModuleInstallerService(string dataRoot, HeadsetProfile? head
             () => File.Move(Path.Combine(backup, Marker), Path.Combine(backup, "restored")));
     }
 
-    public static IReadOnlyList<ConnectStatus> InspectConnect(string roaming, bool repair = false, HeadsetProfile? headset = null)
+    /// <summary>When Studio last wrote one settings file, and what the client has done since.</summary>
+    private sealed record RepairMark(DateTime Utc, bool Stopped, bool Restarted = false);
+    private static readonly ConcurrentDictionary<string, RepairMark> Repairs = new(StringComparer.OrdinalIgnoreCase);
+
+    private static IEnumerable<(bool Tmp, string Path)> ConnectSettings(string roaming, HeadsetProfile? headset)
     {
-        var result = new List<ConnectStatus>();
-        foreach (bool tmp in new[] { false, true })
+        foreach (bool tmp in PicoConnectProcessService.Clients(headset))
         {
-            // The TMP build exists for Space Pro only. Its settings say nothing about a PICO 4 Pro.
-            if (tmp && headset == HeadsetProfile.Pico4Pro) continue;
-            string path = Path.Combine(roaming, tmp ? "PICO Connect TMP" : "PICO Connect", "settings.json");
-            if (!File.Exists(path)) continue;
+            string path = Path.GetFullPath(Path.Combine(roaming, tmp ? "PICO Connect TMP" : "PICO Connect", "settings.json"));
+            if (File.Exists(path)) yield return (tmp, path);
+        }
+    }
+
+    private static (JsonObject Settings, ConnectStatus Status) ReadConnect(bool tmp, string path, PicoConnectProcessState client)
+    {
+        var settings = AtomicJson.Read(path);
+        var lab = settings["lab"]?.AsObject();
+        static int? Value(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out int i) ? i : null;
+        return (settings, Follow(path, client,
+            new(tmp, Value(lab?["faceTrackingMode"]), Value(lab?["faceTrackingTransferProtocol"]), Running: client.Running)));
+    }
+
+    /// <summary>PICO Connect reads its settings when it starts, and sometimes writes its own values back.</summary>
+    private static ConnectStatus Follow(string path, PicoConnectProcessState client, ConnectStatus status)
+    {
+        if (!Repairs.TryGetValue(path, out var mark)) return status;
+        // Without a start time, a client counts as the old one until it has been seen closed.
+        bool old = client.Running && (client.EarliestStartUtc is { } start ? start < mark.Utc : !mark.Stopped);
+        var seen = mark with
+        {
+            Stopped = mark.Stopped || !client.Running,
+            Restarted = mark.Restarted || (client.Running && !old)
+        };
+        if (seen != mark) Repairs.TryUpdate(path, seen, mark);
+        return status with
+        {
+            NeedsRestart = old && status.Configured,
+            Reverted = !status.Configured ? true : seen.Restarted ? false : null
+        };
+    }
+
+    /// <summary>
+    /// Reads the settings of the installed PICO Connect clients. With <paramref name="repair"/> it also corrects them,
+    /// even while a client is running. <see cref="RepairConnect"/> is the safer way to do that.
+    /// </summary>
+    public static IReadOnlyList<ConnectStatus> InspectConnect(string roaming, bool repair = false, HeadsetProfile? headset = null,
+        IPicoConnectProcessAdapter? processAdapter = null)
+    {
+        var processes = processAdapter ?? PicoConnectProcessService.Default;
+        var result = new List<ConnectStatus>();
+        // The TMP build exists for Space Pro only. Its settings say nothing about a PICO 4 Pro.
+        foreach (var (tmp, path) in ConnectSettings(roaming, headset))
+        {
+            var client = processes.Inspect(tmp);
             try
             {
-                var settings = AtomicJson.Read(path);
-                var lab = settings["lab"]?.AsObject();
-                static int? Value(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out int i) ? i : null;
-                var status = new ConnectStatus(tmp, Value(lab?["faceTrackingMode"]), Value(lab?["faceTrackingTransferProtocol"]));
-                if (repair && !status.Ready)
+                var (settings, status) = ReadConnect(tmp, path, client);
+                if (repair && !status.Configured)
                 {
-                    if (lab == null) settings["lab"] = lab = new JsonObject();
+                    if (settings["lab"] is not JsonObject lab) settings["lab"] = lab = new JsonObject();
                     lab["faceTrackingMode"] = 1;
                     lab["faceTrackingTransferProtocol"] = 2;
                     AtomicJson.Write(path, settings, true);
-                    status = new(tmp, 1, 2);
+                    Repairs[path] = new(DateTime.UtcNow, Stopped: !client.Running);
+                    status = Follow(path, client, new(tmp, 1, 2, Running: client.Running));
                 }
                 result.Add(status);
             }
             catch (Exception ex) when (!repair && ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
             {
-                result.Add(new(tmp, null, null, true));
+                result.Add(new(tmp, null, null, true, client.Running));
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Corrects the PICO Connect settings while the client is closed, because a running one would not notice the change
+    /// and may overwrite it. Clients that are already fine are left alone.
+    /// </summary>
+    /// <param name="stopRunningFirst">Closes a running client before writing. The user has to open it again.</param>
+    /// <exception cref="InvalidOperationException">
+    /// "connect_running": a client that needs the repair is running, or did not close. Nothing was written.
+    /// </exception>
+    public static IReadOnlyList<ConnectStatus> RepairConnect(string roaming, HeadsetProfile? headset, bool stopRunningFirst,
+        IPicoConnectProcessAdapter? processAdapter = null)
+    {
+        var processes = processAdapter ?? PicoConnectProcessService.Default;
+        // An unreadable file throws here, before anything is closed.
+        var running = ConnectSettings(roaming, headset)
+            .Select(c => ReadConnect(c.Tmp, c.Path, processes.Inspect(c.Tmp)).Status)
+            .Where(s => s.Running && !s.Ready).ToArray();
+        if (running.Length > 0 && !stopRunningFirst) throw new InvalidOperationException("connect_running");
+        foreach (var client in running)
+        {
+            processes.StopAsync(client.Tmp).GetAwaiter().GetResult();
+            if (processes.Inspect(client.Tmp).Running) throw new InvalidOperationException("connect_running");
+        }
+        // Read again: a client may save its settings while it closes.
+        return InspectConnect(roaming, true, headset, processes);
     }
 }
